@@ -24,6 +24,7 @@ import { extractFlows } from './flowExtractor';
 import {
   NavigationPlan, PlannedAction, PAGE_OPERATIONS, buildPlannerRequest, validateNavigationPlan, resolveActionValue,
 } from './navigationPlanner';
+import { agentSecrets, sanitizePageMap } from '../secrets/secretGuard';
 
 /** Inputs for discovering one feature. */
 export interface DiscoverFeatureParams {
@@ -85,7 +86,7 @@ async function requestPlan(
       params.trace?.attempt(group, { attempt: attempt + 1, summary: 'plan rejected', errors });
       continue;
     }
-    const result = validateNavigationPlan(raw, current, tc, map.states, fromStep);
+    const result = validateNavigationPlan(raw, current, tc, map.states, fromStep, agentSecrets(params.profile));
     params.trace?.attempt(group, { attempt: attempt + 1, summary: result.plan ? 'plan accepted' : 'plan rejected', errors: result.plan ? [] : result.errors });
     if (result.plan) return { plan: result.plan };
     errors = result.errors;
@@ -305,6 +306,8 @@ async function goToSignInEntry(session: DiscoverySession, map: PageMap, entryPat
 export async function discoverFeature(params: DiscoverFeatureParams): Promise<DiscoveryResult> {
   const { profile } = params;
   const pageMap = loadPageMap(params.pageMapFile, profile.testIdAttribute) || emptyPageMap(params.featureId, profile.testIdAttribute);
+  // A map saved before secrets were screened may still hold one; its traces are replaced by this run anyway
+  sanitizePageMap(pageMap, agentSecrets(profile));
   const issues = new Map<string, MissingItem[]>();
   const addIssue = (tcKey: string, item: MissingItem) => issues.set(tcKey, [...(issues.get(tcKey) || []), item]);
   const traces: TestCaseTrace[] = [];
@@ -357,6 +360,12 @@ export async function discoverFeature(params: DiscoverFeatureParams): Promise<Di
   }
 
   pageMap.traces = traces;
+  // Before flows are extracted, the map saved and the page object rendered: none of them may carry a secret value
+  const sanitized = sanitizePageMap(pageMap, agentSecrets(profile));
+  sanitized.leakingTraces.forEach((item, tcKey) => addIssue(tcKey, item));
+  if (sanitized.droppedElements > 0) {
+    params.logger?.warn?.('Discovery dropped elements whose locator holds a secret value', { featureId: params.featureId, count: sanitized.droppedElements });
+  }
   pageMap.flows = extractFlows(pageMap, params.testCases);
   savePageMap(params.pageMapFile, pageMap);
   return { pageMap, issues };

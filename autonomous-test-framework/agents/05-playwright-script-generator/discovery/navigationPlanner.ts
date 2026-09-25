@@ -9,6 +9,7 @@ import { AutomationTestCase } from '../contracts/automationTestCase';
 import { MissingItem } from '../../../core/readiness/readinessTypes';
 import { GOTO_OPERATION } from '../constants';
 import { PageState, overlayLabel } from './pageMap';
+import { KnownSecret, secretsIn } from '../../../core/aut/knownSecrets';
 
 /** Operations on the page itself; they take no element. */
 export const PAGE_OPERATIONS: readonly string[] = Object.freeze(['reload', 'goBack', 'goForward']);
@@ -99,7 +100,19 @@ function validateGoto(action: any, label: string, knownStates: PageState[]): str
   return errors;
 }
 
-function validateAction(action: any, index: number, currentState: PageState, tc: AutomationTestCase, knownStates: PageState[]): string[] {
+/**
+ * A literal that holds a secret value is never typed: discovery would enter it into the real application and record it
+ * in the page map, and every flow and spec built from that action would repeat it. The error names the secret by its
+ * placeholder only, because it is fed back to the model and traced.
+ */
+function secretLiteralError(literal: string, label: string, secrets: KnownSecret[]): string | null {
+  const placeholders = secretsIn(literal, secrets);
+  return placeholders.length === 0 ? null
+    : `${label}.value.literal holds the value of ${placeholders.join(', ')}; use { "binding": "${placeholders[0]}" } when the step binds it, `
+      + 'otherwise stop with NOT_ACHIEVABLE naming the step and the field';
+}
+
+function validateAction(action: any, index: number, currentState: PageState, tc: AutomationTestCase, knownStates: PageState[], secrets: KnownSecret[]): string[] {
   const errors: string[] = [];
   const label = `actions[${index}]`;
   const step = tc.steps.find((s) => s.index === Number(action?.stepIndex));
@@ -114,7 +127,10 @@ function validateAction(action: any, index: number, currentState: PageState, tc:
   if (value?.binding !== undefined && !(step?.data || []).some((b) => b.token === value.binding)) {
     errors.push(`${label}.value.binding "${value.binding}" is not bound in step ${action?.stepIndex}`);
   }
-  if (value?.literal !== undefined && String(value.literal).trim() === '') {
+  const secretError = value?.literal !== undefined ? secretLiteralError(String(value.literal), label, secrets) : null;
+  if (secretError) {
+    errors.push(secretError);
+  } else if (value?.literal !== undefined && String(value.literal).trim() === '') {
     errors.push(`${label}.value.literal must not be empty — "fill" replaces the existing content, so "clear X and enter Y" is one fill with Y`);
   } else if (value?.literal !== undefined && step && !stepText(step).includes(String(value.literal))) {
     errors.push(`${label}.value.literal "${value.literal}" does not appear in step ${step.index}; attribute each action to the step that describes it`);
@@ -125,15 +141,6 @@ function validateAction(action: any, index: number, currentState: PageState, tc:
   return errors;
 }
 
-/**
- * Validates a raw plan.
- * @param {any} raw
- * @param {PageState} currentState
- * @param {AutomationTestCase} tc
- * @param {PageState[]} [knownStates] - States a `goto` action may request
- * @param {number} [fromStep] - First step the plan covers; a covered navigation step must be performed by a navigation action
- * @returns {{ plan?: NavigationPlan, errors: string[] }}
- */
 /**
  * The steps a plan claims to have covered: from `fromStep` up to the last step (COMPLETE) or the step before
  * `nextStep`. A covered navigation step must have been performed by a navigation action.
@@ -149,18 +156,29 @@ function navigationStepErrors(raw: any, tc: AutomationTestCase, fromStep: number
       + '(or a page operation) — being there already does not perform the step. If no known state has that address, stop with NOT_ACHIEVABLE.');
 }
 
+/**
+ * Validates a raw plan.
+ * @param {any} raw
+ * @param {PageState} currentState
+ * @param {AutomationTestCase} tc
+ * @param {PageState[]} [knownStates] - States a `goto` action may request
+ * @param {number} [fromStep] - First step the plan covers; a covered navigation step must be performed by a navigation action
+ * @param {KnownSecret[]} [secrets] - Secret values no literal may hold
+ * @returns {{ plan?: NavigationPlan, errors: string[] }}
+ */
 export function validateNavigationPlan(
   raw: any,
   currentState: PageState,
   tc: AutomationTestCase,
   knownStates: PageState[] = [],
   fromStep?: number,
+  secrets: KnownSecret[] = [],
 ): { plan?: NavigationPlan; errors: string[] } {
   const errors: string[] = [];
   if (!raw || !Array.isArray(raw.actions)) errors.push('actions must be an array');
   if (!STOP_REASONS.includes(raw?.stopReason)) errors.push(`stopReason must be one of ${STOP_REASONS.join(', ')}`);
   if (raw?.stopReason === 'NEEDS_NEW_STATE' && !Number.isInteger(raw?.nextStep)) errors.push('nextStep is required when stopReason is NEEDS_NEW_STATE');
-  (raw?.actions || []).forEach((action: any, idx: number) => errors.push(...validateAction(action, idx, currentState, tc, knownStates)));
+  (raw?.actions || []).forEach((action: any, idx: number) => errors.push(...validateAction(action, idx, currentState, tc, knownStates, secrets)));
   if (STOP_REASONS.includes(raw?.stopReason)) errors.push(...navigationStepErrors(raw, tc, fromStep));
   if (errors.length > 0) return { errors };
   return {

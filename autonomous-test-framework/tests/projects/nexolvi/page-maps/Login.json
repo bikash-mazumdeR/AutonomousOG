@@ -474,7 +474,7 @@
               "element": "workEmailInput",
               "op": "fill",
               "value": {
-                "literal": "bikash.htc@gmail.com"
+                "binding": "{{validEmail}}"
               }
             },
             {

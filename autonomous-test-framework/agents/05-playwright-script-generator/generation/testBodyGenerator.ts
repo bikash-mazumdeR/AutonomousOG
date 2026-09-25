@@ -209,6 +209,7 @@ async function generateChunk(req: BodyGenerationRequest, chunk: AutomationTestCa
         verifiedStates: req.verifiedStatesByTcKey?.get(tc.tcKey),
         preconditionActions: req.preconditionActionsByTcKey?.get(tc.tcKey),
         secrets: req.secrets,
+        storageKeys: req.storageKeys,
       };
       const errors = entry ? validateGeneratedTest(entry, ctx) : [error || `No entry was returned for ${tc.tcKey}.`];
       if (entry && errors.length === 0) {

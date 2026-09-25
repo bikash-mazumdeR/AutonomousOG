@@ -18,7 +18,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { stateManager, STAGE_STATUS } from '../../core/state-manager/StateManager';
+import { stateManager, STAGE_STATUS, APPROVAL_STATUS } from '../../core/state-manager/StateManager';
 import { memoryEngine } from '../../core/project-memory/MemoryEngine';
 import { approvalGate } from '../../core/approval-gate/ApprovalGate';
 import { llmClient } from '../../core/llm/LLMClient';
@@ -43,7 +43,7 @@ import {
 import { TestOutcome } from './generation/testBodyGenerator';
 import { renderTestTitle } from './rendering/specRenderer';
 import {
-  findUnclaimedGeneratedFiles, readManifest, removeSupersededFiles, toRelative, writeManifest,
+  ManifestScope, findUnclaimedGeneratedFiles, readManifest, removeSupersededFiles, toRelative, writeManifest,
 } from './output/manifest';
 import { requirementScope, scopedFeatureKey, toSpecStem, featureStemsOf } from '../../core/aut/requirementScope';
 import { writeFixtureFile } from '../../core/state-manager/FixtureSync';
@@ -55,6 +55,15 @@ import { writeBackClarifications } from './clarifications/writeBack';
 import { buildStagePromptTrace, TraceRecorder } from '../../core/llm/stagePromptTrace';
 import { savePromptTrace } from '../../core/state-manager/promptTraceStore';
 import { LATEST_PROJECT_SQL } from '../../core/state-manager/projectResolver';
+import { KnownSecret, redactValue } from '../../core/aut/knownSecrets';
+import {
+  agentSecrets, redactMessages, secretBindingsOf, withholdLeakingResults,
+} from './secrets/secretGuard';
+import { FileSnapshot, runBlockers } from './output/runGuard';
+import {
+  PromptVersion, loadDiscoveryPrompt, loadGenerationPrompt, promptVersion,
+} from './sub-agents/shared/generation-utils';
+import { inconsistentTwinWarnings } from './output/consistency';
 
 const PROMPT_TRACE_FILE = 'playwright-script-generation-prompt-trace.json';
 
@@ -86,6 +95,22 @@ interface SharedGeneration {
   sourceReviewId: string | null;
   fixtureValues: Record<string, unknown>;
   priorReviewFindings: Array<{ ruleId: string; message: string }>;
+  /** The prompts this run uses, per mode, so every output can be traced to the prompt that produced it. */
+  promptVersions: Record<string, PromptVersion>;
+}
+
+/**
+ * The prompts the run's test cases are generated with: one per mode present, plus the discovery planner's for UI.
+ * @param {AutomationTestCase[]} testCases
+ * @param {string} learningsDir - Project learnings folder
+ * @returns {Record<string, PromptVersion>}
+ */
+function promptVersionsFor(testCases: AutomationTestCase[], learningsDir: string): Record<string, PromptVersion> {
+  const modes = [...new Set(testCases.map((tc) => modeForType(tc.type)))].sort();
+  const versions: Record<string, PromptVersion> = {};
+  modes.forEach((mode) => { versions[mode] = promptVersion(loadGenerationPrompt(mode, learningsDir)); });
+  if (modes.includes('UI')) versions.DISCOVERY = promptVersion(loadDiscoveryPrompt(learningsDir));
+  return versions;
 }
 
 const isApproved = (tc: any) => isAutomationApproved(tc);
@@ -130,6 +155,15 @@ class PlaywrightScriptGeneratorAgent {
 
   private _trace: TraceRecorder = new TraceRecorder();
 
+  /** Secret values of the project under generation, set at the start of each run. */
+  private _secrets: KnownSecret[] = [];
+
+  /** The files this run overwrote or deleted, as they were; put back when the run is rejected or fails. */
+  private _snapshot: FileSnapshot | null = null;
+
+  /** The playwrightScripts artifact of the previous run, restored together with its files. */
+  private _previousArtifact: PlaywrightScriptsArtifact | null = null;
+
   constructor() {
     this._logger = new Logger(STAGE_ID);
     this._ui = new UIScriptGenerator();
@@ -153,9 +187,13 @@ class PlaywrightScriptGeneratorAgent {
       const projectId = input.projectId || (stateManager as any)._projectId || FRAMEWORK_CONFIG.projectId;
       const profile = loadAutProfile(projectId);
       const paths = projectPaths(projectId);
+      this._secrets = agentSecrets(profile);
+      this._snapshot = null;
+      this._previousArtifact = input.playwrightScripts ?? await stateManager.getPipelineArtifact('playwrightScripts');
       const scope = this._resolveScope(input);
       const fixture = new FixtureAccumulator();
-      const testCases = scope.approved.map((tc) => buildAutomationTestCase(tc, scope.rawByKey.get(tc.key), fixture));
+      const bindings = secretBindingsOf(profile);
+      const testCases = scope.approved.map((tc) => buildAutomationTestCase(tc, scope.rawByKey.get(tc.key), fixture, bindings));
       const sourceReviewId = input.reviewedTestCases?.reviewId || null;
       // The requirement behind this run. Feature ids restart at F-01 for every requirement document, so
       // the scope is what keeps one requirement's specs, page objects and K6 scripts off another's.
@@ -170,6 +208,7 @@ class PlaywrightScriptGeneratorAgent {
         sourceReviewId,
         fixtureValues: fixture.toObject(),
         priorReviewFindings: await this._priorReviewFindings(input, paths, sourceReviewId),
+        promptVersions: promptVersionsFor(testCases, paths.learningsDir),
       };
 
       this._logger.info('Generating automation for approved test cases', {
@@ -189,6 +228,7 @@ class PlaywrightScriptGeneratorAgent {
       return await this._awaitApproval(output, usage, durationMs);
     } catch (error: any) {
       this._logger.error('Agent execution failed', { error: error.message });
+      this._restorePreviousFiles('the run failed');
       await this._savePromptTrace('FAILED', { error: error.message });
       await stateManager.markStageFailed(STAGE_ID, error);
       throw error;
@@ -197,13 +237,24 @@ class PlaywrightScriptGeneratorAgent {
 
   // ── Scope ────────────────────────────────────────────────────────────────
 
+  /**
+   * The approved and excluded test cases, with every secret value replaced by its placeholder first. Stored artifacts
+   * may predate upstream redaction, and whatever Agent 05 reads reaches the model, the page map and the specs.
+   */
   private _resolveScope(input: any): ApprovedScope {
-    const reviewedRaw: any[] = input.reviewedTestCases?.reviewedZephyrExport?.testCases || [];
-    const enrichedRaw: any[] = input.testData?.enrichedZephyrExport?.testCases || [];
-    const { testCases, missingData } = attachTestData(reviewedRaw, enrichedRaw);
-    const warnings = missingData.length > 0
-      ? [`Agent 04 test data is missing or outdated for ${missingData.join(', ')}; their data placeholders stay unresolved until Agent 04 is re-run.`]
-      : [];
+    const reviewed = redactValue<any[]>(input.reviewedTestCases?.reviewedZephyrExport?.testCases || [], this._secrets);
+    const enriched = redactValue<any[]>(input.testData?.enrichedZephyrExport?.testCases || [], this._secrets);
+    const reviewedRaw = reviewed.value;
+    const { testCases, missingData } = attachTestData(reviewedRaw, enriched.value);
+    const redacted = reviewed.replaced + enriched.replaced;
+    const warnings = [
+      ...(missingData.length > 0
+        ? [`Agent 04 test data is missing or outdated for ${missingData.join(', ')}; their data placeholders stay unresolved until Agent 04 is re-run.`]
+        : []),
+      ...(redacted > 0
+        ? [`The stored test cases held secret values in ${redacted} field(s); Agent 05 used their placeholders instead. Re-run Agents 03 and 04 to clean the stored artifacts.`]
+        : []),
+    ];
     return {
       approved: testCases.filter(isApproved).sort(byKey),
       excluded: testCases.filter((tc) => !isApproved(tc)).sort(byKey),
@@ -286,9 +337,10 @@ class PlaywrightScriptGeneratorAgent {
     return results;
   }
 
+  /** Every model call goes through here, so no message — test case, page state or retry feedback — carries a secret. */
   private async _chat(messages: ChatMessage[], options?: ChatOptions): Promise<string> {
     const response = await llmClient.chat(STAGE_ID, {
-      messages, temperature: LLM_SETTINGS.TEMPERATURE, max_tokens: LLM_SETTINGS.MAX_TOKENS, json: options?.json, traceLabel: options?.traceLabel,
+      messages: redactMessages(messages, this._secrets), temperature: LLM_SETTINGS.TEMPERATURE, max_tokens: LLM_SETTINGS.MAX_TOKENS, json: options?.json, traceLabel: options?.traceLabel,
     });
     return response.text || '';
   }
@@ -305,6 +357,8 @@ class PlaywrightScriptGeneratorAgent {
       overview: {
         'Approved test cases': run.approved ?? '—',
         ...(counts ? { Generated: counts.generated, 'Needs context': counts.needsContext, Blocked: counts.blocked } : {}),
+        ...Object.fromEntries(Object.entries(run.output?.promptVersions || {})
+          .map(([mode, version]) => [`Prompt ${mode}`, `${version.skillVersion ?? 'unversioned'} · ${version.fingerprint}`])),
       },
       llmUsageNotes: [...LLM_USAGE_NOTES],
       sharedInputs: [],
@@ -350,9 +404,44 @@ class PlaywrightScriptGeneratorAgent {
     return { removed, unclaimed, manifest };
   }
 
+  /**
+   * Records every file this run is about to write or delete — its new files, the files this requirement owns now, the
+   * manifest and the fixture — so a rejected or failed run can put them back.
+   * @returns {ManifestScope | undefined} This requirement's manifest entry before the run
+   * @private
+   */
+  private _snapshotBeforeWriting(shared: SharedGeneration, files: Array<{ path: string }>): ManifestScope | undefined {
+    const { paths } = shared;
+    const previous = readManifest(paths.manifestFile, paths.slug).scopes[shared.scope];
+    this._snapshot = new FileSnapshot();
+    this._snapshot.capture([
+      ...files.map((file) => path.resolve(file.path)),
+      ...(previous?.files || []).map((relative) => path.resolve(FRAMEWORK_ROOT, relative)),
+      path.resolve(paths.manifestFile),
+      path.resolve(paths.fixtureFile),
+    ]);
+    return previous;
+  }
+
+  /**
+   * Puts back the files the run changed, and the artifact that describes them, when the run must not stand.
+   * @param {string} why - For the log
+   * @private
+   */
+  private _restorePreviousFiles(why: string): string[] {
+    const restored = this._snapshot?.restore() || [];
+    this._snapshot = null;
+    if (restored.length > 0) {
+      this._logger.warn(`Restored the previous files because ${why}`, { files: restored.map((file) => toRelative(FRAMEWORK_ROOT, file)) });
+    }
+    return restored;
+  }
+
   private _persistOutputs(results: FeatureGenerationResult[], testCases: AutomationTestCase[], scope: ApprovedScope, shared: SharedGeneration): PlaywrightScriptsArtifact {
     const { paths } = shared;
+    const withheld = withholdLeakingResults(results, this._secrets);
     const files = results.flatMap((r) => r.files);
+    const previous = this._snapshotBeforeWriting(shared, files);
     [paths.specsDir, paths.pagesDir, paths.k6Dir, paths.fixturesDir, paths.pageMapsDir].forEach((dir) => fs.mkdirSync(dir, { recursive: true }));
     writeFixtureFile(paths.fixtureFile, shared.fixtureValues);
     files.forEach((file) => fs.writeFileSync(file.path, file.content, 'utf-8'));
@@ -369,17 +458,21 @@ class PlaywrightScriptGeneratorAgent {
 
     const warnings = [
       ...scope.warnings,
+      ...withheld.map((file) => `Not written, it would contain the value of ${file.placeholders.join(', ')}: ${toRelative(FRAMEWORK_ROOT, file.path)}`),
       ...(removed.length > 0 ? [`Removed ${removed.length} superseded ${shared.scope} file(s): ${removed.map((f) => toRelative(FRAMEWORK_ROOT, f)).join(', ')}`] : []),
       ...(unclaimed.length > 0 ? [`${unclaimed.length} generated file(s) belong to no recorded requirement and were left in place; `
         + `delete them once their requirement has been regenerated: ${unclaimed.map((f) => toRelative(FRAMEWORK_ROOT, f)).join(', ')}`] : []),
       ...testCaseResults.filter((r) => r.status === TC_OUTCOME.BLOCKED).map((r) => `${r.tcKey} BLOCKED: ${r.reason}`),
+      ...inconsistentTwinWarnings(testCases, testCaseResults),
     ];
     manifest.scopes[shared.scope] = {
       sourceReviewId: shared.sourceReviewId,
       files: files.map((f) => toRelative(FRAMEWORK_ROOT, f.path)),
       testCases: testCaseResults.map(({ tcKey, status, file }) => ({ tcKey, status, file })),
+      prompts: shared.promptVersions,
     };
     writeManifest(paths.manifestFile, manifest);
+    const blockers = runBlockers(previous, testCaseResults);
 
     return {
       projectSlug: paths.slug,
@@ -389,7 +482,10 @@ class PlaywrightScriptGeneratorAgent {
       k6Files: files.filter((f) => f.kind === 'k6').map((f) => f.path),
       pageMapFiles: [...new Set(results.map((r) => r.pageMapFile).filter((f): f is string => !!f && fs.existsSync(f)))],
       testCases: testCaseResults,
-      warnings,
+      // Blockers lead the warnings too, because the review UI shows warnings but not the terminal gate's banner
+      warnings: [...blockers.map((blocker) => `Blocker: ${blocker}`), ...warnings],
+      blockers,
+      promptVersions: shared.promptVersions,
     };
   }
 
@@ -418,6 +514,21 @@ class PlaywrightScriptGeneratorAgent {
       blocked: count(TC_OUTCOME.BLOCKED),
       excluded: count(TC_OUTCOME.EXCLUDED),
     };
+  }
+
+  /**
+   * An approved run's files stand. Any other decision — a human rejection, or CI mode rejecting on the run's blockers —
+   * puts back the previous files and the artifact that describes them, so the last approved tests stay runnable.
+   * @param {string} status - Approval gate status
+   * @private
+   */
+  private async _settleFiles(status: string): Promise<void> {
+    if (status === APPROVAL_STATUS.APPROVED) {
+      this._snapshot = null;
+      return;
+    }
+    const restored = this._restorePreviousFiles(`the run was ${String(status).toLowerCase()}`);
+    if (restored.length > 0 && this._previousArtifact) await stateManager.setPipelineArtifact('playwrightScripts', this._previousArtifact);
   }
 
   private async _awaitApproval(output: PlaywrightScriptsArtifact, usage: any, durationMs: number): Promise<any> {
@@ -460,9 +571,11 @@ class PlaywrightScriptGeneratorAgent {
       warnings: output.warnings,
       clarifications,
       usage,
+      blockers: output.blockers || [],
     });
     agentResult.approvalStatus = gateResult.status;
     agentResult.approvalComment = gateResult.comment;
+    await this._settleFiles(gateResult.status);
     await memoryEngine.recordApprovalFeedback(STAGE_ID, gateResult.status, gateResult.comment, `Generated: ${counts.generated}, Needs context: ${counts.needsContext}, Blocked: ${counts.blocked}`);
     return agentResult;
   }

@@ -22,7 +22,8 @@ import { MISSING_KINDS, MissingItem } from '../../../core/readiness/readinessTyp
 import { FlowArg, FlowUsage, PreconditionAction } from '../discovery/flowExtractor';
 import { MEMBER_KIND, PageContract } from '../rendering/pomRenderer';
 import {
-  DATA_FIXTURE, ENV_FUNCTION, GOTO_OPERATION, GenerationMode, K6_ENV_FUNCTION, MIN_STATE_WORD_LENGTH, PAGE_FIXTURE, UI_PAGE_API,
+  DATA_FIXTURE, ENV_FUNCTION, GOTO_OPERATION, GenerationMode, K6_ENV_FUNCTION, MIN_STATE_WORD_LENGTH, PAGE_FIXTURE,
+  PRECONDITION_STEP_INDEX, SIGN_IN_METHOD, STORAGE_HELPERS, UI_PAGE_API,
 } from '../constants';
 
 /** Assertions the LLM claims verify a step. */
@@ -55,6 +56,8 @@ export interface ValidationContext {
   preconditionActions?: PreconditionAction[];
   /** Credential environment variables and their values; a body may never contain one of the values as a literal. */
   secrets?: Array<{ name: string; value: string }>;
+  /** UI: local-storage keys the AUT profile declares, the only keys a storage helper may read. */
+  storageKeys?: string[];
 }
 
 interface AssertionStatement {
@@ -132,13 +135,48 @@ function containsAssertion(node: any, mode: GenerationMode): boolean {
   return found;
 }
 
-function validateNeedsContext(gen: GeneratedTest): string[] {
+/**
+ * The gaps the model may report in each mode (skill section F and the mode addenda). The other kinds — an unreachable
+ * application, an unsupported browser, a precondition discovery could not establish — are established by code, never
+ * claimed by the model.
+ */
+const MODEL_GAP_KINDS: Readonly<Record<GenerationMode, readonly string[]>> = Object.freeze({
+  UI: ['LOCATOR', 'STATE', 'DATA', 'AUTH', 'EXPECTED_RESULT'],
+  API: ['ENDPOINT', 'DATA', 'AUTH', 'EXPECTED_RESULT'],
+  K6: ['SLA', 'ENDPOINT', 'DATA', 'AUTH', 'EXPECTED_RESULT'],
+});
+
+const STEP_REFERENCE = /\bstep\s+(\d+)\b/gi;
+
+/**
+ * A model's NEEDS_CONTEXT is raised as a question to an earlier stage, so a claim the input contradicts is rejected and
+ * retried instead: a gap kind the mode cannot have, a missing sign-in when the contract has one, a step that does not
+ * exist. Whether a LOCATOR or EXPECTED_RESULT gap is justified cannot be decided by code; the evals measure it.
+ */
+function needsContextClaimErrors(item: MissingItem, idx: number, ctx: ValidationContext): string[] {
+  const errors: string[] = [];
+  const allowed = MODEL_GAP_KINDS[ctx.mode];
+  if ((MISSING_KINDS as readonly string[]).includes(item.kind) && !allowed.includes(item.kind)) {
+    errors.push(`missing[${idx}].kind ${item.kind} cannot be reported for a ${ctx.mode} test case; use one of ${allowed.join(', ')}.`);
+  }
+  if (ctx.mode === 'UI' && item.kind === 'AUTH' && (ctx.contract?.members || []).some((member) => member.name === SIGN_IN_METHOD)) {
+    errors.push(`missing[${idx}]: the page contract lists ${PAGE_FIXTURE}.${SIGN_IN_METHOD}(), which performs the verified sign-in; call it instead of reporting AUTH.`);
+  }
+  const steps = new Set(ctx.tc.steps.map((step) => step.index));
+  [...String(item.detail || '').matchAll(STEP_REFERENCE)].map((match) => Number(match[1]))
+    .filter((index) => index !== PRECONDITION_STEP_INDEX && !steps.has(index))
+    .forEach((index) => errors.push(`missing[${idx}].detail refers to step ${index}, which ${ctx.tc.tcKey} does not have.`));
+  return errors;
+}
+
+function validateNeedsContext(gen: GeneratedTest, ctx: ValidationContext): string[] {
   const errors: string[] = [];
   if (gen.body && gen.body.trim()) errors.push('NEEDS_CONTEXT must not include a body.');
   if (!Array.isArray(gen.missing) || gen.missing.length === 0) errors.push('NEEDS_CONTEXT requires a non-empty "missing" array.');
   (gen.missing || []).forEach((item, idx) => {
-    if (!(MISSING_KINDS as readonly string[]).includes(item?.kind)) errors.push(`missing[${idx}].kind must be one of ${MISSING_KINDS.join(', ')}.`);
+    if (!(MISSING_KINDS as readonly string[]).includes(item?.kind)) errors.push(`missing[${idx}].kind must be one of ${MODEL_GAP_KINDS[ctx.mode].join(', ')}.`);
     if (!item?.detail || !String(item.detail).trim()) errors.push(`missing[${idx}].detail is required.`);
+    if (item) errors.push(...needsContextClaimErrors(item, idx, ctx));
   });
   return errors;
 }
@@ -270,23 +308,37 @@ function checkStepMapping(gen: GeneratedTest, statements: AssertionStatement[], 
   const { tc } = ctx;
   const errors: string[] = [];
   const entries = Array.isArray(gen.stepAssertions) ? gen.stepAssertions : [];
-  const bodyNorms = new Set(statements.map((s) => s.norm));
-  const mapped = new Set<string>();
+  const inBody = new Map<string, number>();
+  statements.forEach((s) => inBody.set(s.norm, (inBody.get(s.norm) || 0) + 1));
+  const listed = new Map<string, number>();
+  const distinctByStep = new Map<number, Set<string>>();
   for (const entry of entries) {
     const step = tc.steps.find((s) => s.index === entry.stepIndex);
     if (!step) {
       errors.push(`stepAssertions references unknown step ${entry.stepIndex}.`);
       continue;
     }
+    const own = distinctByStep.get(step.index) || new Set<string>();
+    distinctByStep.set(step.index, own);
     for (const assertion of entry.assertions || []) {
       const norm = normalizeStatement(assertion);
-      if (!bodyNorms.has(norm)) errors.push(`Step ${step.index}: listed assertion is not a statement in the body: ${snippet(assertion)}`);
-      mapped.add(norm);
+      if (!inBody.has(norm)) errors.push(`Step ${step.index}: listed assertion is not a statement in the body: ${snippet(assertion)}`);
+      // One statement verifies one expected result: listing it twice would count it twice
+      if (own.has(norm)) errors.push(`Step ${step.index} lists the same assertion more than once: ${snippet(assertion)}`);
+      own.add(norm);
+      listed.set(norm, (listed.get(norm) || 0) + 1);
     }
   }
+  listed.forEach((times, norm) => {
+    const occurrences = inBody.get(norm) || 0;
+    if (occurrences > 0 && times > occurrences) {
+      errors.push(`An assertion is listed under ${times} steps but appears ${occurrences} time(s) in the body; each step needs its own statement: ${snippet(statements.find((s) => s.norm === norm)?.code || norm)}`);
+    }
+  });
+  const mapped = new Set(listed.keys());
   for (const step of tc.steps.filter((s) => s.expected.length > 0)) {
     const own = entries.filter((e) => e.stepIndex === step.index);
-    const count = own.reduce((sum, e) => sum + (e.assertions || []).length, 0);
+    const count = distinctByStep.get(step.index)?.size || 0;
     if (count < step.expected.length) {
       errors.push(`Step ${step.index} has ${step.expected.length} expected result(s) ("${snippet(step.expected.join('; '))}") but ${count} mapped assertion(s).`);
     }
@@ -308,26 +360,65 @@ function timeoutErrors(options: any, allowed: string, label: string): string[] {
   return isNumber && allowed.includes(String(value.value)) ? [] : [`${label}: timeout must be a number stated in the step's expected result.`];
 }
 
-function valueErrors(arg: any, allowed: string, label: string, colourAware: boolean): string[] {
+/** Expected-result wording that says a field or text is empty, the only licence for asserting an empty value. */
+const STATES_EMPTINESS = /\b(?:empty|blank|clear(?:s|ed)?|no (?:text|value))\b/i;
+
+/**
+ * An empty expected value. `toContainText('')` holds for every element, so it can never fail; an exact empty value
+ * (`toHaveValue('')`, `toHaveText('')`) is a real check, but only one the step asks for when it says so.
+ */
+function emptyValueErrors(matcher: string, allowed: string, label: string): string[] {
+  if (matcher === 'toContainText') return [`${label}: every text contains the empty text, so this assertion can never fail.`];
+  return STATES_EMPTINESS.test(allowed) ? [] : [`${label}: asserts an empty value, but the step's expected result does not say it is empty.`];
+}
+
+/** An unescaped `|` outside a character class: the pattern accepts any of several texts. */
+function hasAlternation(pattern: string): boolean {
+  let inClass = false;
+  for (let i = 0; i < pattern.length; i += 1) {
+    const ch = pattern[i];
+    if (ch === '\\') i += 1;
+    else if (ch === '[') inClass = true;
+    else if (ch === ']') inClass = false;
+    else if (ch === '|' && !inClass) return true;
+  }
+  return false;
+}
+
+function matchesEmptyText(pattern: string, flags: string): boolean {
+  try {
+    return new RegExp(pattern, flags.replace(/[^imsu]/g, '')).test('');
+  } catch {
+    return false;
+  }
+}
+
+function regexErrors(arg: any, allowed: string, label: string): string[] {
+  const pattern = arg.pattern ?? arg.regex?.pattern ?? '';
+  const flags = arg.flags ?? arg.regex?.flags ?? '';
+  if (hasAlternation(pattern)) return [`${label}: regular expression /${pattern}/ accepts any of several texts; assert the single expected text.`];
+  if (matchesEmptyText(pattern, flags)) return [`${label}: regular expression /${pattern}/ matches an empty text, so it can never fail.`];
+  const chunks = regexChunks(pattern);
+  if (chunks.length === 0) return [`${label}: regular expression /${pattern}/ contains no literal text from the expected result.`];
+  const missing = chunks.filter((chunk) => !allowed.includes(chunk));
+  return missing.length > 0 ? [`${label}: regular expression text "${missing.join('", "')}" does not appear in the step's expected result.`] : [];
+}
+
+function valueErrors(arg: any, allowed: string, label: string, matcher: string): string[] {
   if (!arg) return [];
   const isString = arg.type === 'StringLiteral' || (arg.type === 'Literal' && typeof arg.value === 'string');
   if (isString) {
     const value = String(arg.value);
-    if (value === '' || allowed.includes(value) || (colourAware && hexToRgbVariants(allowed).includes(value))) return [];
+    if (value === '') return emptyValueErrors(matcher, allowed, label);
+    if (allowed.includes(value) || (matcher === 'toHaveCSS' && hexToRgbVariants(allowed).includes(value))) return [];
     return [`${label}: expected value "${snippet(value)}" does not appear in the step's expected result.`];
   }
   if (arg.type === 'NumericLiteral' || (arg.type === 'Literal' && typeof arg.value === 'number')) {
     return allowed.includes(String(arg.value)) ? [] : [`${label}: expected number ${arg.value} does not appear in the step's expected result.`];
   }
-  if (arg.type === 'RegExpLiteral' || arg.regex) {
-    const pattern = arg.pattern ?? arg.regex?.pattern ?? '';
-    const chunks = regexChunks(pattern);
-    if (chunks.length === 0) return [`${label}: regular expression /${pattern}/ contains no literal text from the expected result.`];
-    const missing = chunks.filter((chunk) => !allowed.includes(chunk));
-    return missing.length > 0 ? [`${label}: regular expression text "${missing.join('", "')}" does not appear in the step's expected result.`] : [];
-  }
+  if (arg.type === 'RegExpLiteral' || arg.regex) return regexErrors(arg, allowed, label);
   if (arg.type === 'TemplateLiteral' && arg.expressions.length === 0) {
-    return valueErrors({ type: 'StringLiteral', value: arg.quasis[0]?.value?.cooked ?? '' }, allowed, label, colourAware);
+    return valueErrors({ type: 'StringLiteral', value: arg.quasis[0]?.value?.cooked ?? '' }, allowed, label, matcher);
   }
   if (arg.type === 'MemberExpression' && arg.object.type === 'Identifier' && arg.object.name === DATA_FIXTURE) return [];
   if (arg.type === 'CallExpression' && arg.callee.type === 'Identifier' && arg.callee.name === ENV_FUNCTION) return [];
@@ -347,7 +438,37 @@ function assertionProvenanceErrors(statement: AssertionStatement, allowed: strin
       if (assertion) {
         const args = VALUE_AT_SECOND_ARG.has(assertion.matcher) ? path.node.arguments.slice(1) : path.node.arguments;
         const scope = assertion.matcher === URL_MATCHER && verifiedUrl ? `${allowed}\n${verifiedUrl}` : allowed;
-        args.forEach((arg: any) => errors.push(...valueErrors(arg, scope, `Step ${stepIndex} ${assertion.matcher}()`, assertion.matcher === 'toHaveCSS')));
+        args.forEach((arg: any) => errors.push(...valueErrors(arg, scope, `Step ${stepIndex} ${assertion.matcher}()`, assertion.matcher)));
+      }
+      this.traverse(path);
+    },
+  });
+  return errors;
+}
+
+/**
+ * Wording that makes a negated assertion the faithful one: the expected result says something is absent, closed,
+ * disabled, hidden or empty.
+ */
+const STATES_ABSENCE = new RegExp(`\\b(?:${[
+  'not', 'no', 'never', 'without', 'none', 'nothing', 'cannot', "can't", "isn't", "aren't", "doesn't", "don't", "won't",
+  'disappears?', 'disappeared', 'hidden', 'hides?', 'closes?', 'closed', 'dismiss(?:es|ed)?', 'removed?', 'disabled',
+  'longer', 'absent', 'masked', 'unchecked', 'deselected', 'empty', 'cleared',
+].join('|')})\\b`, 'i');
+
+/**
+ * A negated assertion mapped to a step that states nothing absent inverts the expected result: `.not.toHaveText('X')`
+ * for "the error 'X' is displayed" passes exactly when the application is wrong.
+ */
+function polarityErrors(statement: AssertionStatement, expected: string, stepIndex: number): string[] {
+  if (STATES_ABSENCE.test(expected)) return [];
+  const errors: string[] = [];
+  recast.visit(statement.node, {
+    visitCallExpression(path: any) {
+      const assertion = getAssertion(path.node);
+      if (assertion?.negated) {
+        errors.push(`Step ${stepIndex}: not.${assertion.matcher}() asserts the opposite of the expected result, which says nothing is absent, `
+          + `hidden, closed or disabled: ${snippet(statement.code)}`);
       }
       this.traverse(path);
     },
@@ -588,6 +709,69 @@ function preconditionErrors(ast: any, statements: AssertionStatement[], ctx: Val
   return endsBeforeAssertions ? [] : [`${expected} The body asserts before they are complete.`];
 }
 
+const LOOP_TYPES: ReadonlySet<string> = new Set(['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement']);
+const NESTED_FUNCTION_TYPES: ReadonlySet<string> = new Set(['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration']);
+
+/** The enclosing loop or nested function of a path inside the body wrapper, or null when it runs straight through. */
+function enclosingBlocker(path: any, wrapper: any): 'loop' | 'function' | null {
+  for (let current = path.parent; current && current.node !== wrapper; current = current.parent) {
+    if (LOOP_TYPES.has(current.node?.type)) return 'loop';
+    if (NESTED_FUNCTION_TYPES.has(current.node?.type)) return 'function';
+  }
+  return null;
+}
+
+/**
+ * Every assertion must run exactly once, in step order. One inside a loop runs as often as the loop does — zero times
+ * for `for (const x of [])` or `while (false)` — and one inside a nested function runs only if that function is called.
+ * A `return` in the body ends the test before the steps after it. (Conditions, `catch` and `try` are the integrity
+ * rules' INT-001 and INT-003.) A function that only computes a subject, like `expect.poll(() => storedValue(...))`,
+ * holds no assertion and is allowed.
+ */
+function controlFlowErrors(ast: any, ctx: ValidationContext): string[] {
+  if (ctx.mode === 'K6') return [];
+  const wrapper = ast.program.body[0];
+  const errors = new Set<string>();
+  recast.visit(ast, {
+    visitCallExpression(path: any) {
+      const blocker = getAssertion(path.node) ? enclosingBlocker(path, wrapper) : null;
+      if (blocker === 'loop') errors.add(`An assertion inside a loop runs as often as the loop does, possibly never; write it as its own statement: ${snippet(recast.print(path.node).code)}`);
+      if (blocker === 'function') errors.add(`An assertion inside a nested function runs only if the function is called; write it as a top-level statement: ${snippet(recast.print(path.node).code)}`);
+      this.traverse(path);
+    },
+    visitReturnStatement(path: any) {
+      if (enclosingBlocker(path, wrapper) !== 'function') errors.add('return is not allowed in a test body: it ends the test before its remaining steps.');
+      this.traverse(path);
+    },
+  });
+  return [...errors];
+}
+
+/**
+ * A storage key is application knowledge: a storage helper may read only a key the AUT profile declares, written as a
+ * literal the test case names. A key the model inferred would assert an application detail nobody verified.
+ */
+function storageKeyErrors(ast: any, ctx: ValidationContext): string[] {
+  const declared = ctx.storageKeys || [];
+  const caseText = [ctx.tc.title, ctx.tc.precondition, ...ctx.tc.steps.flatMap((s) => [s.action, s.testData, ...s.expected])].join('\n');
+  const errors = new Set<string>();
+  recast.visit(ast, {
+    visitCallExpression(path: any) {
+      const { callee, arguments: args } = path.node;
+      if (callee.type === 'Identifier' && STORAGE_HELPERS.includes(callee.name)) {
+        const key = isLiteral(args[1]) ? String(args[1].value) : null;
+        if (key === null) errors.add(`${callee.name}() must name its storage key as a string literal.`);
+        else if (!declared.includes(key)) {
+          errors.add(`Storage key "${key}" is not declared in the AUT profile (declared: ${declared.join(', ') || 'none'}); `
+            + 'report NEEDS_CONTEXT { "kind": "EXPECTED_RESULT" } instead of reading it.');
+        } else if (!caseText.includes(key)) errors.add(`Storage key "${key}" is declared but the test case never names it.`);
+      }
+      this.traverse(path);
+    },
+  });
+  return [...errors];
+}
+
 /** A body may never contain the value of a credential environment variable: it is account data the environment provides. */
 function secretLiteralErrors(ast: any, ctx: ValidationContext): string[] {
   const secrets = (ctx.secrets || []).filter((secret) => secret.value);
@@ -615,15 +799,19 @@ function secretLiteralErrors(ast: any, ctx: ValidationContext): string[] {
 
 function checkProvenance(gen: GeneratedTest, ast: any, statements: AssertionStatement[], ctx: ValidationContext): string[] {
   if (ctx.mode === 'K6') return [];
-  const stepByNorm = new Map<string, number>();
-  (gen.stepAssertions || []).forEach((entry) => (entry.assertions || []).forEach((a) => stepByNorm.set(normalizeStatement(a), entry.stepIndex)));
+  const byNorm = new Map(statements.map((statement) => [statement.norm, statement]));
   const errors: string[] = [];
-  for (const statement of statements) {
-    const stepIndex = stepByNorm.get(statement.norm);
-    if (stepIndex === undefined) continue;
-    const expected = ctx.tc.steps.find((s) => s.index === stepIndex)?.expected.join('\n') || '';
+  // Every listing is checked against its own step: a statement listed under two steps must be faithful to both
+  for (const entry of gen.stepAssertions || []) {
+    const expected = ctx.tc.steps.find((s) => s.index === entry.stepIndex)?.expected.join('\n');
+    if (expected === undefined) continue;
     const allowed = ctx.mode === 'API' ? `${expected}\n${ctx.tc.api?.expectedStatusCode ?? ''}` : expected;
-    errors.push(...assertionProvenanceErrors(statement, allowed, stepIndex, ctx.mode === 'UI' ? verifiedUrlFor(ctx, stepIndex) : undefined));
+    for (const assertion of entry.assertions || []) {
+      const statement = byNorm.get(normalizeStatement(assertion));
+      if (!statement) continue;
+      errors.push(...assertionProvenanceErrors(statement, allowed, entry.stepIndex, ctx.mode === 'UI' ? verifiedUrlFor(ctx, entry.stepIndex) : undefined));
+      errors.push(...polarityErrors(statement, expected, entry.stepIndex));
+    }
   }
   if (ctx.mode === 'UI') errors.push(...nonAssertionLiteralErrors(ast, statements, ctx.tc));
   return errors;
@@ -652,7 +840,7 @@ export function validateGeneratedTest(gen: GeneratedTest, ctx: ValidationContext
 }
 
 function validateEntry(gen: GeneratedTest, ctx: ValidationContext): string[] {
-  if (gen.status === 'NEEDS_CONTEXT') return validateNeedsContext(gen);
+  if (gen.status === 'NEEDS_CONTEXT') return validateNeedsContext(gen, ctx);
   if (gen.status !== 'GENERATED') return ['status must be GENERATED or NEEDS_CONTEXT.'];
   if (!gen.body || !gen.body.trim()) return ['GENERATED requires a non-empty body.'];
 
@@ -669,6 +857,8 @@ function validateEntry(gen: GeneratedTest, ctx: ValidationContext): string[] {
     ...flowCallErrors(ast, ctx),
     ...inlineFlowErrors(ast, ctx),
     ...preconditionErrors(ast, facts.statements, ctx),
+    ...controlFlowErrors(ast, ctx),
+    ...storageKeyErrors(ast, ctx),
     ...secretLiteralErrors(ast, ctx),
     ...checkStepMapping(gen, facts.statements, ctx),
     ...checkProvenance(gen, ast, facts.statements, ctx),

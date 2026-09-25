@@ -53,7 +53,9 @@
     "lint:check": "eslint . --ext .ts",
     "framework:validate": "node -r ts-node/register cli/validate.ts",
     "framework:memory": "node -r ts-node/register cli/memory.ts",
-    "report:open": "open reports/html/latest.html || xdg-open reports/html/latest.html"
+    "report:open": "open reports/html/latest.html || xdg-open reports/html/latest.html",
+    "eval:agent05": "node -r ts-node/register evals/agent05/run.ts",
+    "eval:agent05:freeze": "node -r ts-node/register evals/agent05/freeze.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

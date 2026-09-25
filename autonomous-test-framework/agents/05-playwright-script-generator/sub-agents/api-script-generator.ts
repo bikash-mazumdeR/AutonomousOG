@@ -12,7 +12,7 @@ import { generateTestBodies } from '../generation/testBodyGenerator';
 import { FRAMEWORK_ENV_HELPER } from '../../../core/aut/projectPaths';
 import { loadGenerationPrompt } from './shared/generation-utils';
 import {
-  FeatureGenerationContext, FeatureGenerationResult, GeneratedFile, fileStem, splitByReadiness,
+  FeatureGenerationContext, FeatureGenerationResult, GeneratedFile, credentialSecrets, fileStem, splitByReadiness,
 } from './shared/featureContext';
 
 export class APIScriptGenerator {
@@ -45,6 +45,7 @@ export class APIScriptGenerator {
       maxRetries: ctx.maxRetries,
       concurrency: ctx.concurrency,
       trace: ctx.trace,
+      secrets: credentialSecrets(ctx.profile),
       renderHarness: (tc, body) => renderApiSpec({ ...specParams, tests: [{ tc, body }] }),
     }, ctx.chat);
 

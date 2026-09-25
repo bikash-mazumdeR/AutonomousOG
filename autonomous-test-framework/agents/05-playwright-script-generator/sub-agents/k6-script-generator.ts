@@ -11,7 +11,7 @@ import { renderK6Script } from '../rendering/specRenderer';
 import { generateTestBodies } from '../generation/testBodyGenerator';
 import { loadGenerationPrompt } from './shared/generation-utils';
 import {
-  FeatureGenerationContext, FeatureGenerationResult, GeneratedFile, fileStem, splitByReadiness,
+  FeatureGenerationContext, FeatureGenerationResult, GeneratedFile, credentialSecrets, fileStem, splitByReadiness,
 } from './shared/featureContext';
 
 export class K6ScriptGenerator {
@@ -43,6 +43,7 @@ export class K6ScriptGenerator {
       maxRetries: ctx.maxRetries,
       concurrency: ctx.concurrency,
       trace: ctx.trace,
+      secrets: credentialSecrets(ctx.profile),
       renderHarness: (tc, body) => renderK6Script(scriptParams(tc, body)),
     }, ctx.chat);
 

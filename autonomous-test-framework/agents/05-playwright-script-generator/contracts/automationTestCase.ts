@@ -108,17 +108,31 @@ function toStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.map((v) => String(v)).filter(Boolean) : [];
 }
 
-function placeholdersIn(...texts: unknown[]): string[] {
+/**
+ * Placeholder names in the texts. A secret's own variable name (`{{APP_PROFILE_PASSWORD}}`, as redaction writes it) is
+ * no camelCase placeholder, so the names in `secretBindings` are looked for explicitly.
+ */
+function placeholdersIn(texts: unknown[], secretBindings: Record<string, string>): string[] {
   const found = new Set<string>();
   for (const text of texts) {
-    for (const match of String(text || '').matchAll(PLACEHOLDER_PATTERN)) found.add(match[1]);
+    const value = String(text || '');
+    for (const match of value.matchAll(PLACEHOLDER_PATTERN)) found.add(match[1]);
+    Object.keys(secretBindings).filter((name) => value.includes(`{{${name}}}`)).forEach((name) => found.add(name));
   }
   return [...found];
 }
 
-function bindStep(tcKey: string, names: string[], inputs: Record<string, any>, fixture: FixtureAccumulator): DataBinding[] {
+function bindStep(
+  tcKey: string,
+  names: string[],
+  inputs: Record<string, any>,
+  fixture: FixtureAccumulator,
+  secretBindings: Record<string, string>,
+): DataBinding[] {
   return names.map((name) => {
     const token = `{{${name}}}`;
+    // A secret is always read from its variable: the profile's binding outranks whatever an older data manifest stored
+    if (secretBindings[name]) return { token, envVar: secretBindings[name] };
     const entry = inputs[token];
     if (!entry || entry.source === 'unresolved') return { token, unresolved: true };
     // Agent 04 names the variable (AUT profile, clarification or UI); the convention is the fallback for older manifests
@@ -154,9 +168,10 @@ function buildPerformance(tc: any, steps: AutomationStep[]): AutomationTestCase[
  * @param {any} tc - Approved test case (Agent 04-enriched when available, carrying `resolvedData`)
  * @param {any} raw - The same test case from the Agent 03 artifact (original `{{placeholders}}` in steps)
  * @param {FixtureAccumulator} fixture
+ * @param {Record<string, string>} [secretBindings] - Secret placeholder name → environment variable (AUT profile)
  * @returns {AutomationTestCase}
  */
-export function buildAutomationTestCase(tc: any, raw: any, fixture: FixtureAccumulator): AutomationTestCase {
+export function buildAutomationTestCase(tc: any, raw: any, fixture: FixtureAccumulator, secretBindings: Record<string, string> = {}): AutomationTestCase {
   const tcKey = String(tc.key);
   const inputs = tc.resolvedData?.inputs || {};
   const sourceSteps: any[] = raw?.testSteps || tc.testSteps || [];
@@ -168,7 +183,7 @@ export function buildAutomationTestCase(tc: any, raw: any, fixture: FixtureAccum
       action: String(step.description || '').trim(),
       expected: String(step.expectedResult || '').split('\n').map((line) => line.trim()).filter(Boolean),
       testData,
-      data: bindStep(tcKey, placeholdersIn(step.description, testData, step.expectedResult), inputs, fixture),
+      data: bindStep(tcKey, placeholdersIn([step.description, testData, step.expectedResult], secretBindings), inputs, fixture, secretBindings),
     };
   });
   const contract: AutomationTestCase = {

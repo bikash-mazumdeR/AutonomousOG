@@ -359,6 +359,10 @@ export interface PlaywrightScriptsArtifact {
   warnings: string[];
   /** Clarifications written back for NEEDS_CONTEXT gaps (environment issues counted once per project). */
   clarifications?: { raised: number; environment: number; resolved: number };
+  /** Why this run must not replace the previous files (nothing generated, previously generated tests lost). */
+  blockers?: string[];
+  /** The prompts this run used, per mode (UI, API, K6, DISCOVERY): skill version and a fingerprint of the full text. */
+  promptVersions?: Record<string, { skillVersion: string | null; fingerprint: string }>;
 }
 
 export interface PipelineArtifacts {

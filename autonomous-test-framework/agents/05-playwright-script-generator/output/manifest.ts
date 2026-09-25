@@ -21,6 +21,8 @@ export interface ManifestScope {
   /** Root-relative POSIX paths. */
   files: string[];
   testCases: Array<{ tcKey: string; status: string; file?: string }>;
+  /** The prompts the files were generated with, per mode (skill version and fingerprint). */
+  prompts?: Record<string, { skillVersion: string | null; fingerprint: string }>;
 }
 
 /** Manifest of files owned by Agent 05 for one project, partitioned by requirement scope. */

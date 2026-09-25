@@ -85,6 +85,17 @@ export function readinessContext(mode: GenerationMode, profile: ResolvedAutProfi
 }
 
 /**
+ * Credential values the environment holds for this profile; a generated body may never contain one as a literal.
+ * @param {ResolvedAutProfile} profile
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {Array<{ name: string, value: string }>}
+ */
+export function credentialSecrets(profile: ResolvedAutProfile, env: NodeJS.ProcessEnv = process.env): Array<{ name: string; value: string }> {
+  const names = [...new Set([...Object.values(profile.auth.credentialEnvVars || {}), ...(profile.secretsEnvVars || [])])];
+  return names.flatMap((name) => (env[name] ? [{ name, value: env[name] as string }] : []));
+}
+
+/**
  * NEEDS_CONTEXT outcome.
  * @param {string} tcKey
  * @param {MissingItem[]} missing

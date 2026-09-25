@@ -11,7 +11,6 @@ import { DiscoveryResult, discoverFeature } from '../discovery/discoverFeature';
 import {
   FlowUsage, PreconditionAction, applicableFlows, preconditionActionsFor, verifiedStatesFor,
 } from '../discovery/flowExtractor';
-import { ResolvedAutProfile } from '../../../core/aut/AutProfile';
 import {
   MEMBER_KIND, PomRenderResult, pageObjectClassName, renderPom,
 } from '../rendering/pomRenderer';
@@ -23,13 +22,13 @@ import { analyzeWithAST, FILE_TYPE, FINDING_SEVERITY } from '../../../core/autom
 import { FRAMEWORK_BASE_PAGE, FRAMEWORK_ENV_HELPER, FRAMEWORK_STORAGE_HELPER } from '../../../core/aut/projectPaths';
 import { loadDiscoveryPrompt, loadGenerationPrompt } from './shared/generation-utils';
 import {
-  FeatureGenerationContext, FeatureGenerationResult, GeneratedFile, fileStem, missingForTestCase,
+  FeatureGenerationContext, FeatureGenerationResult, GeneratedFile, credentialSecrets, fileStem, missingForTestCase,
   needsContextOutcome, splitByReadiness,
 } from './shared/featureContext';
 
 export type SpecBase = Omit<UiSpecParams, 'tests' | 'hook'>;
 
-interface DiscoveryBindings {
+export interface DiscoveryBindings {
   flowsByTcKey: Map<string, FlowUsage[]>;
   verifiedStatesByTcKey: Map<string, Record<number, { state: string; urlPath: string }>>;
   preconditionActionsByTcKey: Map<string, PreconditionAction[]>;
@@ -39,7 +38,7 @@ interface DiscoveryBindings {
  * The actions each test case's precondition was established with. A test case whose precondition actions can no
  * longer be rendered faithfully is reported, not generated.
  */
-function preconditionBindings(discovery: DiscoveryResult, pom: PomRenderResult, testCases: AutomationTestCase[]): {
+export function preconditionBindings(discovery: DiscoveryResult, pom: PomRenderResult, testCases: AutomationTestCase[]): {
   byTcKey: Map<string, PreconditionAction[]>; unrenderable: TestOutcome[];
 } {
   const traces = new Map((discovery.pageMap.traces || []).map((trace) => [trace.tcKey, trace]));
@@ -53,13 +52,11 @@ function preconditionBindings(discovery: DiscoveryResult, pom: PomRenderResult, 
   return { byTcKey, unrenderable };
 }
 
-/** Credential values the environment holds for this profile; a generated body may never contain one as a literal. */
-function credentialSecrets(profile: ResolvedAutProfile, env: NodeJS.ProcessEnv = process.env): Array<{ name: string; value: string }> {
-  const names = [...new Set([...Object.values(profile.auth.credentialEnvVars || {}), ...(profile.secretsEnvVars || [])])];
-  return names.flatMap((name) => (env[name] ? [{ name, value: env[name] as string }] : []));
-}
-
-function discoveryBindings(
+/**
+ * What discovery verified for each test case, as the body generator receives it: the flows it must call, the state
+ * after each step and the actions that establish its precondition. Also used to freeze eval cases.
+ */
+export function discoveryBindings(
   discovery: DiscoveryResult,
   pom: PomRenderResult,
   testCases: AutomationTestCase[],

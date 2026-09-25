@@ -115,7 +115,7 @@ test.describe("Login", () => {
       { type: "Requirements", description: "AC-6, AC-15, BR-2" },
     ],
   }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.startClickSignInButtonFlow({ workEmailInput: "bikash.htc@gmail.com", passwordInput: data.invalidPassword });
+    await featurePage.startClickSignInButtonFlow({ workEmailInput: env('NEXOLVI_EMAIL'), passwordInput: data.invalidPassword });
     await expect(featurePage.loginErrorAlert).toContainText('Login failed');
   });
 

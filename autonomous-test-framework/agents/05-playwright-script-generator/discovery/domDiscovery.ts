@@ -643,12 +643,14 @@ export class DiscoverySession {
   }
 
   /**
-   * Drops static text that is the signed-in account's identifier: it is account data the environment provides, so it
-   * is addressed through its variable (see _verifyAccountIdentifier) and never written into the page map.
+   * Drops every element whose locator facts hold the signed-in account's identifier — static text, or a link or button
+   * named by it: it is account data the environment provides, so it is addressed through its variable (see
+   * _verifyAccountIdentifier) and never written into the page map.
    */
   private _withoutAccountIdentifier(raws: RawElement[]): RawElement[] {
     const identifier = this._accountIdentifier?.value;
-    return identifier ? raws.filter((raw) => !(raw.staticText && raw.text?.includes(identifier))) : raws;
+    if (!identifier) return raws;
+    return raws.filter((raw) => ![raw.text, raw.name, raw.label, raw.placeholder, raw.testId, raw.id].some((fact) => fact?.includes(identifier)));
   }
 
   /** The status messages seen while the last action settled that this capture did not find itself; consumed once. */

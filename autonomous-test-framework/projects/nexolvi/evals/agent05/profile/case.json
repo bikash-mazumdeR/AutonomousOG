@@ -1,0 +1,1856 @@
+{
+  "name": "nexolvi-profile",
+  "description": "Frozen from run_1790093728732 (Profile page map); labels are that run's approved decisions.",
+  "mode": "UI",
+  "projectId": "nexolvi",
+  "contract": {
+    "fixture": "featurePage",
+    "pageObject": "ProfilePage",
+    "states": [
+      {
+        "name": "login",
+        "urlPath": "/login"
+      },
+      {
+        "name": "start",
+        "urlPath": "/"
+      },
+      {
+        "name": "startMenu",
+        "urlPath": "/",
+        "overlay": "menu \"B\""
+      },
+      {
+        "name": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      }
+    ],
+    "members": [
+      {
+        "name": "openLogin",
+        "kind": "method",
+        "state": "login",
+        "description": "Navigate to the \"login\" state (/login)."
+      },
+      {
+        "name": "openStart",
+        "kind": "method",
+        "state": "start",
+        "description": "Navigate to the \"start\" state (/) by signing in — it sits behind the login form (see signIn)."
+      },
+      {
+        "name": "visitStart",
+        "kind": "method",
+        "state": "start",
+        "description": "Requests the address of the \"start\" state (/) directly — no sign-in, no action. What the application shows for that request (the state itself, or a redirect to the login page) is what the step then asserts. Use it only for a step that says the user opens or navigates to that address."
+      },
+      {
+        "name": "signIn",
+        "kind": "method",
+        "state": "start",
+        "description": "Signs in on the \"login\" state with the account the environment provides (NEXOLVI_EMAIL, NEXOLVI_PASSWORD) and lands on the \"start\" state (/), returning once dashboardHeading is visible. Verified by discovery; performs actions only and asserts nothing. Call it before any step that needs an authenticated session — never fill the sign-in form with credentials yourself."
+      },
+      {
+        "name": "startMyProfileDialogClickSaveChangesButtonFlow",
+        "kind": "flow",
+        "state": "startMyProfileDialog",
+        "description": "Verified action sequence in state \"startMyProfileDialog\": fill newPasswordInput, fill confirmPasswordInput, click saveChangesButton. Performs actions only and asserts nothing (verified by TC-005, TC-006).",
+        "flowId": "0792c91d9e63",
+        "params": [
+          "newPasswordInput",
+          "confirmPasswordInput"
+        ],
+        "actions": [
+          {
+            "member": "newPasswordInput",
+            "op": "fill"
+          },
+          {
+            "member": "confirmPasswordInput",
+            "op": "fill"
+          },
+          {
+            "member": "saveChangesButton",
+            "op": "click"
+          }
+        ]
+      },
+      {
+        "name": "nexolviImage",
+        "kind": "locator",
+        "state": "login",
+        "description": "img \"Nexolvi\" (state: login)",
+        "matchesText": "Nexolvi"
+      },
+      {
+        "name": "onePlatformEveryBusinessConnectionHeading",
+        "kind": "locator",
+        "state": "login",
+        "description": "heading \"One platform. Every business connection.\" (state: login)",
+        "matchesText": "One platform. Every business connection."
+      },
+      {
+        "name": "welcomeToNexolviHeading",
+        "kind": "locator",
+        "state": "login",
+        "description": "heading \"Welcome to Nexolvi\" (state: login)",
+        "matchesText": "Welcome to Nexolvi"
+      },
+      {
+        "name": "workEmailInput",
+        "kind": "locator",
+        "state": "login",
+        "description": "textbox \"Work email\" (state: login)",
+        "matchesText": "Work email"
+      },
+      {
+        "name": "passwordInput",
+        "kind": "locator",
+        "state": "login",
+        "description": "password input \"PASSWORD\" (state: login)"
+      },
+      {
+        "name": "showPasswordButton",
+        "kind": "locator",
+        "state": "login",
+        "description": "button \"Show password\" (state: login)",
+        "matchesText": "Show password"
+      },
+      {
+        "name": "rememberMeFor30DaysCheckbox",
+        "kind": "locator",
+        "state": "login",
+        "description": "checkbox \"Remember me for 30 days\" (state: login)",
+        "matchesText": "Remember me for 30 days"
+      },
+      {
+        "name": "signInButton",
+        "kind": "locator",
+        "state": "login",
+        "description": "button \"Sign in\" (state: login)",
+        "matchesText": "Sign in"
+      },
+      {
+        "name": "forMacosLink",
+        "kind": "locator",
+        "state": "login",
+        "description": "link \"For macOS\" (state: login)",
+        "matchesText": "For macOS"
+      },
+      {
+        "name": "forWindowsLink",
+        "kind": "locator",
+        "state": "login",
+        "description": "link \"For Windows\" (state: login)",
+        "matchesText": "For Windows"
+      },
+      {
+        "name": "contactYourAdministratorLink",
+        "kind": "locator",
+        "state": "login",
+        "description": "link \"Contact your administrator\" (state: login)",
+        "matchesText": "Contact your administrator"
+      },
+      {
+        "name": "passwordVisibilityToggle",
+        "kind": "locator",
+        "state": "login",
+        "description": "button — eye icon that toggles password visibility; its accessible name states the next action, so this matches it in both the masked and revealed states (state: login)"
+      },
+      {
+        "name": "nexolviLogoImage",
+        "kind": "locator",
+        "state": "start",
+        "description": "img \"Nexolvi Logo\" (state: start)",
+        "matchesText": "Nexolvi Logo"
+      },
+      {
+        "name": "engageFlowButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Engage Flow\" (state: start)",
+        "matchesText": "Engage Flow"
+      },
+      {
+        "name": "gptButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"GPT\" (state: start)",
+        "matchesText": "GPT"
+      },
+      {
+        "name": "affiliatesButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Affiliates\" (state: start)",
+        "matchesText": "Affiliates"
+      },
+      {
+        "name": "nexocrmButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"NexoCRM\" (state: start)",
+        "matchesText": "NexoCRM"
+      },
+      {
+        "name": "chatbotsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Chatbots\" (state: start)",
+        "matchesText": "Chatbots"
+      },
+      {
+        "name": "workOsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Work OS\" (state: start)",
+        "matchesText": "Work OS"
+      },
+      {
+        "name": "combobox",
+        "kind": "locator",
+        "state": "start",
+        "description": "combobox (state: start)"
+      },
+      {
+        "name": "bButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"B\" (state: start)",
+        "matchesText": "B"
+      },
+      {
+        "name": "dashboardButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Dashboard\" (state: start)",
+        "matchesText": "Dashboard"
+      },
+      {
+        "name": "blogsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Blogs\" (state: start)",
+        "matchesText": "Blogs"
+      },
+      {
+        "name": "authorsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Authors\" (state: start)",
+        "matchesText": "Authors"
+      },
+      {
+        "name": "pagesButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Pages\" (state: start)",
+        "matchesText": "Pages"
+      },
+      {
+        "name": "mediaButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Media\" (state: start)",
+        "matchesText": "Media"
+      },
+      {
+        "name": "menusButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Menus\" (state: start)",
+        "matchesText": "Menus"
+      },
+      {
+        "name": "contactRequestsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Contact Requests\" (state: start)",
+        "matchesText": "Contact Requests"
+      },
+      {
+        "name": "testimonialsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Testimonials\" (state: start)",
+        "matchesText": "Testimonials"
+      },
+      {
+        "name": "releasesButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Releases\" (state: start)",
+        "matchesText": "Releases"
+      },
+      {
+        "name": "mediaCoverageButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Media Coverage\" (state: start)",
+        "matchesText": "Media Coverage"
+      },
+      {
+        "name": "eventsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Events\" (state: start)",
+        "matchesText": "Events"
+      },
+      {
+        "name": "teamButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Team\" (state: start)",
+        "matchesText": "Team"
+      },
+      {
+        "name": "subscribersButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Subscribers\" (state: start)",
+        "matchesText": "Subscribers"
+      },
+      {
+        "name": "faqsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"FAQs\" (state: start)",
+        "matchesText": "FAQs"
+      },
+      {
+        "name": "servicesButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Services\" (state: start)",
+        "matchesText": "Services"
+      },
+      {
+        "name": "serviceCategoriesButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Service Categories\" (state: start)",
+        "matchesText": "Service Categories"
+      },
+      {
+        "name": "docsLibraryButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Docs Library\" (state: start)",
+        "matchesText": "Docs Library"
+      },
+      {
+        "name": "analyticsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Analytics\" (state: start)",
+        "matchesText": "Analytics"
+      },
+      {
+        "name": "siteAuditButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Site Audit\" (state: start)",
+        "matchesText": "Site Audit"
+      },
+      {
+        "name": "searchConsoleButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Search Console\" (state: start)",
+        "matchesText": "Search Console"
+      },
+      {
+        "name": "seoButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"SEO\" (state: start)",
+        "matchesText": "SEO"
+      },
+      {
+        "name": "backlinksButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Backlinks\" (state: start)",
+        "matchesText": "Backlinks"
+      },
+      {
+        "name": "keywordsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Keywords\" (state: start)",
+        "matchesText": "Keywords"
+      },
+      {
+        "name": "collapseButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Collapse\" (state: start)",
+        "matchesText": "Collapse"
+      },
+      {
+        "name": "dashboardHeading",
+        "kind": "locator",
+        "state": "start",
+        "description": "heading \"Dashboard\" (state: start)",
+        "matchesText": "Dashboard"
+      },
+      {
+        "name": "status",
+        "kind": "locator",
+        "state": "start",
+        "description": "status (state: start)"
+      },
+      {
+        "name": "successText",
+        "kind": "locator",
+        "state": "start",
+        "description": "div — status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action (state: start)",
+        "matchesText": "Success"
+      },
+      {
+        "name": "profileUpdatedSuccessfullyText",
+        "kind": "locator",
+        "state": "start",
+        "description": "div — status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action (state: start)",
+        "matchesText": "Profile updated successfully"
+      },
+      {
+        "name": "bMenu",
+        "kind": "locator",
+        "state": "startMenu",
+        "description": "menu \"B\" (state: startMenu)"
+      },
+      {
+        "name": "profileMenuItem",
+        "kind": "locator",
+        "state": "startMenu",
+        "description": "menuitem \"Profile\" (state: startMenu)",
+        "matchesText": "Profile"
+      },
+      {
+        "name": "logoutMenuItem",
+        "kind": "locator",
+        "state": "startMenu",
+        "description": "menuitem \"Logout\" (state: startMenu)",
+        "matchesText": "Logout"
+      },
+      {
+        "name": "accountIdentifierText",
+        "kind": "locator",
+        "state": "startMenu",
+        "description": "span — the account identifier the session signed in with (email or username) as the page shows it, read from NEXOLVI_EMAIL at runtime — assert that it is visible; never assert, type or bind its literal value (state: startMenu)",
+        "envVar": "NEXOLVI_EMAIL"
+      },
+      {
+        "name": "bikashHtcText",
+        "kind": "locator",
+        "state": "startMenu",
+        "description": "span — static text (state: startMenu)",
+        "matchesText": "bikash.htc"
+      },
+      {
+        "name": "bikashQaText",
+        "kind": "locator",
+        "state": "startMenu",
+        "description": "span — static text (state: startMenu)",
+        "matchesText": "Bikash QA"
+      },
+      {
+        "name": "myProfileDialog",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "dialog \"My Profile\" (state: startMyProfileDialog)"
+      },
+      {
+        "name": "myProfileHeading",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "heading \"My Profile\" (state: startMyProfileDialog)",
+        "matchesText": "My Profile"
+      },
+      {
+        "name": "nameInput",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "textbox \"Name\" (state: startMyProfileDialog)",
+        "matchesText": "Name"
+      },
+      {
+        "name": "emailInput",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "textbox \"Email\" (state: startMyProfileDialog)",
+        "matchesText": "Email"
+      },
+      {
+        "name": "phoneInput",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "textbox \"Phone\" (state: startMyProfileDialog)",
+        "matchesText": "Phone"
+      },
+      {
+        "name": "newPasswordInput",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "password input \"New Password\" (state: startMyProfileDialog)",
+        "matchesText": "New Password"
+      },
+      {
+        "name": "confirmPasswordInput",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "password input \"Confirm Password\" (state: startMyProfileDialog)",
+        "matchesText": "Confirm Password"
+      },
+      {
+        "name": "cancelButton",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "button \"Cancel\" (state: startMyProfileDialog)",
+        "matchesText": "Cancel"
+      },
+      {
+        "name": "saveChangesButton",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "button \"Save Changes\" (state: startMyProfileDialog)",
+        "matchesText": "Save Changes"
+      },
+      {
+        "name": "closeButton",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "button \"Close\" (state: startMyProfileDialog)",
+        "matchesText": "Close"
+      },
+      {
+        "name": "viewAndEditYourAccountText",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "p — static text (state: startMyProfileDialog)",
+        "matchesText": "View and edit your account information."
+      },
+      {
+        "name": "nameText",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "label — static text (state: startMyProfileDialog)",
+        "matchesText": "Name"
+      },
+      {
+        "name": "emailText",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "label — static text (state: startMyProfileDialog)",
+        "matchesText": "Email"
+      },
+      {
+        "name": "phoneText",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "label — static text (state: startMyProfileDialog)",
+        "matchesText": "Phone"
+      },
+      {
+        "name": "changePasswordText",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "p — static text (state: startMyProfileDialog)",
+        "matchesText": "Change Password"
+      },
+      {
+        "name": "newPasswordText",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "label — static text (state: startMyProfileDialog)",
+        "matchesText": "New Password"
+      },
+      {
+        "name": "confirmPasswordText",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "label — static text (state: startMyProfileDialog)",
+        "matchesText": "Confirm Password"
+      },
+      {
+        "name": "errorText",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "div — status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action (state: startMyProfileDialog)",
+        "matchesText": "Error"
+      },
+      {
+        "name": "userNotFoundText",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "div — status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action (state: startMyProfileDialog)",
+        "matchesText": "User not found"
+      },
+      {
+        "name": "passwordsDoNotMatchText",
+        "kind": "locator",
+        "state": "startMyProfileDialog",
+        "description": "div — status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action (state: startMyProfileDialog)",
+        "matchesText": "Passwords do not match"
+      }
+    ]
+  },
+  "testCases": [
+    {
+      "tcKey": "TC-001",
+      "title": "Login page displays required fields and Sign In button is disabled until both fields are filled",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Smoke",
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-1",
+        "AC-2",
+        "AC-3"
+      ],
+      "objective": "Verifies AC-1, AC-2, AC-3: Login page displays required fields and Sign In button is disabled until both fields are filled",
+      "precondition": "the user is not signed in",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user navigates to \"https://admin.nexolvi.ai/login\"",
+          "expected": [
+            "the Email field, Password field, 'Remember me for 30 days' checkbox, and Sign In button are displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user views the Sign In button with both Email and Password fields empty",
+          "expected": [
+            "the Sign In button is disabled"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user enters a value in the Email field and leaves the Password field empty",
+          "expected": [
+            "the Sign In button is disabled"
+          ],
+          "testData": "Email: \"qa.user@example.test\"",
+          "data": []
+        },
+        {
+          "index": 4,
+          "keyword": "When",
+          "action": "the user enters a value in both the Email field and the Password field",
+          "expected": [
+            "the Sign In button is enabled"
+          ],
+          "testData": "Email: \"qa.user@example.test\", Password: \"Aria_Pass_01!\"",
+          "data": []
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-002",
+      "title": "Valid credentials redirect to Dashboard and profile button displays character B",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Smoke",
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-4",
+        "AC-5"
+      ],
+      "objective": "Verifies AC-4, AC-5: Valid credentials redirect to Dashboard and profile button displays character B",
+      "precondition": "the user is on the login page at \"https://admin.nexolvi.ai/login\"",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the login page at \"https://admin.nexolvi.ai/login\"",
+          "expected": [
+            "the Email field, Password field, and Sign In button are displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Email field and {{validPassword}} in the Password field and clicks Sign In",
+          "expected": [
+            "the page displays the header \"Dashboard\""
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user views the top-left corner of the Dashboard",
+          "expected": [
+            "a profile button displaying the character 'B' is visible"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-003",
+      "title": "Opening My Profile modal shows pre-populated editable fields and Change Password section",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-6",
+        "AC-7",
+        "AC-8",
+        "AC-9",
+        "AC-10",
+        "AC-11",
+        "AC-12"
+      ],
+      "objective": "Verifies AC-6, AC-7, AC-8, AC-9, AC-10, AC-11, AC-12: Opening My Profile modal shows pre-populated editable fields and Change Password section",
+      "precondition": "the user is authenticated and on the Dashboard at \"https://admin.nexolvi.ai/\"",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is authenticated and on the Dashboard at \"https://admin.nexolvi.ai/\"",
+          "expected": [
+            "the Dashboard header is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user clicks the profile button at the top-left corner",
+          "expected": [
+            "the user menu is displayed containing the user initial, the email '{{validEmail}}', a 'Profile' option, and a 'Logout' option"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user clicks the 'Profile' option in the user menu",
+          "expected": [
+            "the My Profile modal opens displaying the title 'My Profile' and the description 'View and edit your account information.'"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 4,
+          "keyword": "When",
+          "action": "the user views the fields in the My Profile modal",
+          "expected": [
+            "the Name, Email, and Phone fields are displayed pre-populated with the user's current account information and are editable",
+            "the 'Change Password' section is displayed with a 'New Password' input field and a 'Confirm Password' input field",
+            "a Close (X) button is visible in the top-right corner of the modal"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-004",
+      "title": "Saving profile with blank password fields preserves existing password and reflects updated info",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Functional",
+        "Isolated Session"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-13",
+        "AC-16",
+        "AC-17",
+        "BR-2"
+      ],
+      "objective": "Verifies AC-13, AC-16, AC-17, BR-2: Saving profile with blank password fields preserves existing password and reflects updated info",
+      "precondition": "the user has the My Profile modal open",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user has the My Profile modal open",
+          "expected": [
+            "the Name, Email, Phone, New Password, and Confirm Password fields are displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user updates the Name field with {{updatedName}} and leaves New Password and Confirm Password blank and clicks 'Save Changes'",
+          "expected": [
+            "a toast with the text \"Profile updated successfully\" is displayed"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{updatedName}}",
+              "fixtureKey": "updatedName"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user reopens the My Profile modal",
+          "expected": [
+            "the Name field displays {{updatedName}} reflecting the updated profile information"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{updatedName}}",
+              "fixtureKey": "updatedName"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "keyword": "And",
+          "action": "the user replaces the Name field with \"bikash.htc\" and clicks 'Save Changes'",
+          "expected": [
+            "the My Profile modal closes and a toast with the text \"Profile updated successfully\" is displayed"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-005",
+      "title": "Saving profile with matching non-empty passwords accepts the new password",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Functional",
+        "Isolated Session"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-15",
+        "AC-16",
+        "BR-3"
+      ],
+      "objective": "Verifies AC-15, AC-16, BR-3: Saving profile with matching non-empty passwords accepts the new password",
+      "precondition": "the user has the My Profile modal open",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user has the My Profile modal open",
+          "expected": [
+            "the New Password and Confirm Password fields are displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{newPassword}} in the New Password field and {{newPassword}} in the Confirm Password field and clicks 'Save Changes'",
+          "expected": [
+            "A toast message with \"Profile updated successfully\" will appear."
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{newPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-006",
+      "title": "Mismatched New Password and Confirm Password values reject the save with a mismatch error",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "Error-Handling"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-14",
+        "AC-26",
+        "BR-3",
+        "BR-4"
+      ],
+      "objective": "Verifies AC-14, AC-26, BR-3, BR-4: Mismatched New Password and Confirm Password values reject the save with a mismatch error",
+      "precondition": "the user has the My Profile modal open",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user has the My Profile modal open",
+          "expected": [
+            "the New Password and Confirm Password fields are displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{newPassword}} in the New Password field and {{differentPassword}} in the Confirm Password field and clicks 'Save Changes'",
+          "expected": [
+            "the save is rejected, the My Profile modal stays open and a toast with the title \"Error\" and the text \"Passwords do not match\" is displayed"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{newPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            },
+            {
+              "token": "{{differentPassword}}",
+              "envVar": "NEXOLVI_MISMATCH_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-007",
+      "title": "Sign In button remains disabled when only the Email field contains a value",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-2",
+        "BR-1"
+      ],
+      "objective": "Verifies AC-2, BR-1: Sign In button remains disabled when only the Email field contains a value",
+      "precondition": "the user is on the login page at \"https://admin.nexolvi.ai/login\"",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the login page at \"https://admin.nexolvi.ai/login\"",
+          "expected": [
+            "the Email field and Password field are displayed and both are empty"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters \"qa.user@example.test\" in the Email field and leaves the Password field empty",
+          "expected": [
+            "the Sign In button is disabled"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-008",
+      "title": "Sign In button remains disabled when only the Password field contains a value",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-2",
+        "BR-1"
+      ],
+      "objective": "Verifies AC-2, BR-1: Sign In button remains disabled when only the Password field contains a value",
+      "precondition": "the user is on the login page at \"https://admin.nexolvi.ai/login\"",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the login page at \"https://admin.nexolvi.ai/login\"",
+          "expected": [
+            "the Email field and Password field are displayed and both are empty"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user leaves the Email field empty and enters \"Aria_Pass_01!\" in the Password field",
+          "expected": [
+            "the Sign In button is disabled"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-009",
+      "title": "Clicking Cancel discards unsaved changes and closes the modal leaving the user on the Dashboard",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-18",
+        "BR-5"
+      ],
+      "objective": "Verifies AC-18, BR-5: Clicking Cancel discards unsaved changes and closes the modal leaving the user on the Dashboard",
+      "precondition": "the user has the My Profile modal open and has replaced the Name field with \"Unsaved Name\" without saving",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user has the My Profile modal open and has replaced the Name field with \"Unsaved Name\" without saving",
+          "expected": [
+            "the Name field shows \"Unsaved Name\""
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user clicks 'Cancel'",
+          "expected": [
+            "the My Profile modal is closed and the header \"Dashboard\" is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 3,
+          "keyword": "And",
+          "action": "the user reopens the My Profile modal",
+          "expected": [
+            "the Name field shows \"bikash.htc\""
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-010",
+      "title": "Sign In button becomes enabled when each field contains exactly one character",
+      "type": "Edge",
+      "priority": "Medium",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-3",
+        "BR-1"
+      ],
+      "objective": "Verifies AC-3, BR-1: Sign In button becomes enabled when each field contains exactly one character",
+      "precondition": "the user is on the login page at \"https://admin.nexolvi.ai/login\"",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the login page at \"https://admin.nexolvi.ai/login\"",
+          "expected": [
+            "the Sign In button is disabled with both fields empty"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters a single character in the Email field and a single character in the Password field",
+          "expected": [
+            "the Sign In button is enabled"
+          ],
+          "testData": "Email: \"a\", Password: \"b\"",
+          "data": []
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-011",
+      "title": "Clicking the Close X button on the My Profile modal closes the modal",
+      "type": "Edge",
+      "priority": "Medium",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-9"
+      ],
+      "objective": "Verifies AC-9: Clicking the Close X button on the My Profile modal closes the modal",
+      "precondition": "the user has the My Profile modal open",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user has the My Profile modal open",
+          "expected": [
+            "the Close (X) button is visible in the top-right corner of the modal"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user clicks the Close (X) button",
+          "expected": [
+            "the My Profile modal is closed and the Dashboard is displayed"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-012",
+      "title": "My Profile modal and user menu display exact UI text and profile button shows correct tooltip",
+      "type": "Edge",
+      "priority": "Medium",
+      "labels": [
+        "UI"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-19",
+        "AC-20",
+        "AC-21",
+        "AC-22",
+        "AC-23",
+        "AC-24",
+        "AC-25"
+      ],
+      "objective": "Verifies AC-19, AC-20, AC-21, AC-22, AC-23, AC-24, AC-25: My Profile modal and user menu display exact UI text and profile button shows correct tooltip",
+      "precondition": "the user is authenticated and on the Dashboard at \"https://admin.nexolvi.ai/\"",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is authenticated and on the Dashboard at \"https://admin.nexolvi.ai/\"",
+          "expected": [
+            "the profile button at the top-left displays the character 'B'"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user hovers over the profile button",
+          "expected": [
+            "the profile button has the title attribute \"bikash.htc\""
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user clicks the profile button",
+          "expected": [
+            "the user menu displays the name \"bikash.htc\", the signed-in account's email, a \"Profile\" option and a \"Logout\" option"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 4,
+          "keyword": "When",
+          "action": "the user clicks the 'Profile' option and views the My Profile modal",
+          "expected": [
+            "the modal header text is exactly 'My Profile' and the description text is exactly 'View and edit your account information.'",
+            "the New Password field displays the placeholder text 'Leave blank to keep current'",
+            "the Confirm Password field displays the placeholder text 'Repeat new password'"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-013",
+      "title": "New Password and Confirm Password fields mask entered characters",
+      "type": "Edge",
+      "priority": "Medium",
+      "labels": [
+        "Security"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-27"
+      ],
+      "objective": "Verifies AC-27: New Password and Confirm Password fields mask entered characters",
+      "precondition": "the user has the My Profile modal open",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user has the My Profile modal open",
+          "expected": [
+            "the 'Change Password' section with New Password and Confirm Password fields is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{newPassword}} in the New Password field and {{newPassword}} in the Confirm Password field",
+          "expected": [
+            "the New Password field has type=\"password\"",
+            "the Confirm Password field has type=\"password\""
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{newPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": []
+    },
+    {
+      "tcKey": "TC-014",
+      "title": "Saving the profile a second time in the same session succeeds",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Functional",
+        "Regression",
+        "Isolated Session"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-14",
+        "AC-16"
+      ],
+      "objective": "Verifies AC-14, AC-16: Saving the profile a second time in the same session succeeds",
+      "precondition": "the user has the My Profile modal open",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user has the My Profile modal open",
+          "expected": [
+            "the Name, Email, Phone, New Password, and Confirm Password fields are displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user clicks 'Save Changes' without changing any field",
+          "expected": [
+            "the My Profile modal closes and a toast with the text \"Profile updated successfully\" is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user reopens the My Profile modal",
+          "expected": [
+            "the Name, Email, and Phone fields are displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 4,
+          "keyword": "And",
+          "action": "the user clicks 'Save Changes' again without changing any field",
+          "expected": [
+            "the My Profile modal closes"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": []
+    }
+  ],
+  "flowsByTcKey": {
+    "TC-001": [],
+    "TC-002": [],
+    "TC-003": [],
+    "TC-004": [],
+    "TC-005": [
+      {
+        "member": "startMyProfileDialogClickSaveChangesButtonFlow",
+        "params": [
+          "newPasswordInput",
+          "confirmPasswordInput"
+        ],
+        "actions": [
+          {
+            "member": "newPasswordInput",
+            "op": "fill"
+          },
+          {
+            "member": "confirmPasswordInput",
+            "op": "fill"
+          },
+          {
+            "member": "saveChangesButton",
+            "op": "click"
+          }
+        ],
+        "calls": [
+          {
+            "newPasswordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            },
+            "confirmPasswordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            }
+          }
+        ],
+        "stepIndexes": [
+          2
+        ]
+      }
+    ],
+    "TC-006": [
+      {
+        "member": "startMyProfileDialogClickSaveChangesButtonFlow",
+        "params": [
+          "newPasswordInput",
+          "confirmPasswordInput"
+        ],
+        "actions": [
+          {
+            "member": "newPasswordInput",
+            "op": "fill"
+          },
+          {
+            "member": "confirmPasswordInput",
+            "op": "fill"
+          },
+          {
+            "member": "saveChangesButton",
+            "op": "click"
+          }
+        ],
+        "calls": [
+          {
+            "newPasswordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            },
+            "confirmPasswordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_MISMATCH_PASSWORD",
+              "expression": "env('NEXOLVI_MISMATCH_PASSWORD')"
+            }
+          }
+        ],
+        "stepIndexes": [
+          2
+        ]
+      }
+    ],
+    "TC-007": [],
+    "TC-008": [],
+    "TC-009": [],
+    "TC-010": [],
+    "TC-011": [],
+    "TC-012": [],
+    "TC-013": [],
+    "TC-014": []
+  },
+  "verifiedStatesByTcKey": {
+    "TC-001": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "3": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "4": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-002": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "3": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-003": {
+      "0": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "1": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "2": {
+        "state": "startMenu",
+        "urlPath": "/",
+        "overlay": "menu \"B\""
+      },
+      "3": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "4": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      }
+    },
+    "TC-004": {
+      "0": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "1": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "3": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "4": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      }
+    },
+    "TC-005": {
+      "0": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "1": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-006": {
+      "0": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "1": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "2": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      }
+    },
+    "TC-007": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-008": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-009": {
+      "0": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "1": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "3": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      }
+    },
+    "TC-010": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-011": {
+      "0": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "1": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-012": {
+      "0": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "1": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "3": {
+        "state": "startMenu",
+        "urlPath": "/",
+        "overlay": "menu \"B\""
+      },
+      "4": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      }
+    },
+    "TC-013": {
+      "0": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "1": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "2": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      }
+    },
+    "TC-014": {
+      "0": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "1": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "3": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      },
+      "4": {
+        "state": "startMyProfileDialog",
+        "urlPath": "/",
+        "overlay": "dialog \"My Profile\""
+      }
+    }
+  },
+  "preconditionActionsByTcKey": {
+    "TC-001": [],
+    "TC-002": [],
+    "TC-003": [],
+    "TC-004": [
+      {
+        "member": "bButton",
+        "op": "click"
+      },
+      {
+        "member": "profileMenuItem",
+        "op": "click"
+      }
+    ],
+    "TC-005": [
+      {
+        "member": "bButton",
+        "op": "click"
+      },
+      {
+        "member": "profileMenuItem",
+        "op": "click"
+      }
+    ],
+    "TC-006": [
+      {
+        "member": "bButton",
+        "op": "click"
+      },
+      {
+        "member": "profileMenuItem",
+        "op": "click"
+      }
+    ],
+    "TC-007": [],
+    "TC-008": [],
+    "TC-009": [
+      {
+        "member": "bButton",
+        "op": "click"
+      },
+      {
+        "member": "profileMenuItem",
+        "op": "click"
+      },
+      {
+        "member": "nameInput",
+        "op": "fill",
+        "value": {
+          "kind": "literal",
+          "value": "Unsaved Name",
+          "expression": "\"Unsaved Name\""
+        }
+      }
+    ],
+    "TC-010": [
+      {
+        "member": "openLogin",
+        "op": "goto"
+      }
+    ],
+    "TC-011": [
+      {
+        "member": "bButton",
+        "op": "click"
+      },
+      {
+        "member": "profileMenuItem",
+        "op": "click"
+      }
+    ],
+    "TC-012": [],
+    "TC-013": [
+      {
+        "member": "bButton",
+        "op": "click"
+      },
+      {
+        "member": "profileMenuItem",
+        "op": "click"
+      }
+    ],
+    "TC-014": [
+      {
+        "member": "bButton",
+        "op": "click"
+      },
+      {
+        "member": "profileMenuItem",
+        "op": "click"
+      }
+    ]
+  },
+  "storageKeys": [
+    "auth_expires_at"
+  ],
+  "labels": {
+    "TC-001": {
+      "expect": "GENERATED"
+    },
+    "TC-002": {
+      "expect": "GENERATED"
+    },
+    "TC-003": {
+      "expect": "GENERATED"
+    },
+    "TC-004": {
+      "expect": "GENERATED"
+    },
+    "TC-005": {
+      "expect": "GENERATED"
+    },
+    "TC-006": {
+      "expect": "GENERATED"
+    },
+    "TC-007": {
+      "expect": "GENERATED"
+    },
+    "TC-008": {
+      "expect": "GENERATED"
+    },
+    "TC-009": {
+      "expect": "GENERATED"
+    },
+    "TC-010": {
+      "expect": "GENERATED"
+    },
+    "TC-011": {
+      "expect": "GENERATED"
+    },
+    "TC-012": {
+      "expect": "GENERATED"
+    },
+    "TC-013": {
+      "expect": "GENERATED"
+    },
+    "TC-014": {
+      "expect": "GENERATED"
+    }
+  }
+}

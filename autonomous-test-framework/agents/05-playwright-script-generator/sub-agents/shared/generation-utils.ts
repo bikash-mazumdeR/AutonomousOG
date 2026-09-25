@@ -5,6 +5,7 @@
  * Prompts come only from skill files and learnings (generic, then project-scoped) — no rule text lives in code.
  */
 
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
@@ -126,6 +127,28 @@ export function loadGenerationPrompt(mode: GenerationMode, projectLearningsDir?:
     readOptional(path.join(GENERIC_LEARNINGS_DIR, GENERIC_LEARNINGS_FILES[mode])),
     projectNotes(projectLearningsDir, PROJECT_LEARNINGS_FILES[mode]),
   ].filter(Boolean).join('\n\n---\n\n');
+}
+
+/** Which prompt produced an output: the skill's declared version and a fingerprint of the full text sent. */
+export interface PromptVersion {
+  skillVersion: string | null;
+  /** First 12 hex characters of the SHA-256 of the whole system prompt, learnings and project notes included. */
+  fingerprint: string;
+}
+
+const SKILL_VERSION = /^##\s*Version:\s*(\S+)/m;
+
+/**
+ * Identifies a system prompt. The skill version moves only when someone bumps it; the fingerprint moves with any edit,
+ * including a learnings file or a project note, so two runs can be told apart even when the version did not change.
+ * @param {string} prompt
+ * @returns {PromptVersion}
+ */
+export function promptVersion(prompt: string): PromptVersion {
+  return {
+    skillVersion: prompt.match(SKILL_VERSION)?.[1] ?? null,
+    fingerprint: crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 12),
+  };
 }
 
 /**
