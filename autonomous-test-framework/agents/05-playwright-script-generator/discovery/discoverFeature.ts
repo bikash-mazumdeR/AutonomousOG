@@ -25,6 +25,7 @@ import {
   NavigationPlan, PlannedAction, PAGE_OPERATIONS, buildPlannerRequest, validateNavigationPlan, resolveActionValue,
 } from './navigationPlanner';
 import { agentSecrets, sanitizePageMap } from '../secrets/secretGuard';
+import { interruptedItem, isTransientFailure } from './transientFailure';
 
 /** Inputs for discovering one feature. */
 export interface DiscoverFeatureParams {
@@ -68,9 +69,11 @@ async function requestPlan(
   current: PageState,
   fromStep: number,
   executed: PlannedAction[],
-): Promise<{ plan?: NavigationPlan; error?: string }> {
+): Promise<{ plan?: NavigationPlan; error?: string; malformed?: boolean }> {
   const request = buildPlannerRequest(tc, map.states, current, fromStep, executed);
   let errors: string[] = [];
+  // No attempt produced a JSON object: the model's output was unusable, which says nothing about the test case
+  let malformed = true;
   const group = params.trace?.group(`plan ${tc.tcKey} step ${fromStep}`, 'Navigation plan',
     `${params.featureId}/${tc.tcKey} from step ${fromStep} in state ${current.name}`, { 'Verified elements': current.elements.length })
     ?? `plan ${tc.tcKey} step ${fromStep}`;
@@ -86,12 +89,13 @@ async function requestPlan(
       params.trace?.attempt(group, { attempt: attempt + 1, summary: 'plan rejected', errors });
       continue;
     }
+    malformed = false;
     const result = validateNavigationPlan(raw, current, tc, map.states, fromStep, agentSecrets(params.profile));
     params.trace?.attempt(group, { attempt: attempt + 1, summary: result.plan ? 'plan accepted' : 'plan rejected', errors: result.plan ? [] : result.errors });
     if (result.plan) return { plan: result.plan };
     errors = result.errors;
   }
-  return { error: errors.join('; ') };
+  return { error: errors.join('; '), malformed };
 }
 
 async function executePlan(
@@ -178,16 +182,24 @@ function missingKindAt(index: number): MissingItem['kind'] {
   return index === PRECONDITION_STEP_INDEX ? 'PRECONDITION' : 'STATE';
 }
 
-async function crawlTestCase(
+/** One attempt at a test case: what it lacks, or — when the attempt was interrupted — why it may be repeated. */
+interface CrawlAttempt {
+  missing: MissingItem | null;
+  trace: TestCaseTrace;
+  /** Set when the attempt failed for a reason that is not about the test case. */
+  interrupted?: string;
+}
+
+async function crawlOnce(
   session: DiscoverySession,
   map: PageMap,
   tc: AutomationTestCase,
   params: DiscoverFeatureParams,
   startSignedIn: boolean,
-): Promise<{ missing: MissingItem | null; trace: TestCaseTrace }> {
+): Promise<CrawlAttempt> {
   const { discovery } = params.profile;
   const trace: TestCaseTrace = { tcKey: tc.tcKey, runs: [], stateAfterStep: {} };
-  const fail = (missing: MissingItem) => ({ missing, trace });
+  const fail = (missing: MissingItem, interrupted?: string): CrawlAttempt => ({ missing, trace, interrupted });
   const planned = withPreconditionStep(tc);
   try {
     await session.reset();
@@ -198,8 +210,12 @@ async function crawlTestCase(
     // A test case that starts behind the login form must therefore sign in again here, or it is
     // planned from the login page and its precondition can never be met.
     if (startSignedIn) {
-      const { state, reason } = await signIn(session, map, params, current);
-      if (!state) return fail({ kind: 'AUTH', detail: `Discovery could not sign in to reach the state this test case starts from: ${reason}` });
+      const { state, reason, formAbsent } = await signIn(session, map, params, current);
+      if (!state) {
+        const detail = `Discovery could not sign in to reach the state this test case starts from: ${reason}`;
+        // Only a form that never rendered is tried again: nothing was submitted, so no account is put at risk
+        return fail({ kind: 'AUTH', detail }, formAbsent ? detail : undefined);
+      }
       current = state;
     }
     let fromStep = planned.steps[0].index;
@@ -210,8 +226,11 @@ async function crawlTestCase(
     while (rounds.steps <= discovery.maxDepth && rounds[PRECONDITION_STEP_INDEX] <= discovery.maxDepth) {
       const startedAt = fromStep;
       // eslint-disable-next-line no-await-in-loop -- each state depends on the previous one
-      const { plan, error } = await requestPlan(params, planned, map, current, fromStep, executed);
-      if (!plan) return fail({ kind: missingKindAt(fromStep), detail: `No valid navigation plan from verified elements: ${error}` });
+      const { plan, error, malformed } = await requestPlan(params, planned, map, current, fromStep, executed);
+      if (!plan) {
+        const detail = `No valid navigation plan from verified elements: ${error}`;
+        return fail({ kind: missingKindAt(fromStep), detail }, malformed ? detail : undefined);
+      }
       // eslint-disable-next-line no-await-in-loop
       const { missing, performed } = await executePlan(session, plan, current, planned, params, map);
       if (missing) return fail(missing);
@@ -235,7 +254,42 @@ async function crawlTestCase(
     }
     return fail({ kind: 'STATE', detail: `Required state not reached within discovery.maxDepth=${discovery.maxDepth}.` });
   } catch (err: any) {
-    return fail({ kind: 'STATE', detail: `Discovery could not execute the test steps: ${err.message}` });
+    const detail = `Discovery could not execute the test steps: ${err.message}`;
+    return fail({ kind: 'STATE', detail }, isTransientFailure(err) ? detail : undefined);
+  }
+}
+
+const pause = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+
+/**
+ * Discovers one test case. An attempt that was interrupted — a page load that timed out, a dropped connection, a
+ * sign-in form that never rendered, a model reply that was not a plan — is repeated from a clean session, because
+ * none of them says anything about the test case. An interruption that outlasts every attempt is reported to the
+ * environment, not as a question about the test case's steps.
+ * @param {DiscoverySession} session
+ * @param {PageMap} map
+ * @param {AutomationTestCase} tc
+ * @param {DiscoverFeatureParams} params
+ * @param {boolean} startSignedIn
+ * @param {number} attempts - Attempts this test case may take
+ * @returns {Promise<{ missing: MissingItem | null, trace: TestCaseTrace, interrupted: boolean }>}
+ */
+async function crawlTestCase(
+  session: DiscoverySession,
+  map: PageMap,
+  tc: AutomationTestCase,
+  params: DiscoverFeatureParams,
+  startSignedIn: boolean,
+  attempts: number,
+): Promise<{ missing: MissingItem | null; trace: TestCaseTrace; interrupted: boolean }> {
+  for (let attempt = 1; ; attempt += 1) {
+    // eslint-disable-next-line no-await-in-loop -- an attempt is repeated only after the previous one was interrupted
+    const result = await crawlOnce(session, map, tc, params, startSignedIn);
+    if (!result.interrupted) return { missing: result.missing, trace: result.trace, interrupted: false };
+    if (attempt >= attempts) return { missing: interruptedItem(result.interrupted, attempt), trace: result.trace, interrupted: true };
+    params.logger?.warn?.('Discovery interrupted; retrying the test case', { tcKey: tc.tcKey, attempt, reason: result.interrupted.split('\n')[0] });
+    // eslint-disable-next-line no-await-in-loop
+    await pause(DISCOVERY_SETTINGS.TRANSIENT_RETRY_DELAY_MS * attempt);
   }
 }
 
@@ -260,7 +314,7 @@ async function signIn(
   map: PageMap,
   params: DiscoverFeatureParams,
   from: PageState,
-): Promise<{ state?: PageState; reason?: string }> {
+): Promise<{ state?: PageState; reason?: string; formAbsent?: boolean }> {
   // A client-rendered form may mount after the entry capture; re-capture it rather than judge a partial state.
   const wait = {
     recapture: () => captureAndMerge(session, map, from.entryPath),
@@ -268,7 +322,7 @@ async function signIn(
     pollMs: DISCOVERY_SETTINGS.SIGN_IN_FORM_POLL_MS,
   };
   const result = await authenticateSession(session, from, params.profile.auth.credentialEnvVars || {}, process.env, wait);
-  if (!result.signedIn) return { reason: result.reason };
+  if (!result.signedIn) return { reason: result.reason, formAbsent: result.formAbsent };
   // The states behind the form may show the account's identifier; discovery can now recognise it when they do.
   if (result.form) session.setAccountIdentifier({ envName: result.form.identifierEnv, value: process.env[result.form.identifierEnv] as string });
   const state = await captureAndMerge(session, map, undefined, false);
@@ -296,6 +350,27 @@ async function goToSignInEntry(session: DiscoverySession, map: PageMap, entryPat
   if (!target) return undefined;
   if (target.entryPath && session.currentPath() !== target.urlPath) await session.goto(target.entryPath);
   return target;
+}
+
+/**
+ * Opens and captures one entry path, repeating a page load that was interrupted. The last failure is thrown: without
+ * its entry pages the feature has nothing to discover from.
+ */
+async function captureEntry(session: DiscoverySession, map: PageMap, entryPath: string, params: DiscoverFeatureParams): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      // eslint-disable-next-line no-await-in-loop -- an attempt is repeated only after the previous one failed
+      await session.goto(entryPath);
+      // eslint-disable-next-line no-await-in-loop
+      await captureAndMerge(session, map, entryPath, true);
+      return;
+    } catch (err: any) {
+      if (!isTransientFailure(err) || attempt >= DISCOVERY_SETTINGS.TRANSIENT_ATTEMPTS) throw err;
+      params.logger?.warn?.('Entry page load interrupted; retrying', { entryPath, attempt, error: String(err.message).split('\n')[0] });
+      // eslint-disable-next-line no-await-in-loop
+      await pause(DISCOVERY_SETTINGS.TRANSIENT_RETRY_DELAY_MS * attempt);
+    }
+  }
 }
 
 /**
@@ -327,9 +402,7 @@ export async function discoverFeature(params: DiscoverFeatureParams): Promise<Di
     });
     for (const entryPath of profile.discovery.entryPaths) {
       // eslint-disable-next-line no-await-in-loop -- one browser page, sequential navigation
-      await session.goto(entryPath);
-      // eslint-disable-next-line no-await-in-loop
-      await captureAndMerge(session, pageMap, entryPath, true);
+      await captureEntry(session, pageMap, entryPath, params);
     }
     const signIns = signedInStarts(params.testCases, profile.auth.credentialEnvVars || {}, params.authenticate);
     if (params.authenticate || signIns.size > 0) {
@@ -343,18 +416,24 @@ export async function discoverFeature(params: DiscoverFeatureParams): Promise<Di
       }
     }
     if (profile.discovery.executeTestSteps) {
+      // Once an interruption has outlasted every attempt, the following test cases get one attempt each until one
+      // gets through: an application that is down must not cost every test case its full set of retries.
+      let attempts: number = DISCOVERY_SETTINGS.TRANSIENT_ATTEMPTS;
       for (const tc of params.testCases) {
         // eslint-disable-next-line no-await-in-loop -- test cases share one browser, run sequentially
-        const { missing, trace } = await crawlTestCase(session, pageMap, tc, params, signIns.has(tc.tcKey));
+        const { missing, trace, interrupted } = await crawlTestCase(session, pageMap, tc, params, signIns.has(tc.tcKey), attempts);
+        attempts = interrupted ? 1 : DISCOVERY_SETTINGS.TRANSIENT_ATTEMPTS;
         if (missing) addIssue(tc.tcKey, missing);
         else traces.push(trace);
       }
     }
   } catch (err: any) {
     params.logger?.warn?.('DOM discovery failed', { featureId: params.featureId, error: err.message });
-    params.testCases
-      .filter((tc) => !issues.has(tc.tcKey))
-      .forEach((tc) => addIssue(tc.tcKey, { kind: 'AUT_UNREACHABLE', detail: `Discovery could not open the application: ${err.message}` }));
+    // An application that is configured but did not answer is an interruption; the base URL is not in question
+    const unreachable: MissingItem = isTransientFailure(err)
+      ? interruptedItem(`Discovery could not open the application: ${err.message}`, DISCOVERY_SETTINGS.TRANSIENT_ATTEMPTS)
+      : { kind: 'AUT_UNREACHABLE', detail: `Discovery could not open the application: ${err.message}` };
+    params.testCases.filter((tc) => !issues.has(tc.tcKey)).forEach((tc) => addIssue(tc.tcKey, unreachable));
   } finally {
     await session?.close();
   }

@@ -15,6 +15,9 @@ export const READINESS_RULE = Object.freeze({
   TIMING_WITHOUT_TARGET: 'TIMING_WITHOUT_TARGET',
   UNASSERTABLE_OBSERVATION: 'UNASSERTABLE_OBSERVATION',
   INPUT_WITHOUT_DATA: 'INPUT_WITHOUT_DATA',
+  STYLE_WITHOUT_PROPERTY: 'STYLE_WITHOUT_PROPERTY',
+  LAYOUT_WITHOUT_MEASURE: 'LAYOUT_WITHOUT_MEASURE',
+  CREDENTIAL_LITERAL: 'CREDENTIAL_LITERAL',
   PRECONDITION_MISSING: 'PRECONDITION_MISSING',
   UNRESOLVED_BINDING: 'UNRESOLVED_BINDING',
   UNRESOLVED_REQUEST_BODY: 'UNRESOLVED_REQUEST_BODY',
@@ -26,6 +29,10 @@ export const READINESS_RULE = Object.freeze({
   BROWSER_UNSUPPORTED: 'BROWSER_UNSUPPORTED',
   BROWSER_NOT_CONFIGURED: 'BROWSER_NOT_CONFIGURED',
   AUT_BASE_URL: 'AUT_BASE_URL',
+  /** Agent 05: the model's audit of the wording of a test case it could not implement in that run. */
+  WORDING_AUDIT: 'WORDING_AUDIT',
+  /** Agent 05: discovery was interrupted by the network, the application or the model service, not by the test case. */
+  DISCOVERY_INTERRUPTED: 'DISCOVERY_INTERRUPTED',
 } as const);
 
 export const K6_SCENARIOS: readonly string[] = Object.freeze(['load', 'stress', 'spike', 'soak']);
@@ -70,7 +77,23 @@ export const UI_TARGET_NOUNS = /\b(page|screen|view|dialog|message|button|field|
 /** Local storage: the one unsupported-looking subject the storage helpers can actually poll, by key. */
 export const LOCAL_STORAGE = /\blocal ?storage\b/i;
 
-export const UNSUPPORTED_OBSERVATION = /\b(local ?storage|session ?storage|cookies?|database|db record|e-?mail (?:is )?sent|inbox|server logs?|log files?|backend|audit log|screen ?readers?|assistive technolog(?:y|ies))\b/i;
+export const UNSUPPORTED_OBSERVATION = /\b(local ?storage|session ?storage|cookies?|database|db record|e-?mail (?:is )?sent|inbox|server logs?|log files?|backend|audit log|screen ?readers?|assistive technolog(?:y|ies)|(?:native|browser)(?: browser)? tooltips?)\b/i;
+
+/** A colour: an exact value, a named colour an element is shown in, or the word itself. */
+export const EXACT_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3})?\b|\brgba?\(/i;
+export const COLOUR_STATEMENT = /\bcolou?r(?:ed|s)?\b|\b(?:in|is|are|to|turns?|becomes?)\s+(?:red|green|blue|yellow|orange|amber|purple|pink|gr[ae]y|black|white)\b/i;
+
+/** The CSS property a colour is verified on; "colour" alone names none ("styled with colour #E2453C"). */
+export const COLOUR_PROPERTY = /\b(?:background|border|outline|fill|stroke|text|font)(?:[- ]colou?r)?\b|\bcolor\s*(?:property|:)/i;
+
+/** Layout wording that names no property and no measure ("the form is centered on the page"). */
+export const LAYOUT_OUTCOME = /\b(?:cent(?:ered|red)|(?:left|right|top|bottom|cent(?:er|re))?[- ]?aligned|evenly spaced)\b/i;
+
+/**
+ * A quoted literal a step presents as a credential the application accepts ("the valid password 'admin'"). Such a value
+ * is account data: it belongs to the environment, behind a placeholder, never to the test case text.
+ */
+export const CREDENTIAL_LITERAL = /\b(?:valid|registered|working|correct|existing|real|actual)\s+(?:[a-z-]+\s+){0,2}?(?:e-?mail(?: address)?|password|passcode|username|user name|credentials?|token|api key)\b[^.{}"'“‘]{0,40}("[^"]+"|'[^']+'|“[^”]+”|‘[^’]+’)/i;
 
 /** Actions that enter a value. */
 export const INPUT_VERBS = /\b(enters?|types?|fills?|inputs?|selects?|chooses?|uploads?|pastes?)\b/i;

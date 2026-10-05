@@ -80,7 +80,7 @@ describe('Agent 05 sign-in bootstrap', () => {
     const recapture = jest.fn(async () => partial);
     const result = await authenticateSession(fakeSession(), partial, credentialEnvVars, env, { recapture, budgetMs: 30, pollMs: 5 });
     expect(result).toEqual({
-      signedIn: false, reason: 'State "login" is not a sign-in form (no identifier, password and submit control after waiting 30 ms for it to render).',
+      signedIn: false, formAbsent: true, reason: 'State "login" is not a sign-in form (no identifier, password and submit control after waiting 30 ms for it to render).',
     });
     expect(recapture.mock.calls.length).toBeGreaterThanOrEqual(1);
   });

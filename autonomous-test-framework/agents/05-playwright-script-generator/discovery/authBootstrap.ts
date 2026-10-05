@@ -36,6 +36,11 @@ export interface AuthBootstrapResult {
   signedIn: boolean;
   /** Why the sign-in did not happen or did not work; safe to log and to show a human. */
   reason?: string;
+  /**
+   * The sign-in form was waited for and never rendered, so no credential was sent: the attempt can be repeated safely.
+   * Never set when the application answered a submitted form, which must not be repeated against a real account.
+   */
+  formAbsent?: boolean;
   /** Set when signed in: what was used, so the page object can render the same sign-in. */
   form?: SignInForm;
 }
@@ -188,7 +193,7 @@ export async function authenticateSession(
   const { state: captured, controls } = await awaitSignInForm(state, wait);
   if (!controls) {
     const waited = wait ? ` after waiting ${wait.budgetMs} ms for it to render` : '';
-    return { signedIn: false, reason: `State "${captured.name}" is not a sign-in form (no identifier, password and submit control${waited}).` };
+    return { signedIn: false, ...(wait ? { formAbsent: true } : {}), reason: `State "${captured.name}" is not a sign-in form (no identifier, password and submit control${waited}).` };
   }
   const { identifierField, passwordField, submit } = controls;
 

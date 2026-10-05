@@ -11,6 +11,7 @@ import { GenerationMode } from '../../constants';
 import { AutomationTestCase } from '../../contracts/automationTestCase';
 import { assessReadiness } from '../../../../core/readiness/readinessRules';
 import { MissingItem, READINESS_PHASE, ReadinessContext } from '../../../../core/readiness/readinessTypes';
+import { READINESS_RULE } from '../../../../core/readiness/readinessConstants';
 import { TestOutcome } from '../../generation/testBodyGenerator';
 import { TraceRecorder } from '../../../../core/llm/stagePromptTrace';
 
@@ -128,18 +129,42 @@ export function missingForTestCase(issues: Map<string, MissingItem[]>, tcKey: st
 }
 
 /**
+ * Environment variables the test case's data bindings read that are not set. Every one of them is reported, for every
+ * step, before anything is executed: discovery would otherwise stop at the first value it could not type, and the
+ * next unset variable would only surface on the following run.
+ * @param {AutomationTestCase} tc
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {MissingItem[]} One gap per variable
+ */
+export function unsetEnvItems(tc: AutomationTestCase, env: NodeJS.ProcessEnv = process.env): MissingItem[] {
+  const unset = new Map<string, string>();
+  tc.steps.flatMap((step) => step.data).forEach((binding) => {
+    if (binding.envVar && !env[binding.envVar] && !unset.has(binding.envVar)) unset.set(binding.envVar, binding.token);
+  });
+  return [...unset.entries()].map(([envVar, token]) => ({
+    kind: 'AUTH', ruleId: READINESS_RULE.CREDENTIAL_ENV_VAR, subject: envVar, detail: `Environment variable ${envVar} (for ${token}) is not set.`,
+  }));
+}
+
+/**
  * Splits test cases into ready ones and NEEDS_CONTEXT outcomes.
  * @param {AutomationTestCase[]} testCases
  * @param {ResolvedAutProfile} profile
  * @param {GenerationMode} mode
+ * @param {NodeJS.ProcessEnv} [env]
  * @returns {{ ready: AutomationTestCase[], notReady: TestOutcome[] }}
  */
-export function splitByReadiness(testCases: AutomationTestCase[], profile: ResolvedAutProfile, mode: GenerationMode): { ready: AutomationTestCase[]; notReady: TestOutcome[] } {
+export function splitByReadiness(
+  testCases: AutomationTestCase[],
+  profile: ResolvedAutProfile,
+  mode: GenerationMode,
+  env: NodeJS.ProcessEnv = process.env,
+): { ready: AutomationTestCase[]; notReady: TestOutcome[] } {
   const ctx = readinessContext(mode, profile);
   const ready: AutomationTestCase[] = [];
   const notReady: TestOutcome[] = [];
   for (const tc of testCases) {
-    const missing = assessReadiness(tc, ctx);
+    const missing = [...assessReadiness(tc, ctx), ...unsetEnvItems(tc, env)];
     if (missing.length === 0) ready.push(tc);
     else notReady.push(needsContextOutcome(tc.tcKey, missing));
   }

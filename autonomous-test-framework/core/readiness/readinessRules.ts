@@ -7,8 +7,8 @@
  */
 
 import {
-  ABSENCE_OUTCOME, ELEMENT_STATE, HEX_COLOUR, HTTP_METHODS, INPUT_VERBS, K6_SCENARIOS, NON_TEXT_ELEMENT_NOUNS, NUMBER_WITH_UNIT, PLACEHOLDER_TOKEN,
-  LOCAL_STORAGE, QUOTED_TEXT, READINESS_RULE as RULE, REVIEWER_CLARIFICATION_MARKER, REVIEWER_REWRITE_MARKER, SUBJECT_QUALIFIER, SUBJECT_VERB, TEXT_NOUNS, TIMING_CLAUSE, UI_TARGET_NOUNS,
+  ABSENCE_OUTCOME, COLOUR_PROPERTY, COLOUR_STATEMENT, CREDENTIAL_LITERAL, ELEMENT_STATE, EXACT_COLOUR, HTTP_METHODS, INPUT_VERBS, K6_SCENARIOS, NON_TEXT_ELEMENT_NOUNS, NUMBER_WITH_UNIT, PLACEHOLDER_TOKEN,
+  LAYOUT_OUTCOME, LOCAL_STORAGE, QUOTED_TEXT, READINESS_RULE as RULE, REVIEWER_CLARIFICATION_MARKER, REVIEWER_REWRITE_MARKER, SUBJECT_QUALIFIER, SUBJECT_VERB, TEXT_NOUNS, TIMING_CLAUSE, UI_TARGET_NOUNS,
   UNSUPPORTED_OBSERVATION, URL_PATH, VAGUE_OUTCOME,
 } from './readinessConstants';
 import {
@@ -17,7 +17,7 @@ import {
 import { SUPPORTED_BROWSER_ENGINES } from './browserTargets';
 
 function isConcrete(text: string): boolean {
-  return [QUOTED_TEXT, URL_PATH, PLACEHOLDER_TOKEN, NUMBER_WITH_UNIT, HEX_COLOUR].some((pattern) => pattern.test(text));
+  return [QUOTED_TEXT, URL_PATH, PLACEHOLDER_TOKEN, NUMBER_WITH_UNIT, EXACT_COLOUR].some((pattern) => pattern.test(text));
 }
 
 /**
@@ -50,6 +50,26 @@ function unsupportedObservation(line: string): boolean {
   return LOCAL_STORAGE.test(line) && !QUOTED_TEXT.test(line);
 }
 
+/**
+ * A style or layout expectation that leaves the assertion to be guessed: a colour needs the CSS property it is verified
+ * on and its exact value, a layout a property and a value of its own.
+ */
+function styleItem(step: ReadinessStep, line: string): MissingItem | null {
+  const at = { stepIndex: step.index, subject: line };
+  const colour = EXACT_COLOUR.test(line) || COLOUR_STATEMENT.test(line);
+  if (colour && !(EXACT_COLOUR.test(line) && COLOUR_PROPERTY.test(line))) {
+    return {
+      kind: 'EXPECTED_RESULT', ruleId: RULE.STYLE_WITHOUT_PROPERTY, ...at, detail: `Step ${step.index}: "${line}" states a colour without the CSS property and the exact value to verify.`,
+    };
+  }
+  if (LAYOUT_OUTCOME.test(line) && !isConcrete(line)) {
+    return {
+      kind: 'EXPECTED_RESULT', ruleId: RULE.LAYOUT_WITHOUT_MEASURE, ...at, detail: `Step ${step.index}: "${line}" describes a layout without a property and value to verify.`,
+    };
+  }
+  return null;
+}
+
 function expectationItem(step: ReadinessStep, line: string, mode: ReadinessMode): MissingItem | null {
   const at = { stepIndex: step.index, subject: line };
   if (REVIEWER_CLARIFICATION_MARKER.test(line)) {
@@ -78,7 +98,7 @@ function expectationItem(step: ReadinessStep, line: string, mode: ReadinessMode)
       kind: 'EXPECTED_RESULT', ruleId: RULE.TIMING_WITHOUT_TARGET, ...at, detail: `Step ${step.index}: "${line}" sets a time limit without naming what must appear.`,
     };
   }
-  return null;
+  return mode === 'UI' ? styleItem(step, line) : null;
 }
 
 function stepItems(step: ReadinessStep, mode: ReadinessMode, generation: boolean, anyExpected: boolean): MissingItem[] {
@@ -102,6 +122,12 @@ function stepItems(step: ReadinessStep, mode: ReadinessMode, generation: boolean
   if (INPUT_VERBS.test(step.action) && !hasData) {
     items.push({
       kind: 'DATA', ruleId: RULE.INPUT_WITHOUT_DATA, ...onAction, detail: `Step ${step.index}: "${step.action}" enters a value but the step gives no test data.`,
+    });
+  }
+  const credential = `${step.action}\n${step.testData}`.match(CREDENTIAL_LITERAL);
+  if (credential) {
+    items.push({
+      kind: 'DATA', ruleId: RULE.CREDENTIAL_LITERAL, ...onAction, detail: `Step ${step.index}: ${credential[1]} is written into the step as a credential the application accepts.`,
     });
   }
   if (generation) {

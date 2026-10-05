@@ -129,6 +129,16 @@ export function loadGenerationPrompt(mode: GenerationMode, projectLearningsDir?:
   ].filter(Boolean).join('\n\n---\n\n');
 }
 
+/**
+ * System prompt for the wording audit: the UI generation contract, so the audit judges assertability by the rules
+ * generation follows, then the audit addendum that replaces its output format.
+ * @param {string|null} [projectLearningsDir]
+ * @returns {string}
+ */
+export function loadWordingAuditPrompt(projectLearningsDir?: string | null): string {
+  return [loadGenerationPrompt('UI', projectLearningsDir), readRequired(path.join(SKILLS_DIR, SKILL_FILES.WORDING_AUDIT))].join('\n\n---\n\n');
+}
+
 /** Which prompt produced an output: the skill's declared version and a fingerprint of the full text sent. */
 export interface PromptVersion {
   skillVersion: string | null;

@@ -220,6 +220,19 @@ export class ClarificationStore {
   }
 
   /**
+   * Resolves the open questions a stage raised under one rule that no longer fire, whichever test case they name.
+   * For a rule that reports a passing condition (an interrupted run), which is over as soon as it does not recur.
+   * @param {{ sourceStage: string, ruleId: string, firingKeys: string[] }} scope
+   * @returns {number} Number of questions resolved
+   */
+  resolveRule(scope: { sourceStage: string; ruleId: string; firingKeys: string[] }): number {
+    const firing = new Set(scope.firingKeys);
+    const resolved = this.listOpen({ sourceStage: scope.sourceStage }).filter((c) => c.ruleId === scope.ruleId && !firing.has(c.dedupeKey));
+    resolved.forEach((c) => this._setStatus(c.id, CLARIFICATION_STATUS.RESOLVED_BY_CHANGE));
+    return resolved.length;
+  }
+
+  /**
    * Marks open questions of a stage stale when the content they were asked about has changed.
    * @param {{ owningStage: string, subjectHash: string }} scope
    * @returns {number} Number of questions marked stale

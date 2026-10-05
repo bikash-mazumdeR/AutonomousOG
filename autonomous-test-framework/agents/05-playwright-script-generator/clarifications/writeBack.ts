@@ -8,6 +8,7 @@
 import { ClarificationStore } from '../../../core/clarifications/ClarificationStore';
 import { OWNING_STAGE, owningStageFor } from '../../../core/readiness/ownership';
 import { questionFor } from '../../../core/readiness/questions';
+import { READINESS_RULE } from '../../../core/readiness/readinessConstants';
 import { MISSING_KINDS, MissingItem, MissingKind } from '../../../core/readiness/readinessTypes';
 import { AutomationTestCaseResult } from '../../../core/types';
 import { AutomationTestCase } from '../contracts/automationTestCase';
@@ -26,6 +27,12 @@ export interface WriteBackSummary {
 }
 
 const STEP_IN_DETAIL = /\bStep (\d+)\b/;
+
+/**
+ * Rules whose question is about one exact line of a step. The line is kept on the question, so two findings in one
+ * step stay two questions and the answer replaces that line at test case review.
+ */
+const LINE_RULES: ReadonlySet<string> = new Set([READINESS_RULE.WORDING_AUDIT]);
 const UNKNOWN_KIND: MissingKind = 'STATE';
 
 function toMissingItem(gap: ResultGap): MissingItem {
@@ -40,6 +47,7 @@ function raiseGap(store: ClarificationStore, result: AutomationTestCaseResult, g
   const item = toMissingItem(gap);
   const owningStage = owningStageFor(item);
   const environment = owningStage === OWNING_STAGE.ENVIRONMENT;
+  const aboutLine = Boolean(item.ruleId && LINE_RULES.has(item.ruleId));
   const clarification = store.raise({
     sourceStage: STAGE_ID,
     owningStage,
@@ -50,9 +58,9 @@ function raiseGap(store: ClarificationStore, result: AutomationTestCaseResult, g
     requirementRef: tc?.requirementRefs[0],
     stepIndex: environment ? undefined : item.stepIndex,
     // Project-wide questions are kept apart by subject (e.g. one question per missing browser)
-    subject: environment ? item.subject : undefined,
+    subject: environment || aboutLine ? item.subject : undefined,
     question: questionFor(item),
-    context: { detail: item.detail, tcKey: result.tcKey },
+    context: { detail: item.detail, tcKey: result.tcKey, ...(aboutLine ? { subject: item.subject } : {}) },
   });
   Object.assign(gap, { owningStage, clarificationId: clarification.id });
   return { clarification, environment };
@@ -70,6 +78,7 @@ export function writeBackClarifications(store: ClarificationStore, results: Auto
   const byKey = new Map(testCases.map((tc) => [tc.tcKey, tc]));
   const raised = new Set<string>();
   const environment = new Set<string>();
+  const interruptions: string[] = [];
   let resolved = 0;
   for (const result of results) {
     if (result.status === TC_OUTCOME.GENERATED) {
@@ -82,8 +91,11 @@ export function writeBackClarifications(store: ClarificationStore, results: Auto
       const outcome = raiseGap(store, result, gap, byKey.get(result.tcKey));
       (outcome.environment ? environment : raised).add(outcome.clarification.id);
       firingKeys.push(outcome.clarification.dedupeKey);
+      if (outcome.clarification.ruleId === READINESS_RULE.DISCOVERY_INTERRUPTED) interruptions.push(outcome.clarification.dedupeKey);
     }
     resolved += store.resolveMissing({ sourceStage: STAGE_ID, tcKey: result.tcKey, firingKeys });
   }
+  // An interruption is over as soon as a run is not interrupted; nobody has to answer it
+  resolved += store.resolveRule({ sourceStage: STAGE_ID, ruleId: READINESS_RULE.DISCOVERY_INTERRUPTED, firingKeys: interruptions });
   return { raised: raised.size, environment: environment.size, resolved };
 }

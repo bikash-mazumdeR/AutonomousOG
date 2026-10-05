@@ -19,6 +19,7 @@ export type GenerationMode = 'UI' | 'API' | 'K6';
 
 export const SKILL_FILES = Object.freeze({
   SHARED: 'automation-scripting.md',
+  WORDING_AUDIT: 'automation-wording-audit.md',
   DISCOVERY: 'automation-discovery.md',
   UI: 'ui-scripting.md',
   API: 'api-scripting.md',
@@ -154,6 +155,13 @@ export const DISCOVERY_SETTINGS = Object.freeze({
   MAX_ELEMENTS_PER_STATE: 150,
   MAX_TEXT_LENGTH: 80,
   PLANNER_ATTEMPTS: 2,
+  /**
+   * Times a test case is discovered when discovery is interrupted by something that is not about the test case: the
+   * network, a page load that timed out, a sign-in form that never rendered, or the model service.
+   */
+  TRANSIENT_ATTEMPTS: 3,
+  /** Pause before such a retry, multiplied by the number of attempts already made. */
+  TRANSIENT_RETRY_DELAY_MS: 1500,
   /** Budget for reading one element's accessibility snapshot; an element that vanished must not stall the capture. */
   ARIA_SNAPSHOT_TIMEOUT_MS: 2000,
   /** Poll interval while a client-rendered sign-in form finishes mounting before the bootstrap judges it. */

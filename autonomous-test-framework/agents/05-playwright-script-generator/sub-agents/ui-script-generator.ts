@@ -20,7 +20,8 @@ import { ISOLATED_SESSION_LABEL, PAGE_FIXTURE, SESSION_MIN_TESTS } from '../cons
 import { generateTestBodies, TestOutcome } from '../generation/testBodyGenerator';
 import { analyzeWithAST, FILE_TYPE, FINDING_SEVERITY } from '../../../core/automation-reviewer/ReviewRules';
 import { FRAMEWORK_BASE_PAGE, FRAMEWORK_ENV_HELPER, FRAMEWORK_STORAGE_HELPER } from '../../../core/aut/projectPaths';
-import { loadDiscoveryPrompt, loadGenerationPrompt } from './shared/generation-utils';
+import { auditWording, mergeAuditFindings } from '../generation/wordingAudit';
+import { loadDiscoveryPrompt, loadGenerationPrompt, loadWordingAuditPrompt } from './shared/generation-utils';
 import {
   FeatureGenerationContext, FeatureGenerationResult, GeneratedFile, credentialSecrets, fileStem, missingForTestCase,
   needsContextOutcome, splitByReadiness,
@@ -148,7 +149,7 @@ export class UIScriptGenerator {
    */
   async generate(testCases: AutomationTestCase[], ctx: FeatureGenerationContext): Promise<FeatureGenerationResult> {
     const { ready, notReady } = splitByReadiness(testCases, ctx.profile, 'UI');
-    if (ready.length === 0) return { outcomes: notReady, files: [], fileByTcKey: new Map() };
+    if (ready.length === 0) return { outcomes: await this._withWordingGaps(notReady, testCases, ctx), files: [], fileByTcKey: new Map() };
 
     const stem = fileStem(ctx.featureKey);
     const pageMapFile = path.join(ctx.paths.pageMapsDir, `${stem}.json`);
@@ -204,9 +205,37 @@ export class UIScriptGenerator {
     const assembled = this._assemble(generatable, bodies, base, {
       pomPath, pomCode: pom.code, specPath, sessionEntryMethods: ctx.profile.sharedSignIn === false ? [] : pom.sessionEntryMethods,
     });
+    const parked = await this._withWordingGaps([...notReady, ...blocked], testCases, ctx);
     return {
-      outcomes: [...notReady, ...blocked, ...bodies], files: assembled.files, pageMapFile, fileByTcKey: assembled.fileByTcKey,
+      outcomes: [...parked, ...bodies], files: assembled.files, pageMapFile, fileByTcKey: assembled.fileByTcKey,
     };
+  }
+
+  /**
+   * Adds the wording gaps of the test cases that never reached body generation. A test case parked for a missing
+   * value or an unreachable state would otherwise report the gaps in its expected results only on the run after that
+   * one is fixed; the audit reports them together, so they are answered in one round.
+   * @param {TestOutcome[]} parked - NEEDS_CONTEXT outcomes from readiness and discovery
+   * @param {AutomationTestCase[]} testCases
+   * @param {FeatureGenerationContext} ctx
+   * @returns {Promise<TestOutcome[]>}
+   */
+  private async _withWordingGaps(parked: TestOutcome[], testCases: AutomationTestCase[], ctx: FeatureGenerationContext): Promise<TestOutcome[]> {
+    const parkedKeys = new Set(parked.map((outcome) => outcome.tcKey));
+    const toAudit = testCases.filter((tc) => parkedKeys.has(tc.tcKey));
+    if (toAudit.length === 0) return parked;
+    const found = await auditWording({
+      featureId: ctx.featureId,
+      testCases: toAudit,
+      systemPrompt: loadWordingAuditPrompt(ctx.paths.learningsDir),
+      concurrency: ctx.concurrency,
+      storageKeys: ctx.profile.storageKeys,
+      trace: ctx.trace,
+      logger: ctx.logger,
+    }, ctx.chat);
+    return parked.map((outcome) => (found.has(outcome.tcKey)
+      ? { ...outcome, missing: mergeAuditFindings(outcome.missing || [], found.get(outcome.tcKey) || []) }
+      : outcome));
   }
 
   private _specBase(ctx: FeatureGenerationContext, pageObject: string, pomPath: string): SpecBase {

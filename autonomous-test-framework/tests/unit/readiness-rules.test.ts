@@ -57,6 +57,38 @@ describe('Automation readiness rules', () => {
     ])]), review)).toEqual([]);
   });
 
+  it('asks for the CSS property and exact value behind a colour or a layout', () => {
+    const tc = input([step(2, 'the user submits the empty form', [
+      'the error container is styled with colour #E2453C',
+      'the Sign In button turns green',
+      'the login form is horizontally centered on the page',
+    ])]);
+    expect(ruleIds(tc)).toEqual(['STYLE_WITHOUT_PROPERTY', 'STYLE_WITHOUT_PROPERTY', 'LAYOUT_WITHOUT_MEASURE']);
+    expect(questionFor(assessReadiness(tc, review)[0])).toMatch(/Which CSS property .* must have which exact value/);
+    expect(ruleIds(input([step(2, 'the user submits the empty form', [
+      'the error container background-color is #e2231a',
+      'the heading text colour is rgb(226, 35, 26)',
+      'the heading has the CSS "text-align" value "center"',
+    ])]))).toEqual([]);
+  });
+
+  it('does not accept a tooltip the browser draws outside the page', () => {
+    expect(ruleIds(input([step(2, 'the user hovers over the avatar', ["a native browser tooltip displays 'Profile'"])]))).toEqual(['UNASSERTABLE_OBSERVATION']);
+    expect(ruleIds(input([step(2, 'the user hovers over the avatar', ['the avatar has the title attribute "Profile"', 'the tooltip "Profile" is displayed'])]))).toEqual([]);
+  });
+
+  it('asks for a placeholder when a step writes out a credential the application accepts', () => {
+    const literal = input([step(2, "the user enters the registered email 'someone@example.test' and the valid password \"s3cret\"", ['The dashboard page is displayed'])]);
+    expect(assessReadiness(literal, review)).toEqual([expect.objectContaining({
+      kind: 'DATA', ruleId: 'CREDENTIAL_LITERAL', stepIndex: 2, detail: "Step 2: 'someone@example.test' is written into the step as a credential the application accepts.",
+    })]);
+    expect(owningStageFor(assessReadiness(literal, review)[0])).toBe(OWNING_STAGE.TEST_CASE_REVIEW);
+    expect(ruleIds(input([
+      step(1, 'the user enters the valid email {{validEmail}} and the valid password', ['The dashboard page is displayed'], '{{validPassword}}'),
+      step(2, "the user enters an invalid password 'wrong'", ['The error "Login failed" is displayed']),
+    ]))).toEqual([]);
+  });
+
   it('asks for data when a step enters a value without giving it', () => {
     expect(ruleIds(input([step(2, 'the user enters a username of 255 characters', ['The error "Username is too long" is displayed'])])))
       .toEqual(['INPUT_WITHOUT_DATA']);

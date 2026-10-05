@@ -28,7 +28,9 @@ export const MANUAL_LABEL = 'Manual';
 const HOLDING_OWNERS: ReadonlySet<string> = new Set([OWNING_STAGE.TEST_CASE_REVIEW, OWNING_STAGE.REQUIREMENTS]);
 
 /** Rules Agent 03 evaluates itself; the same question raised by a later stage is superseded by Agent 03's own result. */
-const GENERATION_ONLY_RULES: ReadonlySet<string> = new Set([RULE.UNRESOLVED_BINDING, RULE.UNRESOLVED_REQUEST_BODY, RULE.API_AUTH, RULE.AUT_BASE_URL]);
+const GENERATION_ONLY_RULES: ReadonlySet<string> = new Set([
+  RULE.UNRESOLVED_BINDING, RULE.UNRESOLVED_REQUEST_BODY, RULE.API_AUTH, RULE.AUT_BASE_URL, RULE.WORDING_AUDIT, RULE.DISCOVERY_INTERRUPTED,
+]);
 const REVIEW_EVALUATED_RULES: ReadonlySet<string> = new Set(Object.values(RULE).filter((rule) => !GENERATION_ONLY_RULES.has(rule)));
 
 /** Review-phase readiness settings. */
