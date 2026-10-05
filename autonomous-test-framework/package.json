@@ -56,7 +56,8 @@
     "memory:reset-vectors": "node -r ts-node/register cli/reset-vectors.ts",
     "report:open": "open reports/html/latest.html || xdg-open reports/html/latest.html",
     "eval:agent05": "node -r ts-node/register evals/agent05/run.ts",
-    "eval:agent05:freeze": "node -r ts-node/register evals/agent05/freeze.ts"
+    "eval:agent05:freeze": "node -r ts-node/register evals/agent05/freeze.ts",
+    "eval:agent05:mutation": "node -r ts-node/register evals/agent05/mutation/run.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

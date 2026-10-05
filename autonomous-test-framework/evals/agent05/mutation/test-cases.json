@@ -1,0 +1,35 @@
+[
+  {
+    "tcKey": "TC-001", "title": "A wrong password shows the sign-in error", "type": "Negative", "priority": "High", "labels": [], "featureId": "F-01",
+    "userStoryId": "US-01", "requirementRefs": ["AC-2"], "objective": "Verify AC-2", "precondition": "the user is on the sign-in page",
+    "steps": [
+      { "index": 1, "keyword": "Given", "action": "the user opens the sign-in page", "expected": ["The Email field, the Password field and the Sign in button are displayed"], "testData": "", "data": [] },
+      { "index": 2, "keyword": "When", "action": "the user enters {{validEmail}} in Email and {{wrongPassword}} in Password and clicks Sign in", "expected": ["The error \"Incorrect email or password\" is displayed"], "testData": "{{validEmail}}, {{wrongPassword}}",
+        "data": [{ "token": "{{validEmail}}", "envVar": "MUT_APP_EMAIL" }, { "token": "{{wrongPassword}}", "fixtureKey": "wrongPassword" }] }
+    ]
+  },
+  {
+    "tcKey": "TC-002", "title": "Dismissing the sign-in error hides it", "type": "Positive", "priority": "Medium", "labels": [], "featureId": "F-01",
+    "userStoryId": "US-01", "requirementRefs": ["AC-3"], "objective": "Verify AC-3", "precondition": "the user is on the sign-in page",
+    "steps": [
+      { "index": 1, "keyword": "When", "action": "the user enters {{validEmail}} in Email and {{wrongPassword}} in Password and clicks Sign in", "expected": ["The error \"Incorrect email or password\" is displayed"], "testData": "{{validEmail}}, {{wrongPassword}}",
+        "data": [{ "token": "{{validEmail}}", "envVar": "MUT_APP_EMAIL" }, { "token": "{{wrongPassword}}", "fixtureKey": "wrongPassword" }] },
+      { "index": 2, "keyword": "And", "action": "the user clicks Dismiss error", "expected": ["The error is no longer displayed"], "testData": "", "data": [] }
+    ]
+  },
+  {
+    "tcKey": "TC-003", "title": "Signing in shows the dashboard for the signed-in account", "type": "Positive", "priority": "High", "labels": [], "featureId": "F-01",
+    "userStoryId": "US-02", "requirementRefs": ["AC-4"], "objective": "Verify AC-4", "precondition": "the user is on the sign-in page",
+    "steps": [
+      { "index": 1, "keyword": "When", "action": "the user enters {{validEmail}} in Email and {{validPassword}} in Password and clicks Sign in", "expected": ["The \"Dashboard\" heading is displayed", "The account menu shows the email the user signed in with"], "testData": "{{validEmail}}, {{validPassword}}",
+        "data": [{ "token": "{{validEmail}}", "envVar": "MUT_APP_EMAIL" }, { "token": "{{validPassword}}", "envVar": "MUT_APP_PASSWORD" }] }
+    ]
+  },
+  {
+    "tcKey": "TC-004", "title": "Signing out returns to the sign-in page", "type": "Positive", "priority": "High", "labels": [], "featureId": "F-01",
+    "userStoryId": "US-03", "requirementRefs": ["AC-5"], "objective": "Verify AC-5", "precondition": "the user is signed in",
+    "steps": [
+      { "index": 1, "keyword": "When", "action": "the user clicks Sign out", "expected": ["The Email field and the Sign in button are displayed"], "testData": "", "data": [] }
+    ]
+  }
+]

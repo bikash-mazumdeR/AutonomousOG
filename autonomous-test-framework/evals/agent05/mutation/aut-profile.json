@@ -1,0 +1,24 @@
+{
+  "projectId": "aria-mutation-app",
+  "displayName": "ARIA mutation check app",
+  "shortName": "Mutation",
+  "baseUrlEnv": "MUT_APP_BASE_URL",
+  "browsers": ["chromium"],
+  "discovery": {
+    "entryPaths": ["/login"],
+    "maxDepth": 3,
+    "dynamicIdPatterns": [],
+    "executeTestSteps": true,
+    "extraLocators": [
+      { "name": "signInErrorAlert", "css": "div[role=\"alert\"]", "description": "banner shown on the sign-in form after a failed sign-in; its text is the failure message" }
+    ]
+  },
+  "auth": {
+    "strategy": "form",
+    "credentialEnvVars": { "validEmail": "MUT_APP_EMAIL", "validPassword": "MUT_APP_PASSWORD" },
+    "credentialStorage": "env"
+  },
+  "storageKeys": [],
+  "secretsEnvVars": ["MUT_APP_EMAIL", "MUT_APP_PASSWORD"],
+  "couplingGuardTokens": []
+}
