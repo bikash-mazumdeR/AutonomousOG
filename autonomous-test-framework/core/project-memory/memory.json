@@ -2,8 +2,25 @@
   "version": "1.0.0",
   "projectId": "ARIA Project",
   "createdAt": "2026-09-16T12:21:03.645Z",
-  "updatedAt": "2026-09-24T17:59:58.381Z",
-  "cycles": [],
+  "updatedAt": "2026-10-05T10:23:55.546Z",
+  "cycles": [
+    {
+      "id": "cycle_1791195529989",
+      "timestamp": "2026-10-05T10:18:49.989Z",
+      "runId": "run_1791195527753",
+      "passRate": 94,
+      "totalTests": 36,
+      "bugsFound": 2,
+      "autoHeals": 0,
+      "stages": {
+        "07-test-runner": "COMPLETED"
+      },
+      "keyLearnings": [
+        "Flaky: TC-004",
+        "Flaky: TC-014"
+      ]
+    }
+  ],
   "globalLearnings": {
     "selectorPatterns": {},
     "knownBugs": [],
@@ -570,6 +587,38 @@
         "comment": "Approved: 14 generated; TC-004/TC-014 fail on the Nexolvi second-save 404 defect; saving tests isolated",
         "content": "Generated: 14, Needs context: 0, Blocked: 0",
         "timestamp": "2026-09-24T17:59:58.381Z"
+      },
+      {
+        "id": "fb_1791195322525",
+        "stageId": "06-automation-reviewer",
+        "status": "APPROVED",
+        "comment": "Override by the user: continue to the Test Runner with the scripts as they are. The blocker is the profile-declared passwordVisibilityToggle locator; the majors concern the known second-save defect.",
+        "content": "",
+        "timestamp": "2026-10-05T10:15:22.525Z"
+      },
+      {
+        "id": "fb_1791195322530",
+        "stageId": "06-automation-reviewer",
+        "status": "APPROVED",
+        "comment": "Override by the user: continue to the Test Runner with the scripts as they are. The blocker is the profile-declared passwordVisibilityToggle locator; the majors concern the known second-save defect.",
+        "content": "Grade: C, Blockers: 1",
+        "timestamp": "2026-10-05T10:15:22.530Z"
+      },
+      {
+        "id": "fb_1791195835538",
+        "stageId": "07-test-runner",
+        "status": "APPROVED",
+        "comment": "Approved by the user: 34 of 36 passed; TC-004 and TC-014 fail on the known second-save defect; no heals kept.",
+        "content": "",
+        "timestamp": "2026-10-05T10:23:55.538Z"
+      },
+      {
+        "id": "fb_1791195835546",
+        "stageId": "07-test-runner",
+        "status": "APPROVED",
+        "comment": "Approved by the user: 34 of 36 passed; TC-004 and TC-014 fail on the known second-save defect; no heals kept.",
+        "content": "Pass: 34, Fail: 2",
+        "timestamp": "2026-10-05T10:23:55.546Z"
       }
     ],
     "performanceBaselines": {},
@@ -987,14 +1036,43 @@
       "addedAt": "2026-09-24T09:09:47.306Z",
       "activeCount": 0,
       "updatedAt": "2026-09-24T09:09:47.312Z"
+    },
+    {
+      "id": "RULE-06-LOGIC-AI",
+      "description": "Agent 05 recurring issue (×4): TC-004: After the second save (restoring name to 'bikash.htc'), the test asserts `featurePage.myProfileDialog` is not visible BEFORE asserting `featurePage.profileUpdatedSuccessfullyText`. The dialog closing and the success toast appearing are both expected results of a successful save, but asserting the dialog is gone before the success toast is confirmed means the test could pass even if the success notification never appears — the dialog may close on error too. More critically, the order of assertions inverts the logical sequence: the success toast should be the primary confirmation of a successful save, and the dialog closure is a secondary consequence. The approved expected result for AC-16/AC-17 is that the profile is updated successfully (toast visible) and the dialog closes; asserting dialog-not-visible first could mask a scenario where the dialog closes due to an error rather than success.",
+      "appliesTo": "05-playwright-script-generator",
+      "action": "FIX_LOGIC-AI",
+      "suggestion": "Assert `featurePage.profileUpdatedSuccessfullyText` before (or without) asserting `featurePage.myProfileDialog` not visible, so the success state is confirmed as the primary outcome. Reorder to: `await expect(featurePage.profileUpdatedSuccessfullyText).toBeVisible(); await expect(featurePage.myProfileDialog).not.toBeVisible();`",
+      "addedAt": "2026-10-05T10:06:33.200Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-FAIL-TC-004",
+      "description": "Test failure pattern: Error: expect(locator).not.toBeVisible() failed\n\nLocator:  getByRole('dialog')\nExpected: not visible",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-004",
+      "errorMessage": "Error: expect(locator).not.toBeVisible() failed\n\nLocator:  getByRole('dialog')\nExpected: not visible\nReceived: visible\nTimeout:  10000ms\n\nCall log:\n  - Expect \"not toBeVisible\" with timeout 10000ms\n  - waiting for getByRole('dialog')\n    13 × locator resolved to <div role=\"dialog\" tabindex=\"-1\" id=\"radix-_r_9_\" data-state=\"open\" data-slot=\"dialog-content\" aria-labelledby=\"radix-_r_a_\" aria-describedby=\"radix-_r_b_\" class=\"bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 sm:max-w-lg …>…</div>\n       - unexpected value \"visible\"\n",
+      "addedAt": "2026-10-05T10:18:48.851Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-FAIL-TC-014",
+      "description": "Test failure pattern: Error: expect(locator).not.toBeVisible() failed\n\nLocator:  getByRole('dialog')\nExpected: not visible",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-014",
+      "errorMessage": "Error: expect(locator).not.toBeVisible() failed\n\nLocator:  getByRole('dialog')\nExpected: not visible\nReceived: visible\nTimeout:  10000ms\n\nCall log:\n  - Expect \"not toBeVisible\" with timeout 10000ms\n  - waiting for getByRole('dialog')\n    13 × locator resolved to <div role=\"dialog\" tabindex=\"-1\" id=\"radix-_r_9_\" data-state=\"open\" data-slot=\"dialog-content\" aria-labelledby=\"radix-_r_a_\" aria-describedby=\"radix-_r_b_\" class=\"bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 sm:max-w-lg …>…</div>\n       - unexpected value \"visible\"\n",
+      "addedAt": "2026-10-05T10:18:49.408Z",
+      "activeCount": 0
     }
   ],
   "metrics": {
-    "totalRuns": 0,
-    "totalTestsRun": 0,
-    "totalBugsFound": 0,
+    "totalRuns": 1,
+    "totalTestsRun": 36,
+    "totalBugsFound": 2,
     "totalAutoHeals": 0,
-    "avgPassRate": 0,
+    "avgPassRate": 94,
     "avgHealingRate": 0
   }
 }
