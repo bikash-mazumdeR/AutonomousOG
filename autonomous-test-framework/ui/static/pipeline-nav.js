@@ -7,6 +7,7 @@
 (function ariaPipelineNav() {
   'use strict';
 
+  // `num` names a stage's page (agent11.html) and never changes; a stage's position in this list is the number shown.
   const STAGES = [
     { num: 1, id: '01-requirement-analyzer', name: 'Requirement Analyzer', page: '/agent01.html' },
     { num: 2, id: '02-test-case-generator', name: 'Test Case Generator', page: '/agent02.html' },
@@ -17,7 +18,6 @@
     { num: 7, id: '07-test-runner', name: 'Test Runner', page: '/agent07.html' },
     { num: 8, id: '08-bug-reporter', name: 'Bug Reporter', page: '/agent08.html' },
     { num: 9, id: '09-report-generator', name: 'Report Generator', page: '/agent09.html' },
-    { num: 10, id: '10-auto-healer', name: 'Auto Healer', page: '/agent10.html' },
     { num: 11, id: '11-retest-agent', name: 'Re-Test Agent', page: '/agent11.html' },
   ];
   const DONE_STATUSES = ['COMPLETED', 'AWAITING', 'APPROVED'];
@@ -32,6 +32,8 @@
 
   const pad = (num) => String(num).padStart(2, '0');
   const stageByNum = (num) => STAGES.find((stage) => stage.num === num);
+  const positionOf = (stage) => STAGES.indexOf(stage) + 1;
+  const stageAfter = (stage) => STAGES[STAGES.indexOf(stage) + 1];
   const isDone = (state) => !!state && (DONE_STATUSES.includes(state.status) || state.approval === APPROVED);
 
   function injectStyles() {
@@ -57,8 +59,8 @@
       const navigable = Boolean(stage.page) && done && !isCurrent;
       const node = document.createElement(navigable ? 'a' : 'div');
       node.className = ['step-node', isCurrent ? 'active current' : done ? 'done' : '', navigable ? 'navigable' : ''].filter(Boolean).join(' ');
-      node.textContent = done && !isCurrent ? '✓' : String(stage.num);
-      const label = `Agent ${pad(stage.num)}: ${stage.name}`;
+      node.textContent = done && !isCurrent ? '✓' : String(idx + 1);
+      const label = `Agent ${pad(idx + 1)}: ${stage.name}`;
       node.title = isCurrent ? `${label} (this page)` : navigable ? `${label} — completed, click to open` : `${label}${done ? ' (completed)' : ''}`;
       if (navigable) {
         node.href = stage.page;
@@ -77,7 +79,7 @@
   function nextPageIfApproved() {
     const stage = stageByNum(currentStage);
     if (!stage || stageStates[stage.id]?.approval !== APPROVED) return null;
-    const next = stageByNum(currentStage + 1);
+    const next = stageAfter(stage);
     return { next, page: next?.page || null };
   }
 
@@ -94,7 +96,7 @@
       return;
     }
     button.dataset.approvedLabel = 'true';
-    button.innerHTML = approved.page ? `✅ Approved — Go to Agent ${pad(approved.next.num)} →` : '✅ Approved';
+    button.innerHTML = approved.page ? `✅ Approved — Go to Agent ${pad(positionOf(approved.next))} →` : '✅ Approved';
   }
 
   // Capture phase runs before the page's own approval handler, so an approved stage never opens the approval dialog

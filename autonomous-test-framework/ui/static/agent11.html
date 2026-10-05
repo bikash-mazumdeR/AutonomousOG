@@ -34,14 +34,12 @@
 
       <div class="advisory-card" style="margin-bottom:16px;">
         <div class="advisory-header">
-          <span class="advisory-title">This run behaves like a second Agent 07 run</span>
-          <span class="advisory-badge">Two approval gates</span>
+          <span class="advisory-title">Re-runs what is still failing</span>
+          <span class="advisory-badge">One approval gate</span>
         </div>
         <div class="advisory-body">
-          Agent 11 re-runs tests through Agent 07 in-process, so it <strong>replaces the stage 07
-          execution results</strong> and opens <strong>two approval gates</strong> — stage 07's first,
-          then its own. This console saves the original results before starting, so you can restore
-          them afterwards and leave the Agent 07 page intact.
+          Failing tests are healed and re-checked during the Test Runner stage. This stage re-runs the tests that are
+          <strong>still failing</strong> after that, and leaves the Test Runner's results as they are.
         </div>
       </div>
 
@@ -52,7 +50,7 @@
           <div class="stat-sub" id="inTargetSource">—</div>
         </div>
         <div class="stat-item">
-          <div class="stat-label">Healed By Agent 10</div>
+          <div class="stat-label">Healed In Test Run</div>
           <div class="stat-value" id="inHealed" style="color:#22c55e;">—</div>
           <div class="stat-sub">Preferred target set</div>
         </div>
@@ -136,7 +134,7 @@
         <div class="card-title">Per-Test Delta</div>
         <div class="table-container">
           <table>
-            <thead><tr><th>TC Key</th><th>Was</th><th>Now</th><th>Healed By Agent 10</th></tr></thead>
+            <thead><tr><th>TC Key</th><th>Was</th><th>Now</th><th>Healed In Test Run</th></tr></thead>
             <tbody id="deltaBody"></tbody>
           </table>
         </div>
@@ -280,7 +278,7 @@
     var targets = s.targetKeys || [];
     $('inTargets').textContent = targets.length;
     $('inTargetSource').textContent = s.targetSource === 'healed'
-      ? 'Healed keys from Agent 10' : 'Failing keys from Agent 07';
+      ? 'Healed keys from the test run' : 'Failing keys from Agent 07';
     $('inHealed').textContent = (s.healingPatches && s.healingPatches.healed != null)
       ? s.healingPatches.healed : '0';
 

@@ -63,7 +63,6 @@ const createDefaultState = (projectId: string): PipelineState => ({
     '07-test-runner':              { status: STAGE_STATUS.PENDING, output: null, approval: APPROVAL_STATUS.PENDING, attempts: 0 },
     '08-bug-reporter':             { status: STAGE_STATUS.PENDING, output: null, approval: APPROVAL_STATUS.PENDING, attempts: 0 },
     '09-report-generator':        { status: STAGE_STATUS.PENDING, output: null, approval: APPROVAL_STATUS.PENDING, attempts: 0 },
-    '10-auto-healer':             { status: STAGE_STATUS.PENDING, output: null, approval: APPROVAL_STATUS.PENDING, attempts: 0 },
     '11-retest-agent':            { status: STAGE_STATUS.PENDING, output: null, approval: APPROVAL_STATUS.PENDING, attempts: 0 },
   },
 

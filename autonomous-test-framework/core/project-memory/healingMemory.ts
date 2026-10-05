@@ -85,7 +85,7 @@ export function changedLines(before: string, after: string): string {
 
 /**
  * Describes what a healing patch changed, concretely enough to be repeated: the selector swap, or the changed lines.
- * @param {any} patch - Agent 10 healing patch
+ * @param {any} patch - A heal: its strategy, and the test body before and after
  * @returns {string}
  */
 export function fixSummary(patch: any): string {
@@ -103,7 +103,7 @@ const count = (text: string, pattern: RegExp) => (String(text).match(pattern) ||
  * Whether a healing patch made its test pass by asserting less rather than by fixing it: the assertion-relaxing
  * strategy, or any patch whose file ends up with fewer assertions, fewer exact-value matchers, or a new skip or soft
  * assertion. Such a heal is kept out of memory, where it would be offered as the fix for the next similar failure.
- * @param {any} patch - Agent 10 healing patch
+ * @param {any} patch - A heal: its strategy, and the test body before and after
  * @returns {boolean}
  */
 export function weakensAssertions(patch: any): boolean {

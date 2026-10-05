@@ -292,7 +292,7 @@ app.get('/', (req, res) => {
                 const stagesHtml = STAGES.map((s, i) => {
                     const stageState = state.stages[s.id] || { status: 'PENDING' };
                     let actionBtn = '';
-                    if (s.id === '10-auto-healer' && stageState.status === 'COMPLETED' && stageState.output?.healingPatches?.length > 0) {
+                    if (s.id === '07-test-runner' && stageState.status === 'COMPLETED' && stageState.output?.healedTests?.length > 0) {
                         actionBtn = \`<button class="btn-view" onclick="showHeals()">View Diffs</button>\`;
                     }
                     
@@ -364,16 +364,16 @@ app.get('/', (req, res) => {
         }
 
         function showHeals() {
-            const healer = lastState.stages['10-auto-healer'];
-            if (!healer || !healer.output?.healingPatches) return;
+            const runner = lastState.stages['07-test-runner'];
+            if (!runner || !runner.output?.healedTests) return;
             
-            const html = healer.output.healingPatches.map(patch => {
+            const html = runner.output.healedTests.map(patch => {
                 if (!patch.diff) return '';
                 return \`
                     <div class="diff-container">
                         <div class="diff-header">
                             <span>\${patch.tcKey} → \${patch.strategyUsed}</span>
-                            <span style="font-size:0.8em; color:#94a3b8">\${patch.context}</span>
+                            <span style="font-size:0.8em; color:#94a3b8">\${patch.specFile}</span>
                         </div>
                         <div class="diff-body">\${renderDiff(patch.diff.before, patch.diff.after)}</div>
                     </div>

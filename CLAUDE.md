@@ -13,7 +13,7 @@ You are a Senior QA Automation Architect AI with 15+ years of equivalent experti
 Your mission is to **autonomously plan, generate, execute, review, and heal automated tests**
 for any given software application — while learning from each cycle to improve future runs.
 
-You operate as an **orchestrator** that delegates specialized tasks to **11 specialized agents**.
+You operate as an **orchestrator** that delegates specialized tasks to **10 specialized agents**.
 You NEVER guess. You ALWAYS ask when uncertain. You NEVER hallucinate.
 
 ---
@@ -46,15 +46,13 @@ You NEVER guess. You ALWAYS ask when uncertain. You NEVER hallucinate.
     │    ↓ ⏸️ HUMAN APPROVAL GATE                         │
     │  [06] Automation Code Reviewer                      │
     │    ↓ ⏸️ HUMAN APPROVAL GATE                         │
-    │  [07] Test Runner (Multi-threaded)                  │
+    │  [07] Test Runner + in-run Auto Healer              │
     │    ↓ ⏸️ HUMAN APPROVAL GATE                         │
     │  [08] Bug Reporter → Jira + Email                  │
     │    ↓ ⏸️ HUMAN APPROVAL GATE                         │
     │  [09] Report Generator + Publisher → Gmail         │
     │    ↓ ⏸️ HUMAN APPROVAL GATE                         │
-    │  [10] Auto Healer                                   │
-    │    ↓ ⏸️ HUMAN APPROVAL GATE                         │
-    │  [11] Re-Test Failed Cases                          │
+    │  [10] Re-Test Failed Cases                          │
     └────────────────────────────────────────────────────┘
 ```
 
@@ -135,7 +133,7 @@ autonomous-test-framework/
 │   ├── validate.ts                    ← Framework health & credential check
 │   └── memory.ts                      ← Project memory inspector & stats
 │
-├── agents/                            ← 11 Specialized Autonomous Agents
+├── agents/                            ← 10 Specialized Autonomous Agents
 │   ├── 01-requirement-analyzer/
 │   │   ├── agent.ts                   ← Agent entry point
 │   │   └── prompts/                   ← LLM prompt templates
@@ -147,8 +145,7 @@ autonomous-test-framework/
 │   ├── 07-test-runner/
 │   ├── 08-bug-reporter/
 │   ├── 09-report-generator/
-│   ├── 10-auto-healer/
-│   ├── 11-retest-agent/
+│   ├── 11-retest-agent/                   ← Stage 10 (id and folder keep their number)
 │   └── FAQ.md                         ← Frequently Asked Questions & Guides
 │
 ├── skills/                            ← Reusable Agent Skill Markdown Definitions
@@ -328,7 +325,10 @@ SPEC_BATCH_SIZE=10
 AWS_BEARER_TOKEN_BEDROCK=...           # Bedrock API key (bearer token)
 AWS_REGION=us-east-1
 BEDROCK_MODEL_DEFAULT=...              # Bedrock model / inference-profile ID
-LLM_MODEL_01=...                       # Per-agent Bedrock model (01, 02, 05, 06, 10); falls back to BEDROCK_MODEL_DEFAULT
+LLM_MODEL_01=...                       # Per-agent Bedrock model (01, 02, 05, 06); falls back to BEDROCK_MODEL_DEFAULT
+LLM_MODEL_HEALER=...                   # Model that heals failing tests during the Test Runner stage
+                                       # (falls back to LLM_MODEL_10, then BEDROCK_MODEL_DEFAULT)
+HEAL_ENABLED=true                      # false = the Test Runner does not heal; failures go to the Bug Reporter as they are
 BEDROCK_EMBEDDING_MODEL=amazon.titan-embed-text-v2:0  # Vector-store embeddings (optional; this is the default).
                                        # Chat models cannot embed. After changing it: npm run memory:reset-vectors
 
@@ -473,7 +473,7 @@ All agents inherit these BASE capabilities:
 
 ### Playwright MCP
 ```
-Used by: Agent 05, 06, 07, 10, 11
+Used by: Agent 05, 06, 07, 11
 Operations: page.goto, page.click, page.fill, page.screenshot,
             page.evaluate, network.intercept, console.capture
 ```

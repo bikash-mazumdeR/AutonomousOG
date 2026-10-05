@@ -213,7 +213,7 @@ export class RequirementAnalyzerAgent {
       const downstreamStages = [
         '02-test-case-generator', '03-test-case-reviewer', '04-test-data-generator',
         '05-playwright-script-generator', '06-automation-reviewer', '07-test-runner',
-        '08-bug-reporter', '09-report-generator', '10-auto-healer', '11-retest-agent'
+        '08-bug-reporter', '09-report-generator', '11-retest-agent'
       ];
       downstreamStages.forEach(sId => {
         if (state.stages[sId]) {

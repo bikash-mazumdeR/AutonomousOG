@@ -441,10 +441,10 @@ class Orchestrator {
 
       await memoryEngine.recordCycle({
         runId:       state.runId,
-        passRate:    execResults ? (execResults.passRate || 0) : 0,
-        totalTests:  execResults ? (execResults.totalTests || 0) : 0,
-        bugsFound:   state.pipeline.bugReports ? state.pipeline.bugReports.length : 0,
-        autoHeals:   state.pipeline.healingPatches ? state.pipeline.healingPatches.length : 0,
+        passRate:    execResults?.summary?.passRate || 0,
+        totalTests:  execResults?.summary?.total || 0,
+        bugsFound:   state.pipeline.bugReports?.bugsCreated || 0,
+        autoHeals:   execResults?.summary?.healed || 0,
         durationSec,
         stages: Object.fromEntries(
           Object.entries(state.stages).map(([k, v]) => [k, v.status]),

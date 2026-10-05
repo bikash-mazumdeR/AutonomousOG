@@ -480,7 +480,7 @@
         // The send happens inside the agent after the gate resolves, so wait before re-reading.
         setTimeout(function () {
           fetchState().then(function () {
-            var next = window.AriaPipelineNav && window.AriaPipelineNav.pageForStage(10);
+            var next = window.AriaPipelineNav && window.AriaPipelineNav.pageForStage(11);
             if (next) setTimeout(function () { window.location.href = next; }, 1500);
           });
         }, 2500);

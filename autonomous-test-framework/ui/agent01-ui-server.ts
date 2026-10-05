@@ -36,7 +36,6 @@ import { registerAgent06Routes } from './agent06Routes';
 import { registerAgent07Routes } from './agent07Routes';
 import { registerAgent08Routes } from './agent08Routes';
 import { registerAgent09Routes } from './agent09Routes';
-import { registerAgent10Routes } from './agent10Routes';
 import { registerAgent11Routes } from './agent11Routes';
 import { isNonAnswer, nonAnswerMessage } from '../core/clarifications/answerQuality';
 import { LATEST_PROJECT_SQL, resolveProjectId } from '../core/state-manager/projectResolver';
@@ -1351,7 +1350,6 @@ registerAgent06Routes(app, logger);
 registerAgent07Routes(app, logger);
 registerAgent08Routes(app, logger);
 registerAgent09Routes(app, logger);
-registerAgent10Routes(app, logger);
 registerAgent11Routes(app, logger);
 
 // ── Agent 05 (Playwright Script Generator) Routes ───────────────────────────
@@ -1721,5 +1719,4 @@ bindAlternatePort(parseInt(process.env.AGENT06_UI_PORT || '3005', 10), 'agent06.
 bindAlternatePort(parseInt(process.env.AGENT07_UI_PORT || '3006', 10), 'agent07.html');
 bindAlternatePort(parseInt(process.env.AGENT08_UI_PORT || '3007', 10), 'agent08.html');
 bindAlternatePort(parseInt(process.env.AGENT09_UI_PORT || '3008', 10), 'agent09.html');
-bindAlternatePort(parseInt(process.env.AGENT10_UI_PORT || '3009', 10), 'agent10.html');
 bindAlternatePort(parseInt(process.env.AGENT11_UI_PORT || '3010', 10), 'agent11.html');

@@ -7,9 +7,9 @@
  * @version 1.0.0
  */
 import { stateManager, STAGE_STATUS } from '../../core/state-manager/StateManager';
+import * as fs from 'fs';
 import * as path from 'path';
 import { memoryEngine } from '../../core/project-memory/MemoryEngine';
-import { fixSummary, weakensAssertions } from '../../core/project-memory/healingMemory';
 import { approvalGate } from '../../core/approval-gate/ApprovalGate';
 import { Logger } from '../../core/logger/Logger';
 import { FRAMEWORK_CONFIG } from '../../config/framework.config';
@@ -30,14 +30,14 @@ class RetestAgent {
     try {
       await stateManager.markStageRunning(STAGE_ID);
 
-      const healingPatches = input.healingPatches || {};
       const executionResults = input.executionResults || {};
       const reviewedScripts = input.reviewedScripts || {};
 
+      // Healing and its verification happen in the Test Runner stage, so what is left to re-run here is what is
+      // still failing; a healed test already passed its re-run and is only reported.
       const failedKeys = (executionResults.failedTests || []).map((t) => t.tcKey).filter(Boolean);
-      const healedKeys = (healingPatches.healingPatches || [])
-        .filter((p) => p.healed).map((p) => p.tcKey).filter(Boolean);
-      const targetKeys = healedKeys.length > 0 ? healedKeys : failedKeys;
+      const healedKeys = (executionResults.healedTests || []).map((t) => t.tcKey).filter(Boolean);
+      const targetKeys = failedKeys;
 
       this._logger.info('Re-test starting', {
         targetCount: targetKeys.length,
@@ -51,19 +51,17 @@ class RetestAgent {
       }
 
       // ── Re-run only the target TCs ────────────────────────────────────
-      const runner = new TestRunnerAgent();
-      const rerunResult = await runner.run({
+      // Tests only: no second Test Runner stage, gate or results artifact, and nothing is healed again
+      const retestResults = await new TestRunnerAgent().executeTests({
         reviewedScripts: reviewedScripts?.approvedScripts || reviewedScripts,
         mode: RUN_MODE.FAILED,
         targetTCKeys: targetKeys,
       });
 
-      const retestResults = rerunResult.output;
       const delta = this._buildDelta(executionResults, retestResults, targetKeys);
       const finalPassRate = this._calcFinalPassRate(executionResults, retestResults);
 
-      // ── Update memory and Jira status for verified fixes ───────────────
-      await this._updateMemory(retestResults, healingPatches);
+      // ── Update Jira status for verified fixes ──────────────────────────
       await this._updateJiraStatus(delta);
 
       // ── Record final cycle in memory ──────────────────────────────────
@@ -118,7 +116,7 @@ class RetestAgent {
           'Still Failing': delta.stillFailing,
           Improvement: `+${delta.improvement}%`,
           'Final Overall Pass Rate': `${finalPassRate}%`,
-          'Auto-Heal Success Rate': `${healingPatches.healingRate || 0}%`,
+          'Healed In Test Run': healedKeys.length,
         },
         fullOutput: output,
         warnings,
@@ -163,34 +161,6 @@ class RetestAgent {
     const wasFailed = original.summary?.failed || 0;
     const nowPassed = Math.min(retest.summary?.passed || 0, wasFailed);
     return total > 0 ? Math.round(((wasPassed + nowPassed) / total) * 100) : 0;
-  }
-
-  async _updateMemory(retestResults, healingPatches) {
-    const retestFailed = new Set((retestResults.failedTests || []).map((t) => t.tcKey));
-    for (const patch of (healingPatches.healingPatches || []).filter((p) => p.healed)) {
-      if (!retestFailed.has(patch.tcKey) && patch.strategyUsed) {
-        await memoryEngine.recordHealingStrategy({
-          name: patch.strategyUsed,
-          description: patch.description,
-          condition: patch.errorPattern,
-          action: patch.actionTaken,
-          successRate: 1.0,
-        });
-        // The test passes now, so this failure and its fix are worth finding again — unless it passes only because
-        // the patch asserts less, which is not a fix to offer for the next similar failure
-        if (weakensAssertions(patch)) {
-          this._logger.info('Heal not remembered: the patch relaxed or removed an assertion', { tcKey: patch.tcKey, strategy: patch.strategyUsed });
-        } else if (patch.errorMessage) {
-          await memoryEngine.recordVerifiedHealing({
-            errorMessage: patch.errorMessage,
-            fix: fixSummary(patch),
-            strategy: patch.strategyUsed,
-            tcKey: patch.tcKey,
-            specFile: patch.context ? path.basename(patch.context) : undefined,
-          });
-        }
-      }
-    }
   }
 
   async _updateJiraStatus(delta) {
@@ -306,7 +276,6 @@ if (require.main === module) {
     await stateManager.initialize(projectId);
     await memoryEngine.initialize(projectId);
     const agent = new RetestAgent();
-    const healingPatches = await stateManager.getPipelineArtifact('healingPatches');
     let executionResults = await stateManager.getPipelineArtifact('executionResults');
     const reviewedScripts = await stateManager.getPipelineArtifact('reviewedScripts');
     if (!executionResults) {
@@ -323,7 +292,7 @@ if (require.main === module) {
       } catch {}
     }
     if (!executionResults) { console.error('❌ No execution results. Run Agent 07 first.'); process.exit(1); }
-    const result = await agent.run({ healingPatches, executionResults, reviewedScripts });
+    const result = await agent.run({ executionResults, reviewedScripts });
     console.log(`✅ Agent 11 complete — New Passes: ${result.output.delta.newPasses}, Final Rate: ${result.output.finalPassRate}%`);
     process.exit(result.approvalStatus === 'APPROVED' ? 0 : 1);
   })();

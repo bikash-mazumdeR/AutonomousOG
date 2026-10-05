@@ -1,6 +1,7 @@
 /**
  * @fileoverview Unit tests for the healing memory: what a confirmed heal is stored as, which remembered heals a new
- * failure is shown, and that only heals the re-test confirmed are remembered. The vector store is mocked.
+ * failure is shown, and that an approval is not indexed. The vector store is mocked. What the agents do with it is
+ * covered by auto-healer-engine.test.ts and agent-07-healing.test.ts.
  */
 
 import {
@@ -9,8 +10,6 @@ import {
 import { MemoryEngine } from '../../core/project-memory/MemoryEngine';
 import { vectorStore } from '../../core/project-memory/VectorStore';
 import { FRAMEWORK_CONFIG } from '../../config/framework.config';
-import { AutoHealerAgent } from '../../agents/10-auto-healer/agent';
-import { RetestAgent } from '../../agents/11-retest-agent/agent';
 
 jest.mock('p-retry', () => ({ __esModule: true, default: jest.fn(), AbortError: class extends Error {} }), { virtual: true });
 jest.mock('../../core/llm/LLMClient', () => ({ llmClient: { chat: jest.fn(), getStageUsage: jest.fn() } }));
@@ -138,43 +137,5 @@ describe('approval feedback', () => {
     expect(store.addRecord.mock.calls.map((call) => [call[1], call[2], call[3]])).toEqual([[
       'Approval feedback for 05-playwright-script-generator (REJECTED): TC-004 asserts the wrong toast. ', 'feedback', { stageId: '05-playwright-script-generator', status: 'REJECTED' },
     ]]);
-  });
-});
-
-describe('healing memory — the agents', () => {
-  it('Agent 10 tells the model plainly when no similar heal is on record, and shows the fix when one is', () => {
-    const healer = new AutoHealerAgent();
-    expect(healer._historicalFixes([])).toBe('None on record for a failure like this one.');
-    expect(healer._historicalFixes([{
-      error: 'locator.click: Timeout\n- waiting for X', fix: 'Replaced the locator A with B', strategy: 'SELECTOR_HEAL', similarity: 0.917,
-    }])).toBe('- Failure (92% similar):\n    locator.click: Timeout\n    - waiting for X\n  Fix that made the test pass (SELECTOR_HEAL):\n    Replaced the locator A with B');
-  });
-
-  it('Agent 11 remembers only the heals whose test passed on re-test', async () => {
-    const recorded = jest.spyOn(MemoryEngine.prototype, 'recordVerifiedHealing').mockResolvedValue(true);
-    jest.spyOn(MemoryEngine.prototype, 'recordHealingStrategy').mockResolvedValue(undefined);
-    const patch = (tcKey: string, extra: Record<string, unknown> = {}) => ({
-      healed: true, tcKey, strategyUsed: 'SELECTOR_HEAL', description: 'Fallback', context: '/repo/tests/projects/app/specs/Profile.spec.ts',
-      selectorFixed: { broken: 'A', healed: 'B' }, errorMessage: CLICK_TIMEOUT, ...extra,
-    });
-
-    await (new RetestAgent() as any)._updateMemory(
-      { failedTests: [{ tcKey: 'TC-002' }] },
-      {
-        healingPatches: [
-          patch('TC-001'), patch('TC-002'), patch('TC-003', { errorMessage: '' }), { healed: false, tcKey: 'TC-004' },
-          // Passed on re-test, but only because they assert less
-          patch('TC-005', { strategyUsed: 'ASSERTION_RELAX', selectorFixed: undefined }),
-          patch('TC-006', {
-            strategyUsed: 'AGENTIC_RAG_LLM', selectorFixed: undefined, diff: { before: "await expect(a).toHaveText('x');\nawait expect(b).toBeVisible();", after: 'await expect(b).toBeVisible();' },
-          }),
-        ],
-      },
-    );
-
-    expect(recorded.mock.calls).toEqual([[{
-      errorMessage: CLICK_TIMEOUT, fix: 'Replaced the locator A with B', strategy: 'SELECTOR_HEAL', tcKey: 'TC-001', specFile: 'Profile.spec.ts',
-    }]]);
-    recorded.mockRestore();
   });
 });

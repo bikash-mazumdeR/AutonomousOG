@@ -19,7 +19,7 @@ import { LATEST_PROJECT_SQL } from '../../core/state-manager/projectResolver';
 
 const STAGE_ID = '09-report-generator';
 const STAGE_NAME = 'Report Generator & Publisher';
-const NEXT_STAGE = '10-auto-healer';
+const NEXT_STAGE = '11-retest-agent';
 
 const REPORTS_DIR = path.resolve(__dirname, '../../reports');
 const HTML_DIR = path.join(REPORTS_DIR, 'html');
@@ -69,6 +69,7 @@ class ReportGeneratorAgent {
           'Pass Rate': `${results.summary?.passRate || 0}%`,
           'Total Tests': results.summary?.total || 0,
           'Failed Tests': results.summary?.failed || 0,
+          'Healed Tests': results.summary?.healed || 0,
           'Bugs Reported': bugReports.bugsCreated || 0,
           'Trend vs Last Run': this._trendLabel(jsonReport),
           'Action Needed': 'Approve to send email report to stakeholders.',
@@ -112,6 +113,10 @@ class ReportGeneratorAgent {
       generatedAt: new Date().toISOString(),
       summary: s,
       failedTests: results.failedTests || [],
+      // Tests that failed, were healed during the run and passed their re-run: not bugs, but changes to review
+      healedTests: (results.healedTests || []).map((t) => ({
+        tcKey: t.tcKey, title: t.title, specFile: t.specFile, strategyUsed: t.strategyUsed, description: t.description, originalError: t.originalError,
+      })),
       flakyTests: results.flakyTests || [],
       k6Results: results.k6Results || [],
       bugsSummary: {
@@ -290,7 +295,7 @@ class ReportGeneratorAgent {
         <div class="bg-indigo-900 rounded-2xl shadow-xl p-6 text-white relative overflow-hidden">
           <div class="relative z-10">
             <h3 class="font-bold text-lg mb-2">Next Steps</h3>
-            <p class="text-indigo-200 text-sm mb-4 leading-relaxed">Agent 10 (Auto-Healer) is currently analyzing failures to propose automated patches.</p>
+            <p class="text-indigo-200 text-sm mb-4 leading-relaxed">Tests healed during the run are listed for review; the tests still failing are re-run by the Re-Test stage.</p>
             <button class="w-full bg-white text-indigo-900 font-bold py-2 px-4 rounded-lg text-sm transition-transform active:scale-95">
               Review Detailed Logs
             </button>

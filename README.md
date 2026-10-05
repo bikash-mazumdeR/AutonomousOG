@@ -1,21 +1,20 @@
 # ARIA — Autonomous Reliability & Intelligence Agent
 
-ARIA is an AI-driven autonomous test automation framework built on top of Playwright, K6, Jira, and Gmail. It utilizes 11 specialized autonomous agents, an 11-stage pipeline, human-in-the-loop approval gates, and a semantic memory engine to completely automate the testing lifecycle from requirement analysis to automated execution, bug reporting, and self-healing test maintenance.
+ARIA is an AI-driven autonomous test automation framework built on top of Playwright, K6, Jira, and Gmail. It utilizes 10 specialized autonomous agents, a 10-stage pipeline, human-in-the-loop approval gates, and a semantic memory engine to completely automate the testing lifecycle from requirement analysis to automated execution, bug reporting, and self-healing test maintenance.
 
 ## Key Features
 
-- **11-Agent Autonomous Pipeline**: Orchestrates agents spanning the entire testing lifecycle:
+- **10-Agent Autonomous Pipeline**: Orchestrates agents spanning the entire testing lifecycle:
   1. Requirement Deep Analyzer
   2. Test Case Generator
   3. Test Case Reviewer
   4. Test Data Generator
   5. Playwright Script Generator
   6. Automation Code Reviewer
-  7. Test Runner (Multi-threaded)
+  7. Test Runner (Multi-threaded), which heals failing tests while the run is in progress
   8. Bug Reporter (Jira integration)
   9. Report Generator (Email notifications)
-  10. Auto Healer
-  11. Retest Agent
+  10. Retest Agent (`agent:11`)
 - **Human-in-the-Loop Approval Gates**: Ensure automated behavior can be overseen and paused at critical pipeline stages, natively integrating with CLI and webhooks.
 - **RAG-Powered Memory Engine**: Leverages embedded LanceDB vector storage and SQLite State Management to retain history across cycles, track flakiness, record test data patterns, and prevent redundant bug reporting.
 - **LLM Agnostic**: Supports Anthropic Claude, OpenAI, and Google Gemini, utilizing context summarization strategies for large payloads.
@@ -52,7 +51,7 @@ Commands can be run either from the **root directory** or from within the **`aut
 
 ### CLI Commands
 
-- **Start Pipeline**: Run the complete 11-stage pipeline via the Orchestrator.
+- **Start Pipeline**: Run the complete 10-stage pipeline via the Orchestrator.
   ```bash
   npm run pipeline:start -- --requirements=./requirements.md --project=MyProject
   ```
@@ -75,7 +74,6 @@ Commands can be run either from the **root directory** or from within the **`aut
   npm run agent:07  # Test Runner (Playwright & K6)
   npm run agent:08  # Bug Reporter (Jira)
   npm run agent:09  # Report Generator (Email)
-  npm run agent:10  # Auto Healer
   npm run agent:11  # Retest Agent
   ```
 - **Reset Pipeline**: Reset SQLite state and start fresh.

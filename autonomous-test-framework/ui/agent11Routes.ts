@@ -4,18 +4,11 @@
  * @fileoverview Agent 11 (Re-Test Failed Cases) UI routes, shared by the dedicated Agent 11 UI
  * server and the combined hub server (ui/agent01-ui-server.ts).
  *
- * Agent 11 does not spawn Playwright itself — it constructs a TestRunnerAgent and calls it in
- * process with `mode: FAILED` and the healed TC keys. That reuse has consequences this console has
- * to contain, because the nested runner behaves exactly as if stage 07 had been re-run:
+ * Agent 11 re-runs the tests that are still failing through the Test Runner's `executeTests`, which runs
+ * Playwright and returns results without marking stage 07, replacing its results or opening its gate. The run
+ * does write reports/json/agent07-progress.ndjson, which is what gives this page a live grid.
  *
- *   - it overwrites the `executionResults` artifact with retest-only results, which would otherwise
- *     leave the Agent 07 page showing a two-test run;
- *   - it truncates reports/json/agent07-progress.ndjson, which is also what gives this page a live
- *     grid for free;
- *   - it opens its own stage-07 approval gate, so a retest blocks twice.
- *
- * So `/run` snapshots the original results first and `/restore-results` puts them back, and the page
- * states the double gate up front rather than letting it look like a hang.
+ * `/restore-results` is kept for runs made before that was so, when a re-test replaced the stage 07 results.
  *
  * @module agent11Routes
  */
@@ -133,7 +126,7 @@ export function registerAgent11Routes(app: Express, logger: Logger): LogStream {
       message: 'Agent 11 started',
       project: projectId,
       // Surfaced so the page can say why it is waiting rather than appearing stuck.
-      gates: ['07-test-runner', STAGE_ID],
+      gates: [STAGE_ID],
       originalResultsSaved: originalResults !== null,
     });
   });

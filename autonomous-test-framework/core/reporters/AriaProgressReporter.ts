@@ -31,6 +31,38 @@ const TC_KEY_PATTERN = /TC-\d{3}/;
 /** Annotation Agent 05 writes onto generated tests. */
 const TC_KEY_ANNOTATION = 'TC Key';
 
+/** Playwright colourises error text; the control codes are removed before an error is streamed. */
+const ANSI_PATTERN = /\u001b\[[0-9;]*[a-zA-Z]/g;
+
+/** Characters of a stack kept on a streamed failure. */
+const MAX_STACK_CHARS = 4000;
+
+/** Attempt statuses that never make an attempt the test's final failure. */
+const NON_FAILURE_STATUSES: ReadonlySet<string> = new Set(['skipped', 'interrupted']);
+
+/**
+ * Whether this attempt settles the test as failed: it did not end as expected and no retry is left. It is what lets a
+ * consumer act on a failure while the run is still going, instead of waiting for the JSON report at the end.
+ * @param {{ expectedStatus: string, retries: number }} test
+ * @param {{ status: string, retry: number }} result
+ * @returns {boolean}
+ */
+export function isFinalFailure(test: { expectedStatus: string; retries: number }, result: { status: string; retry: number }): boolean {
+  return result.status !== test.expectedStatus && !NON_FAILURE_STATUSES.has(result.status) && result.retry >= test.retries;
+}
+
+/**
+ * The error of an attempt as it is streamed: first error, without colour codes, stack capped.
+ * @param {{ error?: any, errors?: any[] }} result
+ * @returns {{ message: string, stack: string } | null}
+ */
+export function streamedError(result: { error?: any; errors?: any[] }): { message: string; stack: string } | null {
+  const error = result.error || (result.errors || [])[0];
+  if (!error) return null;
+  const clean = (value: unknown) => (typeof value === 'string' ? value.replace(ANSI_PATTERN, '') : '');
+  return { message: clean(error.message) || clean(error.value) || 'Unknown error', stack: clean(error.stack).slice(0, MAX_STACK_CHARS) };
+}
+
 /**
  * @typedef {Object} ProgressEvent
  * @property {string} t - Event kind: 'begin' | 'start' | 'test' | 'end'
@@ -87,11 +119,13 @@ export default class AriaProgressReporter implements Reporter {
 
   /**
    * Emits the outcome of one attempt. The UI keys on `testId` and takes the latest attempt,
-   * so retries naturally overwrite earlier rows.
+   * so retries naturally overwrite earlier rows. The attempt that settles a test as failed is marked `final` and
+   * carries the spec's path and the error, which is what in-run healing starts from.
    * @param {TestCase} test
    * @param {TestResult} result
    */
   onTestEnd(test: TestCase, result: TestResult): void {
+    const final = isFinalFailure(test, result);
     this._emit({
       t: 'test',
       testId: test.id,
@@ -103,6 +137,7 @@ export default class AriaProgressReporter implements Reporter {
       duration: result.duration,
       retry: result.retry,
       project: test.parent?.project()?.name,
+      ...(final ? { final: true, filePath: test.location?.file, line: test.location?.line, error: streamedError(result) } : {}),
     });
   }
 

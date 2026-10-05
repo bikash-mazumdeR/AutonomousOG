@@ -19,7 +19,6 @@
     "ui:agent07": "node -r ts-node/register ui/agent07-ui-server.ts",
     "ui:agent08": "node -r ts-node/register ui/agent08-ui-server.ts",
     "ui:agent09": "node -r ts-node/register ui/agent09-ui-server.ts",
-    "ui:agent10": "node -r ts-node/register ui/agent10-ui-server.ts",
     "ui:agent11": "node -r ts-node/register ui/agent11-ui-server.ts",
     "pipeline:start": "node -r ts-node/register orchestrator.ts",
     "pipeline:status": "node -r ts-node/register cli/status.ts",
@@ -37,7 +36,6 @@
     "agent:07": "node -r ts-node/register agents/07-test-runner/agent.ts",
     "agent:08": "node -r ts-node/register agents/08-bug-reporter/agent.ts",
     "agent:09": "node -r ts-node/register agents/09-report-generator/agent.ts",
-    "agent:10": "node -r ts-node/register agents/10-auto-healer/agent.ts",
     "agent:11": "node -r ts-node/register agents/11-retest-agent/agent.ts",
     "test": "jest",
     "test:unit": "jest --verbose",
@@ -57,7 +55,8 @@
     "report:open": "open reports/html/latest.html || xdg-open reports/html/latest.html",
     "eval:agent05": "node -r ts-node/register evals/agent05/run.ts",
     "eval:agent05:freeze": "node -r ts-node/register evals/agent05/freeze.ts",
-    "eval:agent05:mutation": "node -r ts-node/register evals/agent05/mutation/run.ts"
+    "eval:agent05:mutation": "node -r ts-node/register evals/agent05/mutation/run.ts",
+    "eval:agent07:heal": "node -r ts-node/register evals/agent07/heal/run.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

@@ -13,7 +13,7 @@
 
 ### 1. General & Pipeline Concepts
 
-#### Q: How do I run the full 11-stage autonomous testing pipeline?
+#### Q: How do I run the full 10-stage autonomous testing pipeline?
 Run the start command with requirements and a project name:
 ```bash
 npm run pipeline:start -- --requirements=./requirements.md --project=MyProject
@@ -31,7 +31,6 @@ npm run agent:06  # Automation Code Reviewer
 npm run agent:07  # Test Runner (Playwright & K6)
 npm run agent:08  # Bug Reporter (Jira)
 npm run agent:09  # Report Generator (Email)
-npm run agent:10  # Auto Healer
 npm run agent:11  # Retest Agent
 ```
 

@@ -146,6 +146,7 @@
         <button class="tab-btn active" data-tab="tabResults">Results</button>
         <button class="tab-btn" data-tab="tabK6">K6 Performance</button>
         <button class="tab-btn" data-tab="tabFlaky">Retried / Flaky</button>
+        <button class="tab-btn" data-tab="tabHealed" id="healedTabBtn">Healed</button>
         <button class="tab-btn" data-tab="tabReport">HTML Report</button>
         <select class="select-input" id="statusFilter">
           <option value="">All statuses</option>
@@ -195,6 +196,21 @@
             <tbody id="flakyBody"></tbody>
           </table>
         </div>
+      </div>
+
+      <div id="tabHealed" class="tab-pane hidden">
+        <div class="advisory-card" style="margin-bottom:16px;">
+          <div class="advisory-body">
+            A test appears here when it failed, was healed while the run was in progress, and <strong>passed its
+            re-run</strong>. It counts as passed and is not sent to the Bug Reporter. Only the body of that test was
+            changed, and never what it asserts. Rejecting this stage puts every heal back.
+            <div style="margin-top:10px;">
+              <button class="btn btn-danger btn-sm" id="revertHealsBtn">Revert all heals</button>
+            </div>
+          </div>
+        </div>
+        <div id="healedPanel"></div>
+        <div id="notHealedPanel" style="margin-top:16px;"></div>
       </div>
 
       <div id="tabReport" class="tab-pane hidden">
@@ -433,8 +449,9 @@
       rate.style.fontSize = '24px';
       rate.className = 'verdict-grade ' + (s.passRate >= 90 ? 'grade-a' : s.passRate >= 75 ? 'grade-b' : s.passRate >= 60 ? 'grade-c' : 'grade-f');
 
+      const healedNote = s.healed > 0 ? ` · ${s.healed} healed` : '';
       document.getElementById('verdictHeadline').textContent =
-        s.failed > 0 ? `${s.failed} test(s) failed` : 'All tests passed';
+        (s.failed > 0 ? `${s.failed} test(s) failed` : 'All tests passed') + healedNote;
       document.getElementById('verdictSub').textContent =
         `${s.passed ?? 0}/${s.total ?? 0} passed · mode ${results.mode || 'FULL'} · ${s.browser || '—'} · run ${results.runId || '—'}`;
 
@@ -451,6 +468,7 @@
       renderResultsTable();
       renderK6(results.k6Results || []);
       renderFlaky(results.flakyTests || []);
+      renderHealed(results);
       reportLoaded = false;
       resetReportTab(stateData && stateData.reportAvailable);
     }
@@ -574,6 +592,44 @@
     }
 
     // ── HTML report ───────────────────────────────────────────────────────
+    function renderHealed(results) {
+      const healed = results.healedTests || [];
+      const others = ((results.healing && results.healing.outcomes) || []).filter((o) => o.status !== 'VERIFIED');
+      document.getElementById('healedTabBtn').textContent = healed.length ? `Healed (${healed.length})` : 'Healed';
+      document.getElementById('revertHealsBtn').disabled = healed.length === 0;
+      const pre = 'white-space:pre-wrap; font-size:12px; padding:10px; border-radius:6px; overflow:auto; margin:6px 0 0;';
+      document.getElementById('healedPanel').innerHTML = healed.length === 0
+        ? `<div class="report-placeholder">${results.healing && results.healing.reverted ? 'The heals of this run were put back.' : 'No test was healed in this run.'}</div>`
+        : healed.map((t) => `
+          <div class="card" style="margin-bottom:12px;">
+            <div style="font-weight:600;">${escapeHtml(t.tcKey)} — ${escapeHtml(t.title || '')}</div>
+            <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">${escapeHtml(t.strategyUsed || '')} · ${escapeHtml(t.specFile || '')}</div>
+            <div style="font-size:12px; margin-top:8px;">Failed with: <code>${escapeHtml(String(t.originalError || '').split('\n')[0])}</code></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
+              <div><div class="stat-label">Before</div><pre style="${pre} background:rgba(248,113,113,0.08);">${escapeHtml((t.diff && t.diff.before) || '')}</pre></div>
+              <div><div class="stat-label">After</div><pre style="${pre} background:rgba(74,222,128,0.08);">${escapeHtml((t.diff && t.diff.after) || '')}</pre></div>
+            </div>
+          </div>`).join('');
+      document.getElementById('notHealedPanel').innerHTML = others.length === 0 ? '' : `
+        <div class="table-container"><table>
+          <thead><tr><th style="width:120px;">TC Key</th><th style="width:190px;">Not healed</th><th>Why</th></tr></thead>
+          <tbody>${others.map((o) => `<tr><td>${escapeHtml(o.tcKey || '—')}</td><td>${escapeHtml(o.status)}</td><td>${escapeHtml(o.reason || '')}</td></tr>`).join('')}</tbody>
+        </table></div>`;
+    }
+
+    async function revertHeals() {
+      if (!window.confirm('Put back every test this run healed? The tests will be reported as failed again.')) return;
+      try {
+        const res = await fetch('/api/agent07/heal/revert', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Revert failed');
+        showToast(`Reverted ${data.reverted.length} heal(s)` + (data.skipped.length ? `; ${data.skipped.length} left as edited since` : ''));
+        await fetchState();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
     function resetReportTab(available) {
       const host = document.getElementById('reportHost');
       host.innerHTML = `
@@ -637,6 +693,7 @@
       }
     }
     document.getElementById('runBtn').addEventListener('click', triggerRun);
+    document.getElementById('revertHealsBtn').addEventListener('click', revertHeals);
     document.getElementById('rerunBtn').addEventListener('click', () => {
       show('inputPhase'); hide('resultsPhase');
       document.getElementById('actionBar').classList.add('hidden');

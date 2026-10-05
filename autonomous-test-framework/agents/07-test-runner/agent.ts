@@ -19,6 +19,12 @@ import { approvalGate } from '../../core/approval-gate/ApprovalGate';
 import { Logger } from '../../core/logger/Logger';
 import { FRAMEWORK_CONFIG } from '../../config/framework.config';
 import { LATEST_PROJECT_SQL } from '../../core/state-manager/projectResolver';
+import { HEAL_LIMITS, HEAL_STATUS } from '../../core/auto-healer/constants';
+import { applyProposals, recordVerifiedHeals, revertHeals } from '../../core/auto-healer/applyHeals';
+import { buildHealDeps } from './healDeps';
+import {
+  buildVerifyArgs, failuresFromResults, healingEnabled, settleVerification, startLiveHealing, toHealingPatches, withHealing, withoutHeals,
+} from './healing';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -36,6 +42,21 @@ const ATTACH_DIR = path.join(REPORTS_DIR, 'attachments');
  * tail it without first discovering a run id; AriaProgressReporter truncates it on every run start.
  */
 const PROGRESS_FILE_PATH = path.join(REPORTS_DIR, 'json', 'agent07-progress.ndjson');
+
+const FRAMEWORK_ROOT = path.resolve(__dirname, '../..');
+
+/** Playwright's command-line entry, run with this Node: no shell stands between the arguments and Playwright. */
+const PLAYWRIGHT_CLI = require.resolve('@playwright/test/cli');
+
+/** Where the run that re-checks healed tests reports, apart from the main run's reports. */
+const HEAL_VERIFY_DIR = path.join(REPORTS_DIR, 'heal-verify');
+const HEAL_VERIFY_REPORT = path.join(HEAL_VERIFY_DIR, 'results.json');
+
+/** Stage whose specs a heal patches; it is told when its output needed healing. */
+const SCRIPT_GENERATOR_STAGE = '05-playwright-script-generator';
+
+/** Gate status that keeps the heals a run made. */
+const APPROVED = 'APPROVED';
 
 /** @enum {string} */
 const TEST_RESULT = Object.freeze({
@@ -86,6 +107,8 @@ class TestRunnerAgent {
   constructor() {
     this._logger = new Logger(STAGE_ID);
     this._startTime = null;
+    /** Every test healing looked at in this run; the verified ones are what a rejected gate puts back. */
+    this._heals = [];
   }
 
   // ── Entry Point ──────────────────────────────────────────────────────────
@@ -122,34 +145,19 @@ class TestRunnerAgent {
         headless: FRAMEWORK_CONFIG.playwright.headless,
       });
 
-      // ── 1. Run Playwright tests ────────────────────────────────────────
-      const playwrightResult = await this._runPlaywright(scripts, mode, env, input.targetTCKeys);
+      // ── 1-5. Run the tests; failures are analysed for healing while the rest still run ──
+      const healing = await this._startHealing({ ...input, mode });
+      const rawResults = await this.executeTests(input, env);
 
-      // ── 2. Run K6 performance tests ────────────────────────────────────
-      const k6Results = [];
-      if (scripts.k6Files && scripts.k6Files.length > 0 && mode !== RUN_MODE.FAILED) {
-        for (const k6File of scripts.k6Files) {
-          const k6Result = await this._runK6Script(k6File, env);
-          k6Results.push(k6Result);
-        }
-      }
-
-      // ── 3. Parse and enrich results ────────────────────────────────────
-      const executionResults = this._parseResults(playwrightResult, k6Results, mode);
-
-      // ── 4. Collect attachments index ──────────────────────────────────
-      executionResults.attachments = this._collectAttachments();
-
-      // ── 5. Identify flaky tests ────────────────────────────────────────
-      executionResults.flakyTests = this._identifyFlakyTests(executionResults);
+      // ── 5b. Write the heals, re-run the healed tests, keep what passes ──
+      let executionResults = healing ? await this._healAndVerify(healing, rawResults, env, input) : rawResults;
 
       // ── 6. Update memory with failures ────────────────────────────────
       await this._updateMemory(executionResults);
 
       // ── 7. Persist ─────────────────────────────────────────────────────
-      await stateManager.setPipelineArtifact('executionResults', executionResults);
+      await this._persist(executionResults);
       await stateManager.markStageCompleted(STAGE_ID, executionResults);
-      this._saveResultsToDisk(executionResults);
 
       const durationMs = Date.now() - this._startTime;
       this._logger.stage('COMPLETE', STAGE_ID, {
@@ -175,6 +183,12 @@ class TestRunnerAgent {
       agentResult.approvalStatus = gateResult.status;
       agentResult.approvalComment = gateResult.comment;
 
+      // A run that is not approved keeps none of its heals: the spec files go back to what was executed
+      if (gateResult.status !== APPROVED && this._heals.length > 0) {
+        executionResults = await this.revertHealing(executionResults);
+        agentResult.output = executionResults;
+      }
+
       await memoryEngine.recordApprovalFeedback(
         STAGE_ID,
         gateResult.status,
@@ -190,27 +204,173 @@ class TestRunnerAgent {
     }
   }
 
+  // ── Execution without stage side effects ──────────────────────────────────
+
+  /**
+   * Runs the tests and returns their results: Playwright, then K6, parsed, with attachments and flaky tests. It
+   * marks no stage, writes no artifact and opens no gate, so the Re-Test stage can re-run tests through it without
+   * the run passing for a second Test Runner stage.
+   * @param {Object} input - As for run(); `playwrightConfig` names a Playwright config other than the default
+   * @param {Object} [env] - Environment of the child processes (built from the input when omitted)
+   * @returns {Promise<Object>} Execution results
+   */
+  async executeTests(input, env = this._buildEnv(input.testData)) {
+    this._startTime = this._startTime || Date.now();
+    this._ensureDirs();
+    const scripts = input.reviewedScripts?.approvedScripts || input.reviewedScripts || {};
+    const mode = input.mode || RUN_MODE.FULL;
+    const args = this._buildPlaywrightArgs(mode, input.targetTCKeys, input.playwrightConfig);
+    const playwrightResult = await this._runPlaywright(args, env, JSON_REPORT_PATH);
+
+    const k6Results = [];
+    if (scripts.k6Files && scripts.k6Files.length > 0 && mode !== RUN_MODE.FAILED) {
+      for (const k6File of scripts.k6Files) {
+        k6Results.push(await this._runK6Script(k6File, env));
+      }
+    }
+
+    const executionResults = this._parseResults(playwrightResult, k6Results, mode);
+    executionResults.attachments = this._collectAttachments();
+    executionResults.flakyTests = this._identifyFlakyTests(executionResults);
+    return executionResults;
+  }
+
+  // ── In-stage healing ──────────────────────────────────────────────────────
+
+  /**
+   * Starts analysing failures as they happen. Healing is an addition to a run, never a condition of it: when it
+   * cannot start, the run goes on without it.
+   * @private
+   * @returns {Promise<Object|null>} The live healing, or null when this run does not heal
+   */
+  async _startHealing(input) {
+    this._heals = [];
+    if (!healingEnabled(input)) return null;
+    try {
+      return startLiveHealing(PROGRESS_FILE_PATH, await buildHealDeps(STAGE_ID, this._logger));
+    } catch (error) {
+      this._logger.warn('Healing could not start; the run continues without it', { error: error.message });
+      return null;
+    }
+  }
+
+  /**
+   * Once the suite has ended: waits for the analysis in flight, writes the proposed heals, re-runs the healed tests
+   * and keeps a heal only when its test passes. Any error puts back whatever was written and returns the results
+   * as the suite produced them.
+   * @private
+   * @returns {Promise<Object>} Execution results, with the heals in
+   */
+  async _healAndVerify(healing, results, env, input) {
+    let applied = [];
+    try {
+      healing.stop();
+      const specsDir = input.specsDir || projectPaths(stateManager.getProjectId()).specsDir;
+      // The report is the authority on what failed: a failure the live stream missed is analysed now
+      failuresFromResults(results.failedTests, specsDir)
+        .filter((failure) => fs.existsSync(failure.specFile))
+        .forEach((failure) => healing.session.offer(failure));
+      const proposals = await healing.session.settle(HEAL_LIMITS.SETTLE_BUDGET_MS);
+      applied = applyProposals(proposals);
+      if (applied.length > 0) await this._verifyHeals(applied, env, input.playwrightConfig);
+      this._heals = proposals;
+      await this._rememberHeals(proposals);
+      this._logger.info('Healing finished', { looked: proposals.length, written: applied.length, verified: proposals.filter((p) => p.status === HEAL_STATUS.VERIFIED).length });
+      return withHealing(results, proposals, FRAMEWORK_ROOT);
+    } catch (error) {
+      this._logger.error('Healing failed; the run continues with its original results', { error: error.message });
+      revertHeals(applied);
+      this._heals = [];
+      return results;
+    }
+  }
+
+  /**
+   * Remembers the heals the re-run confirmed, and tells the script generator that its specs needed them: a heal is
+   * lost when a spec is regenerated, so the cause has to be fixed where the spec comes from.
+   * @private
+   */
+  async _rememberHeals(proposals) {
+    const verified = proposals.filter((heal) => heal.status === HEAL_STATUS.VERIFIED);
+    await recordVerifiedHeals(verified, memoryEngine);
+    if (verified.length === 0) return;
+    await memoryEngine.addImprovementRule({
+      id: `RULE-07-HEAL-${Date.now()}`,
+      description: `In-run healing fixed ${verified.length} test(s): ${verified.map((heal) => heal.tcKey).join(', ')}`,
+      appliesTo: SCRIPT_GENERATOR_STAGE,
+      action: 'APPLY_HEALING_PATTERNS',
+      addedAt: new Date().toISOString(),
+    });
+  }
+
+  /**
+   * Re-runs the healed tests on their own and puts back every heal whose test did not pass.
+   * @private
+   */
+  async _verifyHeals(applied, env, configFile) {
+    const args = buildVerifyArgs(applied, {
+      workers: FRAMEWORK_CONFIG.playwright.workers,
+      timeout: FRAMEWORK_CONFIG.playwright.timeout,
+      headless: FRAMEWORK_CONFIG.playwright.headless,
+      outputDir: path.join(HEAL_VERIFY_DIR, 'attachments'),
+      configFile,
+    });
+    // Its own report file and no progress stream, so the main run's reports and live grid stay as they are
+    const verifyEnv = { ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: HEAL_VERIFY_REPORT, ARIA_PROGRESS_FILE: '' };
+    const run = await this._runPlaywright(args, verifyEnv, HEAL_VERIFY_REPORT);
+    const verifyTests = fs.existsSync(HEAL_VERIFY_REPORT) ? this._parsePlaywrightJSON(run).tests : [];
+    settleVerification(applied, verifyTests);
+    const failed = applied.filter((heal) => heal.status === HEAL_STATUS.VERIFY_FAILED);
+    if (failed.length > 0) this._logger.warn('Heals put back after verification', { tcKeys: revertHeals(failed) });
+  }
+
+  /**
+   * Puts back every heal this run kept and returns the results as they were before healing. Used when the gate is
+   * not approved, and by the console's Revert action.
+   * @param {Object} executionResults - Results with the heals in
+   * @returns {Promise<Object>} Results without them, already persisted
+   */
+  async revertHealing(executionResults) {
+    const kept = this._heals.filter((heal) => heal.status === HEAL_STATUS.VERIFIED);
+    this._logger.warn('Run not approved: heals put back', { tcKeys: revertHeals(kept) });
+    this._heals = [];
+    const reverted = withoutHeals(executionResults);
+    await this._persist(reverted);
+    return reverted;
+  }
+
+  /**
+   * Stores the results and the healing record of the run.
+   * @private
+   */
+  async _persist(executionResults) {
+    await stateManager.setPipelineArtifact('executionResults', executionResults);
+    await stateManager.setPipelineArtifact('healingPatches', toHealingPatches(executionResults.healing?.reverted ? [] : this._heals));
+    this._saveResultsToDisk(executionResults);
+  }
+
   // ── Playwright Execution ──────────────────────────────────────────────────
 
   /**
-   * Executes Playwright tests using the CLI.
+   * Runs Playwright with the given arguments and waits for it to exit.
    * @private
+   * @param {string[]} args - Arguments after `playwright test`
+   * @param {Object} env - Environment added to this process's
+   * @param {string} jsonPath - Where this run's JSON report lands
    */
-  async _runPlaywright(scripts, mode, env, targetTCKeys) {
-    const args = this._buildPlaywrightArgs(mode, targetTCKeys, scripts);
-    const cmd = `npx playwright test ${args.join(' ')}`;
-
+  async _runPlaywright(args, env, jsonPath) {
     // Delete any stale JSON report before running
-    if (fs.existsSync(JSON_REPORT_PATH)) {
-      try { fs.unlinkSync(JSON_REPORT_PATH); } catch (e) { /* ignore */ }
+    if (fs.existsSync(jsonPath)) {
+      try { fs.unlinkSync(jsonPath); } catch (e) { /* ignore */ }
     }
 
     return new Promise((resolve) => {
-      const proc = spawn('npx', ['playwright', 'test', ...args], {
-        env: { ...process.env, ...env, PLAYWRIGHT_JSON_OUTPUT_NAME: JSON_REPORT_PATH },
-        cwd: path.resolve(__dirname, '../..'),
+      // Node runs Playwright's CLI directly: a shell would read the `|` of a --grep pattern as a pipe
+      const proc = spawn(process.execPath, [PLAYWRIGHT_CLI, 'test', ...args], {
+        env: { ...process.env, ...env },
+        cwd: FRAMEWORK_ROOT,
         stdio: 'pipe',
-        shell: process.platform === 'win32',
+        shell: false,
       });
 
       const stdout = [];
@@ -234,7 +394,7 @@ class TestRunnerAgent {
           exitCode: code,
           stdout: stdout.join(''),
           stderr: stderr.join(''),
-          jsonPath: JSON_REPORT_PATH,
+          jsonPath,
         });
       });
 
@@ -255,12 +415,13 @@ class TestRunnerAgent {
    * Builds Playwright CLI args based on run mode.
    * @private
    */
-  _buildPlaywrightArgs(mode, targetTCKeys, scripts) {
+  _buildPlaywrightArgs(mode, targetTCKeys, configFile?: string) {
     const args = [
       `--workers=${FRAMEWORK_CONFIG.playwright.workers}`,
       `--retries=${FRAMEWORK_CONFIG.playwright.retries}`,
       `--timeout=${FRAMEWORK_CONFIG.playwright.timeout}`,
     ];
+    if (configFile) args.push(`--config=${configFile}`);
 
     if (!FRAMEWORK_CONFIG.playwright.headless) args.push('--headed');
 
@@ -273,8 +434,7 @@ class TestRunnerAgent {
         break;
       case RUN_MODE.FAILED:
         if (targetTCKeys && targetTCKeys.length > 0) {
-          // spawn passes argv entries verbatim — wrapping this in quotes would make the quote
-          // characters part of the regex itself, so the grep would match nothing.
+          // One argv entry, passed to Playwright as it is: no shell reads the `|`
           args.push(`--grep=${targetTCKeys.join('|')}`);
         } else {
           args.push('--last-failed');
@@ -655,7 +815,7 @@ class TestRunnerAgent {
         await memoryEngine.addImprovementRule({
           id: `RULE-07-FAIL-${test.tcKey || Date.now()}`,
           description: `Test failure pattern: ${test.error.message.slice(0, 100)}`,
-          appliesTo: '10-auto-healer',
+          appliesTo: STAGE_ID,
           action: 'ANALYSE_FAILURE',
           tcKey: test.tcKey,
           errorMessage: test.error.message,
@@ -675,7 +835,7 @@ class TestRunnerAgent {
       passRate: executionResults.summary.passRate,
       totalTests: executionResults.summary.total,
       bugsFound: executionResults.summary.failed,
-      autoHeals: 0,
+      autoHeals: executionResults.summary.healed || 0,
       stages: { '07-test-runner': 'COMPLETED' },
       keyLearnings: flakyTests.map((t) => `Flaky: ${t.tcKey}`),
     });
@@ -718,6 +878,12 @@ class TestRunnerAgent {
     if (results.summary.failed > 0) {
       warnings.push(`❌ ${results.summary.failed} test(s) failed — Bug Reporter will file Jira issues`);
     }
+    for (const healed of results.healedTests || []) {
+      warnings.push(`🩹 ${healed.tcKey} was healed (${healed.strategyUsed}) and passed on re-run — review the change to ${healed.specFile}`);
+    }
+    for (const outcome of (results.healing?.outcomes || []).filter((o) => o.status !== HEAL_STATUS.VERIFIED)) {
+      warnings.push(`🩹 ${outcome.tcKey || outcome.title} not healed (${outcome.status}): ${outcome.reason || 'no reason recorded'}`);
+    }
     const k6Failed = results.k6Results.filter((k) => k.passed === false);
     if (k6Failed.length > 0) {
       warnings.push(`⚡ ${k6Failed.length} K6 performance threshold(s) breached`);
@@ -732,6 +898,7 @@ class TestRunnerAgent {
       'Total Tests': s.total,
       Passed: `${s.passed} (${s.passRate}%)`,
       Failed: s.failed,
+      ...(results.healing ? { Healed: s.healed || 0, 'Failed (before healing)': s.failedBeforeHealing ?? s.failed } : {}),
       Skipped: s.skipped,
       'Flaky Tests': results.flakyTests.length,
       'K6 Scripts Run': results.k6Results.length,
@@ -781,7 +948,7 @@ class TestRunnerAgent {
   }
 }
 
-export { TestRunnerAgent, RUN_MODE };
+export { TestRunnerAgent, RUN_MODE, PROGRESS_FILE_PATH };
 
 /**
  * Parses `--key=value` / `--key value` / `--flag` CLI arguments.

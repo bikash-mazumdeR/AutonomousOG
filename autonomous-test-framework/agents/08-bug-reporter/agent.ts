@@ -138,6 +138,8 @@ export class BugReporterAgent {
         reportId:       `bug_report_${Date.now()}`,
         reportedAt:     new Date().toISOString(),
         totalFailures:  failures.length + k6Fails.length,
+        // Healed during the test run and passing since: listed in the results, never filed
+        healedNotFiled: (results.healedTests || []).length,
         bugsCreated:    bugReports.filter((b) => b.jiraKey && !b.updated).length,
         bugsUpdated:    bugReports.filter((b) => b.updated).length,
         duplicatesSkipped: skippedDups.length,

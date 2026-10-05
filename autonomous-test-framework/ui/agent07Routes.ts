@@ -22,6 +22,11 @@ import path from 'path';
 import { stateManager } from '../core/state-manager/StateManager';
 import { llmClient } from '../core/llm/LLMClient';
 import { Logger } from '../core/logger/Logger';
+import { createNdjsonTailer } from '../core/reporters/progressTail';
+import { revertHeals } from '../core/auto-healer/applyHeals';
+import { HEAL_STATUS } from '../core/auto-healer/constants';
+import { HealProposal } from '../core/auto-healer/types';
+import { toHealingPatches, withoutHeals } from '../agents/07-test-runner/healing';
 import { FRAMEWORK_CONFIG } from '../config/framework.config';
 import {
   FRAMEWORK_DIR, LogStream, createAgentRunner, createLogStream, ensureStateReady, isInside,
@@ -34,6 +39,8 @@ const AGENT_PATH = path.join(FRAMEWORK_DIR, 'agents', '07-test-runner', 'agent.t
 
 const REPORTS_DIR = path.join(FRAMEWORK_DIR, 'reports');
 const HTML_REPORT_DIR = path.join(REPORTS_DIR, 'html');
+const FRAMEWORK_ROOT = path.resolve(__dirname, '..');
+
 /** Must match PROGRESS_FILE_PATH in agents/07-test-runner/agent.ts. */
 const PROGRESS_FILE = path.join(REPORTS_DIR, 'json', 'agent07-progress.ndjson');
 
@@ -69,51 +76,10 @@ const FORCE_DOWNLOAD = new Set(['.zip']);
  * Windows filesystem, where watch semantics around truncation are unreliable.
  */
 export function createProgressTailer(logStream: LogStream, logger: Logger) {
-  let timer: NodeJS.Timeout | null = null;
-  let offset = 0;
-  let residual = '';
-
-  const drain = (): void => {
-    try {
-      if (!fs.existsSync(PROGRESS_FILE)) return;
-      const { size } = fs.statSync(PROGRESS_FILE);
-      if (size < offset) { offset = 0; residual = ''; } // truncated by a new run
-      if (size === offset) return;
-
-      const fd = fs.openSync(PROGRESS_FILE, 'r');
-      const buffer = Buffer.alloc(size - offset);
-      fs.readSync(fd, buffer, 0, buffer.length, offset);
-      fs.closeSync(fd);
-      offset = size;
-
-      const lines = (residual + buffer.toString('utf-8')).split('\n');
-      residual = lines.pop() ?? '';
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        try {
-          logStream.broadcast({ type: 'progress', event: JSON.parse(line) });
-        } catch {
-          logger.warn('Skipping malformed progress line', { line: line.slice(0, 120) });
-        }
-      }
-    } catch (err: any) {
-      logger.warn('Progress tail failed', { error: err.message });
-    }
-  };
-
-  return {
-    start(): void {
-      offset = 0;
-      residual = '';
-      if (timer) clearInterval(timer);
-      timer = setInterval(drain, PROGRESS_POLL_MS);
-    },
-    stop(): void {
-      drain(); // final flush so the last events are never lost
-      if (timer) clearInterval(timer);
-      timer = null;
-    },
-  };
+  return createNdjsonTailer(PROGRESS_FILE, (event) => logStream.broadcast({ type: 'progress', event }), {
+    pollMs: PROGRESS_POLL_MS,
+    onError: (message, detail) => logger.warn(message, detail),
+  });
 }
 
 /**
@@ -134,6 +100,20 @@ export function readProgressSnapshot(): any[] {
 }
 
 /**
+ * The heals a stored run kept, as the engine reverts them. A spec path outside the framework is never touched.
+ * @param {any} results - executionResults artifact
+ * @returns {HealProposal[]}
+ */
+function healedProposals(results: any): HealProposal[] {
+  return (results?.healedTests || [])
+    .map((healed: any) => ({ healed, specFile: path.resolve(FRAMEWORK_ROOT, String(healed.specFile || '')) }))
+    .filter(({ healed, specFile }: any) => healed.diff && specFile.startsWith(FRAMEWORK_ROOT + path.sep))
+    .map(({ healed, specFile }: any) => ({
+      tcKey: healed.tcKey, title: healed.title, specFile, projects: healed.projects || [], status: HEAL_STATUS.VERIFIED, errorMessage: String(healed.originalError || ''), diff: healed.diff,
+    }));
+}
+
+/**
  * Compact artifact summary for the chat prompt.
  * @param {any} results
  * @returns {string}
@@ -147,6 +127,11 @@ function summarizeResults(results: any): string {
     failures: (results.failedTests || []).map((t: any) => ({
       tcKey: t.tcKey, title: t.title, status: t.status, error: t.error?.message?.slice(0, 400),
     })),
+    // Tests that failed, were healed during the run and passed their re-run
+    healed: (results.healedTests || []).map((t: any) => ({
+      tcKey: t.tcKey, title: t.title, strategy: t.strategyUsed, originalError: String(t.originalError || '').slice(0, 400),
+    })),
+    notHealed: results.healing?.outcomes?.filter((o: any) => o.status !== HEAL_STATUS.VERIFIED) || [],
     flaky: results.flakyTests || [],
     k6: (results.k6Results || []).map((k: any) => ({
       script: k.scriptName, passed: k.passed, skipped: k.skipped || false, summary: k.summary,
@@ -292,6 +277,32 @@ export function registerAgent07Routes(app: Express, logger: Logger): LogStream {
       return res.json({ reply: response.text });
     } catch (err: any) {
       logger.error('Agent 07 chat failed', { error: err.message });
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  // ── POST /api/agent07/heal/revert ───────────────────────────────────────────
+  // Puts back the test bodies the run healed and restores the results as the suite produced them. The agent does
+  // this itself when its gate is rejected; this covers a run whose process is gone, or a reviewer who wants the
+  // run approved without its heals.
+  app.post(`/api/${PREFIX}/heal/revert`, async (_req: Request, res: Response) => {
+    try {
+      await ensureStateReady();
+      const results = await stateManager.getPipelineArtifact('executionResults');
+      const heals = healedProposals(results);
+      if (heals.length === 0) return res.status(409).json({ error: 'This run kept no heals.' });
+      const reverted = revertHeals(heals);
+      const restored = withoutHeals(results);
+      await stateManager.update((state: any) => {
+        state.pipeline.executionResults = restored;
+        state.pipeline.healingPatches = toHealingPatches([]);
+        if (state.stages[STAGE_ID]?.output) state.stages[STAGE_ID].output = restored;
+        return state;
+      });
+      logger.info('Heals reverted from the console', { reverted });
+      return res.json({ ok: true, reverted, skipped: heals.map((heal) => heal.tcKey).filter((key) => !reverted.includes(key)) });
+    } catch (err: any) {
+      logger.error('Heal revert failed', { error: err.message });
       return res.status(500).json({ error: err.message });
     }
   });
