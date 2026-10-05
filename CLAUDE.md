@@ -329,6 +329,8 @@ AWS_BEARER_TOKEN_BEDROCK=...           # Bedrock API key (bearer token)
 AWS_REGION=us-east-1
 BEDROCK_MODEL_DEFAULT=...              # Bedrock model / inference-profile ID
 LLM_MODEL_01=...                       # Per-agent Bedrock model (01, 02, 05, 06, 10); falls back to BEDROCK_MODEL_DEFAULT
+BEDROCK_EMBEDDING_MODEL=amazon.titan-embed-text-v2:0  # Vector-store embeddings (optional; this is the default).
+                                       # Chat models cannot embed. After changing it: npm run memory:reset-vectors
 
 # Multi-LLM Model Configuration
 GEMINI_API_KEY=AQ...                   # Google Gemini API key

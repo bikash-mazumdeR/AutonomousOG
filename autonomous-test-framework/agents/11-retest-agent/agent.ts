@@ -7,7 +7,9 @@
  * @version 1.0.0
  */
 import { stateManager, STAGE_STATUS } from '../../core/state-manager/StateManager';
+import * as path from 'path';
 import { memoryEngine } from '../../core/project-memory/MemoryEngine';
+import { fixSummary, weakensAssertions } from '../../core/project-memory/healingMemory';
 import { approvalGate } from '../../core/approval-gate/ApprovalGate';
 import { Logger } from '../../core/logger/Logger';
 import { FRAMEWORK_CONFIG } from '../../config/framework.config';
@@ -174,6 +176,19 @@ class RetestAgent {
           action: patch.actionTaken,
           successRate: 1.0,
         });
+        // The test passes now, so this failure and its fix are worth finding again — unless it passes only because
+        // the patch asserts less, which is not a fix to offer for the next similar failure
+        if (weakensAssertions(patch)) {
+          this._logger.info('Heal not remembered: the patch relaxed or removed an assertion', { tcKey: patch.tcKey, strategy: patch.strategyUsed });
+        } else if (patch.errorMessage) {
+          await memoryEngine.recordVerifiedHealing({
+            errorMessage: patch.errorMessage,
+            fix: fixSummary(patch),
+            strategy: patch.strategyUsed,
+            tcKey: patch.tcKey,
+            specFile: patch.context ? path.basename(patch.context) : undefined,
+          });
+        }
       }
     }
   }

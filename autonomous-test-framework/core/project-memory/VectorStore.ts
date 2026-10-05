@@ -17,6 +17,8 @@ import { Logger } from '../logger/Logger';
 
 const logger = new Logger('VectorStore');
 const TABLE_NAME = 'memory_records';
+/** Row that only exists while the table is created, to give it its schema. */
+const SCHEMA_ROW_ID = 'schema_init';
 
 export class VectorStore {
   private _db: lancedb.Connection | null;
@@ -46,19 +48,10 @@ export class VectorStore {
       
       const tableNames = await this._db.tableNames();
       if (!tableNames.includes(TABLE_NAME)) {
-        logger.info('Creating new Vector DB table', { table: TABLE_NAME });
-        // Create table with an initial dummy record to define schema
-        const initialData = [{
-          id: 'schema_init',
-          vector: Array(1536).fill(0),
-          text: 'initialization',
-          type: 'system',
-          metadata: JSON.stringify({}),
-          timestamp: new Date().toISOString()
-        }];
-        this._table = await this._db.createTable(TABLE_NAME, initialData);
+        this._table = await this._createTable(this._db);
       } else {
         this._table = await this._db.openTable(TABLE_NAME);
+        await this._assertDimensions(this._table);
       }
 
       this._initialized = true;
@@ -70,18 +63,71 @@ export class VectorStore {
   }
 
   /**
-   * Adds a text record to the vector database.
+   * Creates the empty table. The schema comes from one row, which is removed again: left in place, its zero vector
+   * would take a slot among the nearest records of every search.
+   */
+  private async _createTable(db: lancedb.Connection): Promise<lancedb.Table> {
+    const { dimensions } = FRAMEWORK_CONFIG.llm.embedding;
+    logger.info('Creating new Vector DB table', { table: TABLE_NAME, dimensions });
+    const table = await db.createTable(TABLE_NAME, [{
+      id: SCHEMA_ROW_ID,
+      vector: Array(dimensions).fill(0),
+      text: 'initialization',
+      type: 'system',
+      metadata: JSON.stringify({}),
+      timestamp: new Date().toISOString(),
+    }]);
+    await table.delete(`id = '${SCHEMA_ROW_ID}'`);
+    return table;
+  }
+
+  /**
+   * Vectors of another length come from another embedding model and cannot be compared with new ones.
+   * @throws {Error} When the stored vectors do not have the configured length
+   */
+  private async _assertDimensions(table: lancedb.Table): Promise<void> {
+    const { dimensions } = FRAMEWORK_CONFIG.llm.embedding;
+    const schema: any = await (table as any).schema;
+    const stored = schema?.fields?.find((field: any) => field.name === 'vector')?.type?.listSize;
+    if (stored !== undefined && stored !== dimensions) {
+      throw new Error(`The vector store holds ${stored}-dimension vectors but the embedding model produces ${dimensions}. `
+        + 'Run "npm run memory:reset-vectors" to clear it.');
+    }
+  }
+
+  /**
+   * Removes every record and recreates the empty table for the configured embedding model.
+   * @returns {Promise<number>} Records removed
+   */
+  async reset(): Promise<number> {
+    if (!fs.existsSync(this._dbPath)) fs.mkdirSync(this._dbPath, { recursive: true });
+    const db = await lancedb.connect(this._dbPath);
+    let removed = 0;
+    if ((await db.tableNames()).includes(TABLE_NAME)) {
+      removed = await (await db.openTable(TABLE_NAME)).countRows(`id != '${SCHEMA_ROW_ID}'`);
+      await db.dropTable(TABLE_NAME);
+    }
+    this._db = db;
+    this._table = await this._createTable(db);
+    this._initialized = true;
+    logger.info('Vector DB reset', { path: this._dbPath, removed });
+    return removed;
+  }
+
+  /**
+   * Adds a text record to the vector database, replacing the record that already has this id.
    * @param {string} id - Unique identifier.
    * @param {string} text - Text to embed and store.
    * @param {string} type - Category (e.g., 'failure', 'healing', 'rule').
    * @param {Object} metadata - Additional context.
+   * @returns {Promise<boolean>} Whether the record was stored
    */
-  async addRecord(id: string, text: string, type: string, metadata: Record<string, any> = {}): Promise<void> {
-    if (!this._initialized) await this.initialize();
-    if (!this._table) return;
-
+  async addRecord(id: string, text: string, type: string, metadata: Record<string, any> = {}): Promise<boolean> {
     try {
+      if (!this._initialized) await this.initialize();
+      if (!this._table) return false;
       const vector = await llmClient.createEmbedding(text);
+      await this._table.delete(`id = '${String(id).replace(/'/g, "''")}'`);
       const record = {
         id,
         vector,
@@ -93,8 +139,10 @@ export class VectorStore {
 
       await this._table.add([record]);
       logger.info('Record added to Vector DB', { id, type });
+      return true;
     } catch (error: any) {
       logger.error('Failed to add record to Vector DB', { id, error: error.message });
+      return false;
     }
   }
 
@@ -126,8 +174,10 @@ export class VectorStore {
         text: r.text,
         type: r.type,
         metadata: JSON.parse(r.metadata),
-        score: (r as any)._distance // LanceDB returns L2 distance (lower is better)
-      })).filter((r: any) => r.id !== 'schema_init');
+        score: (r as any)._distance, // Squared L2 distance (lower is better)
+        // Embeddings are unit vectors, so squared L2 distance d and cosine similarity s satisfy d = 2 - 2s
+        similarity: 1 - (r as any)._distance / 2,
+      })).filter((r: any) => r.id !== SCHEMA_ROW_ID);
 
     } catch (error: any) {
       logger.error('Vector search failed', { error: error.message });

@@ -117,21 +117,34 @@ export class LLMClient {
 
 
   /**
-   * Generates a vector embedding for the given text.
+   * Generates a vector embedding for the given text: with the Bedrock API key when one is configured, otherwise with
+   * OpenAI. Both are asked for the same number of dimensions, so the vector table keeps one shape.
+   * @param {string} text
+   * @returns {Promise<number[]>}
+   * @throws {Error} When no embedding provider is configured. A made-up vector is never returned: it would be stored
+   *   and searched like a real one, and every "similar" record would be an arbitrary one.
    */
   async createEmbedding(text: string): Promise<number[]> {
-    const model = (FRAMEWORK_CONFIG as any).llm.embedding || 'text-embedding-3-small';
+    const { embedding } = FRAMEWORK_CONFIG.llm;
+    const input = String(text).slice(0, embedding.maxInputChars);
+    const bedrock = this._providers.get('bedrock');
+    if (bedrock instanceof BedrockProvider) {
+      logger.info('LLM Embedding Request', { provider: 'bedrock', model: embedding.bedrockModel, textLength: input.length });
+      return this._withRetry(() => bedrock.embed(input, embedding.bedrockModel, embedding.dimensions), 'embeddings', embedding.bedrockModel);
+    }
+    const model = embedding.openaiModel;
     const apiKey = process.env.OPENAI_API_KEY;
 
     if (!apiKey) {
-      return this._generateMockEmbedding();
+      throw new Error('No embedding provider is configured: set AWS_BEARER_TOKEN_BEDROCK or OPENAI_API_KEY.');
     }
 
     return this._withRetry(async () => {
-      logger.info('LLM Embedding Request', { model, textLength: text.length });
+      logger.info('LLM Embedding Request', { provider: 'openai', model, textLength: input.length });
       const response = await axios.post('https://api.openai.com/v1/embeddings', {
         model,
-        input: text,
+        input,
+        dimensions: embedding.dimensions,
       }, {
         headers: {
           'Authorization': `Bearer ${apiKey}`,
@@ -475,10 +488,6 @@ export class LLMClient {
   private _generateMockResponse(stageId: string, payload: any): string {
     const prompt = payload.messages[payload.messages.length - 1].content;
     return `[MOCK RESPONSE for ${stageId}]\nNo provider active. Prompt length: ${prompt.length}`;
-  }
-
-  private _generateMockEmbedding(): number[] {
-    return Array.from({ length: 1536 }, () => Math.random());
   }
 }
 

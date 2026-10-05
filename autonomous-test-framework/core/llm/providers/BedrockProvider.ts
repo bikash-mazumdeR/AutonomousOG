@@ -17,6 +17,7 @@ const logger = new Logger('BedrockProvider');
 const DEFAULT_MAX_TOKENS = 8192;
 const DEFAULT_TEMPERATURE = 0.7;
 const REQUEST_TIMEOUT_MS = 120000;
+const EMBEDDING_TIMEOUT_MS = 30000;
 
 /** Bedrock models that accept a Converse cachePoint (other models reject the request). */
 const CACHE_CAPABLE_MODEL = /anthropic\.claude|amazon\.nova/i;
@@ -93,5 +94,26 @@ export class BedrockProvider implements LLMProvider {
         cacheWriteTokens: usage.cacheWriteInputTokens ?? 0,
       },
     };
+  }
+
+  /**
+   * Embeds a text with an Amazon Titan text-embedding model (InvokeModel). Chat models — every model an agent
+   * generates with — cannot embed, so the embedding model is configured on its own.
+   * @param {string} text
+   * @param {string} model - Titan embedding model ID, e.g. amazon.titan-embed-text-v2:0
+   * @param {number} dimensions - Vector length the model is asked for
+   * @returns {Promise<number[]>} Unit-length vector
+   */
+  async embed(text: string, model: string, dimensions: number): Promise<number[]> {
+    const url = `https://bedrock-runtime.${this.region}.amazonaws.com/model/${encodeURIComponent(model)}/invoke`;
+    const response = await axios.post(url, { inputText: text, dimensions, normalize: true }, {
+      headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+      timeout: EMBEDDING_TIMEOUT_MS,
+    });
+    const vector = response.data?.embedding;
+    if (!Array.isArray(vector) || vector.length !== dimensions) {
+      throw new Error(`Bedrock model ${model} returned no ${dimensions}-dimension embedding.`);
+    }
+    return vector;
   }
 }

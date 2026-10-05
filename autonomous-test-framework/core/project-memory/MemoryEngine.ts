@@ -15,6 +15,10 @@ import * as path from 'path';
 import { Mutex } from '../thread-manager/Mutex';
 import { vectorStore } from './VectorStore';
 import { allProjectSecrets, redactValue } from '../aut/knownSecrets';
+import { FRAMEWORK_CONFIG } from '../../config/framework.config';
+import {
+  ASSERTION_RELAX_STRATEGY, HEALING_RECORD_TYPE, HealingMatch, VerifiedHealing, healingErrorText, healingRecordId,
+} from './healingMemory';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -64,6 +68,9 @@ const createDefaultMemory = (projectId: string) => ({
  * @class MemoryEngine
  * @description Persistent learning store that improves agent behavior over time.
  */
+/** Gate status of an approval, as the approval gate and the agent consoles record it. */
+const APPROVED_STATUS = 'APPROVED';
+
 export class MemoryEngine {
   private _mutex: Mutex;
   private _initialized: boolean;
@@ -177,17 +184,45 @@ export class MemoryEngine {
 
       memory.updatedAt = new Date().toISOString();
       await this._writeToStorage(memory);
-
-      // Index healing pattern in vector store
-      try {
-        await vectorStore.addRecord(
-          `heal_${Date.now()}`,
-          `Healed selector in ${context}: "${brokenSelector}" → "${workingSelector}"`,
-          'healing',
-          { brokenSelector, workingSelector, context }
-        );
-      } catch { /* non-blocking */ }
     });
+  }
+
+  /**
+   * Remembers a heal the re-test confirmed, so a later failure that resembles this one finds the fix that worked.
+   * Only confirmed heals are remembered: a patch that did not make the test pass must never be offered as a fix.
+   * The record is the failure message (what a later search is made with) and carries the fix. Secrets are redacted.
+   * A heal that relaxed an assertion is refused: the test passes, but the fix is not one to repeat.
+   * @param {VerifiedHealing} healing
+   * @returns {Promise<boolean>} Whether it was stored
+   */
+  async recordVerifiedHealing(healing: VerifiedHealing): Promise<boolean> {
+    if (healing.strategy === ASSERTION_RELAX_STRATEGY) return false;
+    const secrets = allProjectSecrets(process.env);
+    const errorText = redactValue(healingErrorText(healing.errorMessage), secrets).value;
+    const fix = redactValue(String(healing.fix || '').trim(), secrets).value;
+    if (!errorText || !fix) return false;
+    return vectorStore.addRecord(healingRecordId(errorText, fix), errorText, HEALING_RECORD_TYPE, {
+      action: fix, strategy: healing.strategy, tcKey: healing.tcKey, specFile: healing.specFile,
+    });
+  }
+
+  /**
+   * Confirmed heals of failures that resemble this one, most similar first. A heal below the configured similarity is
+   * left out: an unrelated fix shown as history misleads the healer more than no history.
+   * @param {string} errorMessage - Failure message of the test being healed
+   * @param {number} [limit=3]
+   * @returns {Promise<HealingMatch[]>} Empty when nothing similar is remembered or the search cannot run
+   */
+  async findSimilarHealings(errorMessage: string, limit: number = 3): Promise<HealingMatch[]> {
+    const query = healingErrorText(errorMessage);
+    if (!query) return [];
+    const { healingMinSimilarity } = FRAMEWORK_CONFIG.llm.embedding;
+    const records = await vectorStore.search(query, limit, HEALING_RECORD_TYPE);
+    return records
+      .filter((record) => record.similarity >= healingMinSimilarity && record.metadata?.action)
+      .map((record) => ({
+        error: record.text, fix: String(record.metadata.action), strategy: String(record.metadata.strategy || ''), similarity: record.similarity,
+      }));
   }
 
   /**
@@ -258,7 +293,9 @@ export class MemoryEngine {
       memory.updatedAt = new Date().toISOString();
       await this._writeToStorage(memory);
 
-      // Index feedback in vector store
+      // Index feedback in vector store. An approval is not indexed: it says nothing to correct, and approvals were
+      // nearly all of the store's volume. It is still kept in memory.json above.
+      if (String(status).toUpperCase() === APPROVED_STATUS) return;
       try {
         await vectorStore.addRecord(
           `fb_${Date.now()}`,

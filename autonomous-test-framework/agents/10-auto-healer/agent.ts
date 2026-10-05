@@ -15,6 +15,7 @@ import { memoryEngine } from '../../core/project-memory/MemoryEngine';
 import { Logger } from '../../core/logger/Logger';
 import { FRAMEWORK_CONFIG } from '../../config/framework.config';
 import { llmClient } from '../../core/llm/LLMClient';
+import { ASSERTION_RELAX_STRATEGY, HealingMatch } from '../../core/project-memory/healingMemory';
 import * as recast from 'recast';
 // Specs are TypeScript; recast's default parser is JavaScript-only and rejects `?.` and type
 // annotations, which made every AST heal and every LLM patch fail validation. Agent 06 already
@@ -29,7 +30,7 @@ const STAGE_NAME = 'Auto Healer';
 const STRATEGY = Object.freeze({
   SELECTOR_HEAL:   'SELECTOR_HEAL',
   WAIT_ADJUSTMENT: 'WAIT_ADJUSTMENT',
-  ASSERTION_RELAX: 'ASSERTION_RELAX',
+  ASSERTION_RELAX: ASSERTION_RELAX_STRATEGY,
   RETRY_NETWORK:   'RETRY_NETWORK',
   DATA_FIX:        'DATA_FIX',
 });
@@ -49,6 +50,9 @@ const LOCATOR_FALLBACKS = Object.freeze([
   (n: string) => `getByPlaceholder('${n}')`,
   (n: string) => `getByText('${n}')`,
 ]);
+
+/** Indents every line of a block so it reads as part of the list item above it. */
+const indent = (text: string) => String(text).split('\n').map((line) => `    ${line}`).join('\n');
 
 export class AutoHealerAgent {
   private _logger: Logger;
@@ -76,6 +80,8 @@ export class AutoHealerAgent {
       for (const test of failedTests) {
         const patch: any = await this._healTest(test, knownStrategies, knownSelectors);
         if (patch.healed) {
+          // Kept with the patch so the re-test can remember which failure this fix cured
+          patch.errorMessage = test.error?.message || '';
           patches.push(patch);
           await memoryEngine.recordHealingStrategy({
             name: patch.strategyUsed, description: patch.description,
@@ -175,22 +181,35 @@ export class AutoHealerAgent {
       }
     }
 
-    // 1. Contextual RAG Search for historical similar fixes
-    const ragContext = await memoryEngine.searchMemory(errorMsg, 3);
-    
-    // 2. Try Rule-based / Memory-based healing first (fast)
+    // 1. Try Rule-based / Memory-based healing first (fast)
     const strategies = this._selectStrategies(errorMsg, knownStrategies);
     for (const s of strategies) {
       const result = await this._applyStrategy(s.name, test, errorMsg, specFile, knownSelectors);
       if (result && result.healed) return result;
     }
 
-    // 3. Fallback to LLM Agentic Healing (slow but smart)
-    return await this._healWithLLM(test, errorMsg, specFile, ragContext);
+    // 2. Fallback to LLM Agentic Healing (slow but smart)
+    return await this._healWithLLM(test, errorMsg, specFile);
   }
 
-  async _healWithLLM(test: any, errorMsg: string, specFile: string, ragContext: any[]) {
+  /**
+   * The heals the re-test confirmed for failures that resemble this one, as a prompt section. Says so plainly when
+   * there are none, so the model does not read an empty section as history.
+   * @param {HealingMatch[]} matches
+   * @returns {string}
+   */
+  _historicalFixes(matches: HealingMatch[]): string {
+    if (matches.length === 0) return 'None on record for a failure like this one.';
+    return matches
+      .map((match) => `- Failure (${Math.round(match.similarity * 100)}% similar):\n${indent(match.error)}\n  Fix that made the test pass (${match.strategy}):\n${indent(match.fix)}`)
+      .join('\n');
+  }
+
+  async _healWithLLM(test: any, errorMsg: string, specFile: string) {
     if (!specFile || !fs.existsSync(specFile)) return { healed: false, tcKey: test.tcKey, reason: 'Spec file missing' };
+
+    // Looked up only here: the rule-based strategies above do not use it
+    const similarHealings = await memoryEngine.findSimilarHealings(errorMsg, 3);
 
     const fileContent = fs.readFileSync(specFile, 'utf-8');
     const skillPath = path.resolve(__dirname, '../../skills/auto-healing.md');
@@ -202,8 +221,8 @@ Error Message: ${errorMsg}
 Test Context: ${test.tcKey} - ${test.name}
 Spec File Path: ${specFile}
 
-RELEVANT HISTORICAL FIXES (RAG):
-${ragContext.map(r => `- Error: ${r.text}\n  Fix: ${r.metadata.action || 'N/A'}`).join('\n')}
+FIXES THAT WORKED FOR SIMILAR FAILURES (confirmed by re-test; another test, so adapt, never copy blindly):
+${this._historicalFixes(similarHealings)}
 
 CURRENT SCRIPT CONTENT:
 \`\`\`javascript

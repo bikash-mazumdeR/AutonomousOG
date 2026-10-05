@@ -247,7 +247,24 @@ const FRAMEWORK_CONFIG = {
   vectorDbPath: './.state/lancedb',
 
   llm: {
-    embedding: 'text-embedding-3-small',
+    /**
+     * Embeddings for the vector store. Bedrock is used when AWS_BEARER_TOKEN_BEDROCK is set, with a Titan embedding
+     * model — the chat models the agents run on cannot embed. OpenAI is the fallback. Changing the model or the
+     * dimensions makes stored vectors incomparable with new ones: reset the vector store (npm run memory:reset-vectors).
+     */
+    embedding: {
+      bedrockModel: process.env.BEDROCK_EMBEDDING_MODEL || 'amazon.titan-embed-text-v2:0',
+      openaiModel: process.env.OPENAI_EMBEDDING_MODEL || 'text-embedding-3-small',
+      dimensions: 1024,
+      /** Titan Text Embeddings V2 accepts 50,000 characters; longer text is cut, never rejected. */
+      maxInputChars: 40000,
+      /**
+       * Least cosine similarity between a failure and a remembered one for its fix to be shown to the healer.
+       * Measured with Titan V2 on Playwright failure messages: the same kind of failure scores 0.69-0.92, a different
+       * kind at most 0.52. Re-measure after changing the embedding model.
+       */
+      healingMinSimilarity: 0.6,
+    },
     /**
      * USD price per 1,000 tokens, keyed by canonical model id. Verified against each
      * vendor's published pricing as of 2026-09-17 — re-check periodically, vendors
