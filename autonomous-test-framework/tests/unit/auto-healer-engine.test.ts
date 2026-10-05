@@ -151,6 +151,18 @@ describe('healing engine — the session', () => {
     expect(prompt).toContain('None on record for a failure like this one.');
   });
 
+  it('takes the code from a reply that explains itself first, and still refuses prose with no code', async () => {
+    const fence = '```';
+    const reply = `The button was renamed.\n\n${fence}ts\nawait wrong();\n${fence}\n\nSo the fix is:\n\n${fence}ts\n${HEALED_BODY_1.trim()}\n${fence}`;
+    const explained = new HealingSession(deps(async () => reply));
+    explained.offer(failure('TC-001', 'locator.click: Timeout 10000ms exceeded.'));
+    expect(await settle(explained)).toEqual([expect.objectContaining({ status: HEAL_STATUS.PROPOSED, diff: { before: BODY_1, after: HEALED_BODY_1 } })]);
+
+    const prose = new HealingSession(deps(async () => 'This looks like a defect in the application, so nothing in the test should change.'));
+    prose.offer(failure('TC-001', 'expect(locator).not.toBeVisible() failed'));
+    expect((await settle(prose)).map((p) => p.status)).toEqual([HEAL_STATUS.NO_FIX]);
+  });
+
   it('rejects a body that asserts less, one that changes nothing, and one that does not parse', async () => {
     const replies: Record<string, string> = {
       'TC-001': BODY_1.replace("await expect(featurePage.toast).toHaveText('Saved');", ''),

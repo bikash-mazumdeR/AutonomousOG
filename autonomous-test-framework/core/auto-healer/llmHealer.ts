@@ -12,7 +12,8 @@ import {
   FinalFailure, HealCandidate, HealChatMessage, HealDeps,
 } from './types';
 
-const CODE_FENCE = /^```[a-zA-Z]*\s*\n?|\n?```\s*$/g;
+/** A fenced code block anywhere in a reply; the model sometimes explains itself before the code it was asked for. */
+const FENCED_BLOCK = /```[a-zA-Z]*[ \t]*\r?\n([\s\S]*?)```/g;
 /** A relative import of a page object: `from '../pages/ProfilePage'`. */
 const PAGE_OBJECT_IMPORT = /from\s+['"](\.{1,2}\/[^'"]*pages\/[^'"]+)['"]/g;
 
@@ -71,7 +72,9 @@ function userPrompt(failure: FinalFailure, specSource: string, body: string, pag
 
 /** The model's statements placed where the original body was: the same leading and trailing whitespace. */
 function asBody(original: string, reply: string): string {
-  const statements = String(reply || '').trim().replace(CODE_FENCE, '').trim();
+  // Asked for statements only; when the reply fences code, the last fenced block is the answer and the rest is talk
+  const fenced = [...String(reply || '').matchAll(FENCED_BLOCK)].map((match) => match[1]);
+  const statements = (fenced.length > 0 ? fenced[fenced.length - 1] : String(reply || '')).trim();
   if (!statements) return original;
   const lead = original.match(/^\s*/)?.[0] ?? '';
   const tail = original.match(/\s*$/)?.[0] ?? '';
