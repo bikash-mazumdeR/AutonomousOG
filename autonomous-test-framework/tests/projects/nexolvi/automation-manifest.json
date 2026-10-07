@@ -208,83 +208,125 @@
       }
     },
     "profile-feature": {
-      "sourceReviewId": "tc_review_1790095125971",
+      "sourceReviewId": "tc_review_1791373292079",
       "files": [
         "tests/projects/nexolvi/pages/ProfilePage.ts",
         "tests/projects/nexolvi/specs/Profile.spec.ts"
       ],
       "testCases": [
         {
-          "tcKey": "TC-001",
+          "tcKey": "TC-PROFILE-001",
           "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "file": "tests/projects/nexolvi/specs/Profile.spec.ts",
+          "fingerprint": "4a1460b1ccac"
         },
         {
-          "tcKey": "TC-002",
+          "tcKey": "TC-PROFILE-002",
           "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "file": "tests/projects/nexolvi/specs/Profile.spec.ts",
+          "fingerprint": "3c2d94600da2"
         },
         {
-          "tcKey": "TC-003",
+          "tcKey": "TC-PROFILE-003",
           "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "file": "tests/projects/nexolvi/specs/Profile.spec.ts",
+          "fingerprint": "ddfce5b287af"
         },
         {
-          "tcKey": "TC-004",
+          "tcKey": "TC-PROFILE-004",
           "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "file": "tests/projects/nexolvi/specs/Profile.spec.ts",
+          "fingerprint": "f301356a1992"
         },
         {
-          "tcKey": "TC-005",
-          "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "tcKey": "TC-PROFILE-005",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "9d2b21604188"
         },
         {
-          "tcKey": "TC-006",
-          "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "tcKey": "TC-PROFILE-006",
+          "status": "EXCLUDED"
         },
         {
-          "tcKey": "TC-007",
+          "tcKey": "TC-PROFILE-007",
           "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "file": "tests/projects/nexolvi/specs/Profile.spec.ts",
+          "fingerprint": "202cfa6357c0"
         },
         {
-          "tcKey": "TC-008",
+          "tcKey": "TC-PROFILE-008",
           "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "file": "tests/projects/nexolvi/specs/Profile.spec.ts",
+          "fingerprint": "2c746892718b"
         },
         {
-          "tcKey": "TC-009",
-          "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "tcKey": "TC-PROFILE-009",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "dc488d6bf774"
         },
         {
-          "tcKey": "TC-010",
-          "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "tcKey": "TC-PROFILE-010",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "445d151ae74a"
         },
         {
-          "tcKey": "TC-011",
-          "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "tcKey": "TC-PROFILE-011",
+          "status": "EXCLUDED"
         },
         {
-          "tcKey": "TC-012",
-          "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "tcKey": "TC-PROFILE-012",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "08e421deffe5"
         },
         {
-          "tcKey": "TC-013",
+          "tcKey": "TC-PROFILE-013",
           "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "file": "tests/projects/nexolvi/specs/Profile.spec.ts",
+          "fingerprint": "dac2490fb3d9"
         },
         {
-          "tcKey": "TC-014",
+          "tcKey": "TC-PROFILE-014",
+          "status": "BLOCKED",
+          "fingerprint": "7ec3bb7a7c03"
+        },
+        {
+          "tcKey": "TC-PROFILE-015",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "1f00998eab8c"
+        },
+        {
+          "tcKey": "TC-PROFILE-016",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "54db776863e2"
+        },
+        {
+          "tcKey": "TC-PROFILE-017",
           "status": "GENERATED",
-          "file": "tests/projects/nexolvi/specs/Profile.spec.ts"
+          "file": "tests/projects/nexolvi/specs/Profile.spec.ts",
+          "fingerprint": "690328e0222c"
+        },
+        {
+          "tcKey": "TC-PROFILE-018",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/Profile.spec.ts",
+          "fingerprint": "512d0db21c6d"
+        },
+        {
+          "tcKey": "TC-PROFILE-019",
+          "status": "BLOCKED",
+          "fingerprint": "fe94d987dc7a"
         }
-      ]
+      ],
+      "prompts": {
+        "UI": {
+          "skillVersion": "4.3.0",
+          "fingerprint": "2520e434f26a"
+        },
+        "DISCOVERY": {
+          "skillVersion": "1.0.0",
+          "fingerprint": "70acf73272a1"
+        }
+      }
     }
   }
 }

@@ -1,8 +1,8 @@
-// @aria-generated project=nexolvi feature=F-01 source=tc_review_1790095125971
+// @aria-generated project=nexolvi feature=F-01 source=tc_review_1791373292079
 // Rendered by ARIA Agent 05 from approved test cases. Do not edit by hand; regenerate instead.
 import { test as base, expect, Page } from '@playwright/test';
 import { requireEnv as env } from '../../../helpers/env';
-import fixtureData from '../fixtures/test-data.json';
+import fixtureData from '../fixtures/profile-feature.data.json';
 import { ProfilePage } from '../pages/ProfilePage';
 
 const test = base.extend<{ featurePage: ProfilePage; data: typeof fixtureData }>({
@@ -25,163 +25,72 @@ const sessionTest = test.extend({
 });
 
 test.describe("F-01", () => {
-  test("[TC-001] Login page displays required fields and Sign In button is disabled until both fields are filled", {
-    tag: ["@positive", "@smoke", "@functional"],
+  test.beforeEach(async ({ page, featurePage, data }) => {
+    await featurePage.openLogin();
+    await expect(featurePage.welcomeToNexolviHeading).toBeVisible();
+  });
+
+  test("[TC-PROFILE-001] Sign In button is disabled when Email field is empty and Password is populated", {
+    tag: ["@negative", "@functional"],
     annotation: [
-      { type: "TC Key", description: "TC-001" },
+      { type: "TC Key", description: "TC-PROFILE-001" },
       { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-1, AC-2, AC-3" },
+      { type: "Requirements", description: "AC-2, BR-4" },
     ],
   }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.openLogin();
+    await featurePage.passwordInput.fill(env('NEXOLVI_PASSWORD'));
+    await expect(featurePage.signInButton).toBeDisabled();
+  });
+
+  test("[TC-PROFILE-002] Sign In button is disabled when Password field is empty and Email is populated", {
+    tag: ["@negative", "@functional"],
+    annotation: [
+      { type: "TC Key", description: "TC-PROFILE-002" },
+      { type: "Story", description: "US-01" },
+      { type: "Requirements", description: "AC-2, BR-4" },
+    ],
+  }, async ({ page, featurePage, data, browser }) => {
+    await featurePage.workEmailInput.fill(env('NEXOLVI_EMAIL'));
+    await expect(featurePage.signInButton).toBeDisabled();
+  });
+
+  test("[TC-PROFILE-003] Sign In button is disabled when both Email and Password fields are empty", {
+    tag: ["@edge", "@functional"],
+    annotation: [
+      { type: "TC Key", description: "TC-PROFILE-003" },
+      { type: "Story", description: "US-01" },
+      { type: "Requirements", description: "AC-2, BR-4" },
+    ],
+  }, async ({ page, featurePage, data, browser }) => {
+    await expect(featurePage.signInButton).toBeDisabled();
+  });
+
+  test("[TC-PROFILE-004] Valid credentials redirect the user to the Nexo Desk Dashboard", {
+    tag: ["@positive", "@smoke", "@functional"],
+    annotation: [
+      { type: "TC Key", description: "TC-PROFILE-004" },
+      { type: "Story", description: "US-01" },
+      { type: "Requirements", description: "AC-3" },
+    ],
+  }, async ({ page, featurePage, data, browser }) => {
+    await featurePage.workEmailInput.fill(env('NEXOLVI_EMAIL'));
+    await featurePage.passwordInput.fill(env('NEXOLVI_PASSWORD'));
+    await featurePage.signInButton.click();
+    await expect(featurePage.dashboardHeading).toBeVisible();
+  });
+
+  test("[TC-PROFILE-018] Login page displays required fields and Sign In button", {
+    tag: ["@positive", "@smoke", "@functional"],
+    annotation: [
+      { type: "TC Key", description: "TC-PROFILE-018" },
+      { type: "Story", description: "US-01" },
+      { type: "Requirements", description: "AC-1" },
+    ],
+  }, async ({ page, featurePage, data, browser }) => {
     await expect(featurePage.workEmailInput).toBeVisible();
     await expect(featurePage.passwordInput).toBeVisible();
     await expect(featurePage.rememberMeFor30DaysCheckbox).toBeVisible();
     await expect(featurePage.signInButton).toBeVisible();
-    await expect(featurePage.signInButton).not.toBeEnabled();
-    await featurePage.workEmailInput.fill('qa.user@example.test');
-    await expect(featurePage.signInButton).not.toBeEnabled();
-    await featurePage.passwordInput.fill('Aria_Pass_01!');
-    await expect(featurePage.signInButton).toBeEnabled();
-  });
-
-  test("[TC-002] Valid credentials redirect to Dashboard and profile button displays character B", {
-    tag: ["@positive", "@smoke", "@functional"],
-    annotation: [
-      { type: "TC Key", description: "TC-002" },
-      { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-4, AC-5" },
-    ],
-  }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.openLogin();
-    await expect(featurePage.workEmailInput).toBeVisible();
-    await expect(featurePage.passwordInput).toBeVisible();
-    await expect(featurePage.signInButton).toBeVisible();
-    await featurePage.signIn();
-    await expect(featurePage.dashboardHeading).toBeVisible();
-    await expect(featurePage.bButton).toBeVisible();
-  });
-
-  test("[TC-004] Saving profile with blank password fields preserves existing password and reflects updated info", {
-    tag: ["@positive", "@functional", "@isolated-session"],
-    annotation: [
-      { type: "TC Key", description: "TC-004" },
-      { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-13, AC-16, AC-17, BR-2" },
-    ],
-  }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.openStart();
-    await featurePage.bButton.click();
-    await featurePage.profileMenuItem.click();
-    await expect(featurePage.nameInput).toBeVisible();
-    await expect(featurePage.emailInput).toBeVisible();
-    await expect(featurePage.phoneInput).toBeVisible();
-    await expect(featurePage.newPasswordInput).toBeVisible();
-    await expect(featurePage.confirmPasswordInput).toBeVisible();
-    await featurePage.nameInput.fill(data.updatedName);
-    await featurePage.saveChangesButton.click();
-    await expect(featurePage.profileUpdatedSuccessfullyText).toBeVisible();
-    await featurePage.bButton.click();
-    await featurePage.profileMenuItem.click();
-    await expect(featurePage.nameInput).toHaveValue(data.updatedName);
-    await featurePage.nameInput.fill('bikash.htc');
-    await featurePage.saveChangesButton.click();
-    await expect(featurePage.myProfileDialog).not.toBeVisible();
-    await expect(featurePage.profileUpdatedSuccessfullyText).toBeVisible();
-  });
-
-  test("[TC-005] Saving profile with matching non-empty passwords accepts the new password", {
-    tag: ["@positive", "@functional", "@isolated-session"],
-    annotation: [
-      { type: "TC Key", description: "TC-005" },
-      { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-15, AC-16, BR-3" },
-    ],
-  }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.openStart();
-    await featurePage.bButton.click();
-    await featurePage.profileMenuItem.click();
-    await expect(featurePage.newPasswordInput).toBeVisible();
-    await expect(featurePage.confirmPasswordInput).toBeVisible();
-    await featurePage.startMyProfileDialogClickSaveChangesButtonFlow({ newPasswordInput: env('NEXOLVI_PASSWORD'), confirmPasswordInput: env('NEXOLVI_PASSWORD') });
-    await expect(featurePage.profileUpdatedSuccessfullyText).toBeVisible();
-  });
-
-  test("[TC-007] Sign In button remains disabled when only the Email field contains a value", {
-    tag: ["@negative", "@functional"],
-    annotation: [
-      { type: "TC Key", description: "TC-007" },
-      { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-2, BR-1" },
-    ],
-  }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.openLogin();
-    await expect(featurePage.workEmailInput).toBeVisible();
-    await expect(featurePage.passwordInput).toBeVisible();
-    await expect(featurePage.workEmailInput).toHaveValue('');
-    await expect(featurePage.passwordInput).toHaveValue('');
-    await featurePage.workEmailInput.fill('qa.user@example.test');
-    await expect(featurePage.signInButton).not.toBeEnabled();
-  });
-
-  test("[TC-008] Sign In button remains disabled when only the Password field contains a value", {
-    tag: ["@negative", "@functional"],
-    annotation: [
-      { type: "TC Key", description: "TC-008" },
-      { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-2, BR-1" },
-    ],
-  }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.openLogin();
-    await expect(featurePage.workEmailInput).toBeVisible();
-    await expect(featurePage.passwordInput).toBeVisible();
-    await expect(featurePage.workEmailInput).toHaveValue('');
-    await expect(featurePage.passwordInput).toHaveValue('');
-    await featurePage.passwordInput.fill('Aria_Pass_01!');
-    await expect(featurePage.signInButton).not.toBeEnabled();
-  });
-
-  test("[TC-010] Sign In button becomes enabled when each field contains exactly one character", {
-    tag: ["@edge", "@functional"],
-    annotation: [
-      { type: "TC Key", description: "TC-010" },
-      { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-3, BR-1" },
-    ],
-  }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.openLogin();
-    await expect(featurePage.signInButton).not.toBeEnabled();
-    await featurePage.workEmailInput.fill('a');
-    await featurePage.passwordInput.fill('b');
-    await expect(featurePage.signInButton).toBeEnabled();
-  });
-
-  test("[TC-014] Saving the profile a second time in the same session succeeds", {
-    tag: ["@positive", "@functional", "@regression", "@isolated-session"],
-    annotation: [
-      { type: "TC Key", description: "TC-014" },
-      { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-14, AC-16" },
-    ],
-  }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.openStart();
-    await featurePage.bButton.click();
-    await featurePage.profileMenuItem.click();
-    await expect(featurePage.nameInput).toBeVisible();
-    await expect(featurePage.emailInput).toBeVisible();
-    await expect(featurePage.phoneInput).toBeVisible();
-    await expect(featurePage.newPasswordInput).toBeVisible();
-    await expect(featurePage.confirmPasswordInput).toBeVisible();
-    await featurePage.saveChangesButton.click();
-    await expect(featurePage.myProfileDialog).not.toBeVisible();
-    await expect(featurePage.profileUpdatedSuccessfullyText).toBeVisible();
-    await featurePage.bButton.click();
-    await featurePage.profileMenuItem.click();
-    await expect(featurePage.nameInput).toBeVisible();
-    await expect(featurePage.emailInput).toBeVisible();
-    await expect(featurePage.phoneInput).toBeVisible();
-    await featurePage.saveChangesButton.click();
-    await expect(featurePage.myProfileDialog).not.toBeVisible();
   });
 });
 
@@ -203,129 +112,76 @@ sessionTest.describe("F-01 signed-in session", () => {
     await featurePage.openStart();
   });
 
-  sessionTest("[TC-003] Opening My Profile modal shows pre-populated editable fields and Change Password section", {
-    tag: ["@positive", "@functional"],
+  sessionTest("[TC-PROFILE-007] Clicking Profile opens My Profile modal with correct header, description, and pre-populated fields", {
+    tag: ["@positive", "@smoke", "@functional", "@ui"],
     annotation: [
-      { type: "TC Key", description: "TC-003" },
+      { type: "TC Key", description: "TC-PROFILE-007" },
       { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-6, AC-7, AC-8, AC-9, AC-10, AC-11, AC-12" },
+      { type: "Requirements", description: "AC-8, AC-9, AC-10, AC-11, AC-12" },
     ],
   }, async ({ page, featurePage, data, browser }) => {
     await expect(featurePage.dashboardHeading).toBeVisible();
     await featurePage.bButton.click();
-    await expect(featurePage.bMenu).toBeVisible();
-    await expect(featurePage.accountIdentifierText).toBeVisible();
-    await expect(featurePage.bikashHtcText).toBeVisible();
-    await expect(featurePage.profileMenuItem).toBeVisible();
-    await expect(featurePage.logoutMenuItem).toBeVisible();
     await featurePage.profileMenuItem.click();
-    await expect(featurePage.myProfileHeading).toBeVisible();
-    await expect(featurePage.viewAndEditYourAccountText).toBeVisible();
+    await expect(featurePage.myProfileDialog).toBeVisible();
+    await expect(featurePage.myProfileHeading).toHaveText('My Profile');
+    await expect(featurePage.viewAndEditYourAccountText).toHaveText('View and edit your account information.');
+    await expect(featurePage.closeButton).toBeVisible();
     await expect(featurePage.nameInput).toBeVisible();
     await expect(featurePage.emailInput).toBeVisible();
     await expect(featurePage.phoneInput).toBeVisible();
-    await expect(featurePage.nameInput).toBeEnabled();
-    await expect(featurePage.emailInput).toBeEnabled();
-    await expect(featurePage.phoneInput).toBeEnabled();
-    await expect(featurePage.changePasswordText).toBeVisible();
-    await expect(featurePage.newPasswordInput).toBeVisible();
-    await expect(featurePage.confirmPasswordInput).toBeVisible();
-    await expect(featurePage.closeButton).toBeVisible();
   });
 
-  sessionTest("[TC-006] Mismatched New Password and Confirm Password values reject the save with a mismatch error", {
-    tag: ["@negative", "@error-handling"],
-    annotation: [
-      { type: "TC Key", description: "TC-006" },
-      { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-14, AC-26, BR-3, BR-4" },
-    ],
-  }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.bButton.click();
-    await featurePage.profileMenuItem.click();
-    await expect(featurePage.newPasswordInput).toBeVisible();
-    await expect(featurePage.confirmPasswordInput).toBeVisible();
-    await featurePage.startMyProfileDialogClickSaveChangesButtonFlow({ newPasswordInput: env('NEXOLVI_PASSWORD'), confirmPasswordInput: env('NEXOLVI_MISMATCH_PASSWORD') });
-    await expect(featurePage.myProfileDialog).toBeVisible();
-    await expect(featurePage.errorText).toBeVisible();
-    await expect(featurePage.passwordsDoNotMatchText).toBeVisible();
-  });
-
-  sessionTest("[TC-009] Clicking Cancel discards unsaved changes and closes the modal leaving the user on the Dashboard", {
-    tag: ["@negative", "@functional"],
-    annotation: [
-      { type: "TC Key", description: "TC-009" },
-      { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-18, BR-5" },
-    ],
-  }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.bButton.click();
-    await featurePage.profileMenuItem.click();
-    await featurePage.nameInput.fill("Unsaved Name");
-    await expect(featurePage.nameInput).toHaveValue('Unsaved Name');
-    await featurePage.cancelButton.click();
-    await expect(featurePage.myProfileDialog).not.toBeVisible();
-    await expect(featurePage.dashboardHeading).toBeVisible();
-    await featurePage.bButton.click();
-    await featurePage.profileMenuItem.click();
-    await expect(featurePage.nameInput).toHaveValue('bikash.htc');
-  });
-
-  sessionTest("[TC-011] Clicking the Close X button on the My Profile modal closes the modal", {
+  sessionTest("[TC-PROFILE-008] Name, Email, and Phone fields in My Profile modal are individually editable", {
     tag: ["@edge", "@functional"],
     annotation: [
-      { type: "TC Key", description: "TC-011" },
+      { type: "TC Key", description: "TC-PROFILE-008" },
       { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-9" },
+      { type: "Requirements", description: "AC-13" },
     ],
   }, async ({ page, featurePage, data, browser }) => {
     await featurePage.bButton.click();
     await featurePage.profileMenuItem.click();
-    await expect(featurePage.closeButton).toBeVisible();
+    await expect(featurePage.myProfileDialog).toBeVisible();
+    await expect(featurePage.nameInput).toBeVisible();
+    await expect(featurePage.emailInput).toBeVisible();
+    await expect(featurePage.phoneInput).toBeVisible();
+    await featurePage.nameInput.fill(data.updatedName);
+    await expect(featurePage.nameInput).toHaveValue(data.updatedName);
+    await featurePage.emailInput.fill(data.updatedEmail);
+    await expect(featurePage.emailInput).toHaveValue(data.updatedEmail);
+    await featurePage.phoneInput.fill(data.updatedPhone);
+    await expect(featurePage.phoneInput).toHaveValue(data.updatedPhone);
+  });
+
+  sessionTest("[TC-PROFILE-013] Clicking the Close X button closes the My Profile modal", {
+    tag: ["@positive", "@functional"],
+    annotation: [
+      { type: "TC Key", description: "TC-PROFILE-013" },
+      { type: "Story", description: "US-01" },
+      { type: "Requirements", description: "AC-18" },
+    ],
+  }, async ({ page, featurePage, data, browser }) => {
+    await featurePage.bButton.click();
+    await featurePage.profileMenuItem.click();
+    await expect(featurePage.myProfileDialog).toBeVisible();
     await featurePage.closeButton.click();
     await expect(featurePage.myProfileDialog).not.toBeVisible();
-    await expect(featurePage.dashboardHeading).toBeVisible();
   });
 
-  sessionTest("[TC-012] My Profile modal and user menu display exact UI text and profile button shows correct tooltip", {
-    tag: ["@edge", "@ui"],
+  sessionTest("[TC-PROFILE-017] Non-numeric characters in Phone field shows Enter a valid phone number error", {
+    tag: ["@negative", "@error-handling"],
     annotation: [
-      { type: "TC Key", description: "TC-012" },
+      { type: "TC Key", description: "TC-PROFILE-017" },
       { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-19, AC-20, AC-21, AC-22, AC-23, AC-24, AC-25" },
-    ],
-  }, async ({ page, featurePage, data, browser }) => {
-    await expect(featurePage.bButton).toHaveText('B');
-    await featurePage.bButton.hover();
-    await expect(featurePage.bButton).toHaveAttribute('title', 'bikash.htc');
-    await featurePage.bButton.click();
-    await expect(featurePage.bikashHtcText).toBeVisible();
-    await expect(featurePage.accountIdentifierText).toBeVisible();
-    await expect(featurePage.profileMenuItem).toBeVisible();
-    await expect(featurePage.logoutMenuItem).toBeVisible();
-    await featurePage.profileMenuItem.click();
-    await expect(featurePage.myProfileHeading).toHaveText('My Profile');
-    await expect(featurePage.viewAndEditYourAccountText).toHaveText('View and edit your account information.');
-    await expect(featurePage.newPasswordInput).toHaveAttribute('placeholder', 'Leave blank to keep current');
-    await expect(featurePage.confirmPasswordInput).toHaveAttribute('placeholder', 'Repeat new password');
-  });
-
-  sessionTest("[TC-013] New Password and Confirm Password fields mask entered characters", {
-    tag: ["@edge", "@security"],
-    annotation: [
-      { type: "TC Key", description: "TC-013" },
-      { type: "Story", description: "US-01" },
-      { type: "Requirements", description: "AC-27" },
+      { type: "Requirements", description: "AC-23, BR-3" },
     ],
   }, async ({ page, featurePage, data, browser }) => {
     await featurePage.bButton.click();
     await featurePage.profileMenuItem.click();
-    await expect(featurePage.changePasswordText).toBeVisible();
-    await expect(featurePage.newPasswordInput).toBeVisible();
-    await expect(featurePage.confirmPasswordInput).toBeVisible();
-    await featurePage.newPasswordInput.fill(env('NEXOLVI_PASSWORD'));
-    await featurePage.confirmPasswordInput.fill(env('NEXOLVI_PASSWORD'));
-    await expect(featurePage.newPasswordInput).toHaveAttribute('type', 'password');
-    await expect(featurePage.confirmPasswordInput).toHaveAttribute('type', 'password');
+    await expect(featurePage.myProfileDialog).toBeVisible();
+    await featurePage.phoneInput.fill(data.nonNumericPhone);
+    await featurePage.saveChangesButton.click();
+    await expect(featurePage.enterAValidPhoneNumberText).toBeVisible();
   });
 });

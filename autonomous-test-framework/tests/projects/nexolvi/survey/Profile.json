@@ -1,0 +1,235 @@
+{
+  "capturedAt": "2026-10-07T11:30:16.231Z",
+  "baseOrigin": "https://admin.nexolvi.ai",
+  "pages": [
+    {
+      "urlPath": "/login",
+      "headings": [
+        "One platform. Every business connection.",
+        "Welcome to Nexolvi"
+      ],
+      "controls": [
+        {
+          "role": "img",
+          "name": "Nexolvi"
+        },
+        {
+          "role": "button",
+          "name": "Show password"
+        },
+        {
+          "role": "button",
+          "name": "Sign in"
+        },
+        {
+          "role": "link",
+          "name": "For macOS"
+        },
+        {
+          "role": "link",
+          "name": "For Windows"
+        },
+        {
+          "role": "link",
+          "name": "Contact your administrator"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Work email",
+          "kind": "text"
+        },
+        {
+          "name": "PASSWORD",
+          "kind": "password"
+        },
+        {
+          "name": "Remember me for 30 days",
+          "kind": "checkbox"
+        }
+      ],
+      "texts": [
+        "Grow and retain revenue",
+        "NexoCRM and Engage Flow run pipeline and campaigns off one customer record.",
+        "Publish and serve every customer",
+        "CMS, Chatbots and Nexo Desk share the same content, context and conversation.",
+        "Measure and govern it all",
+        "Performance Plus and Platform Admin give one view of results, access and audit.",
+        "Sign in to access your Nexolvi workspace.",
+        "Remember me for 30 days",
+        "One login. Your entire Nexolvi workspace.",
+        "Don't have access?"
+      ]
+    },
+    {
+      "urlPath": "/",
+      "headings": [
+        "Dashboard"
+      ],
+      "controls": [
+        {
+          "role": "img",
+          "name": "Nexolvi Logo"
+        },
+        {
+          "role": "button",
+          "name": "Engage Flow"
+        },
+        {
+          "role": "button",
+          "name": "GPT"
+        },
+        {
+          "role": "button",
+          "name": "NexoGPT"
+        },
+        {
+          "role": "button",
+          "name": "Affiliates"
+        },
+        {
+          "role": "button",
+          "name": "NexoCRM"
+        },
+        {
+          "role": "button",
+          "name": "Chatbots"
+        },
+        {
+          "role": "button",
+          "name": "Work OS"
+        },
+        {
+          "role": "button",
+          "name": "Verification System"
+        },
+        {
+          "role": "button",
+          "name": "B"
+        },
+        {
+          "role": "button",
+          "name": "Dashboard"
+        },
+        {
+          "role": "button",
+          "name": "Blogs"
+        },
+        {
+          "role": "button",
+          "name": "Authors"
+        },
+        {
+          "role": "button",
+          "name": "Pages"
+        },
+        {
+          "role": "button",
+          "name": "Media"
+        },
+        {
+          "role": "button",
+          "name": "Menus"
+        },
+        {
+          "role": "button",
+          "name": "Contact Requests"
+        },
+        {
+          "role": "button",
+          "name": "Testimonials"
+        },
+        {
+          "role": "button",
+          "name": "Releases"
+        },
+        {
+          "role": "button",
+          "name": "Media Coverage"
+        },
+        {
+          "role": "button",
+          "name": "Events"
+        },
+        {
+          "role": "button",
+          "name": "Team"
+        },
+        {
+          "role": "button",
+          "name": "Subscribers"
+        },
+        {
+          "role": "button",
+          "name": "FAQs"
+        },
+        {
+          "role": "button",
+          "name": "Services"
+        },
+        {
+          "role": "button",
+          "name": "Service Categories"
+        },
+        {
+          "role": "button",
+          "name": "Docs Library"
+        },
+        {
+          "role": "button",
+          "name": "Analytics"
+        },
+        {
+          "role": "button",
+          "name": "Site Audit"
+        },
+        {
+          "role": "button",
+          "name": "Search Console"
+        },
+        {
+          "role": "button",
+          "name": "SEO"
+        },
+        {
+          "role": "button",
+          "name": "Backlinks"
+        },
+        {
+          "role": "button",
+          "name": "Keywords"
+        },
+        {
+          "role": "button",
+          "name": "Collapse"
+        }
+      ],
+      "fields": [
+        {
+          "name": "",
+          "kind": "combobox"
+        }
+      ],
+      "texts": [
+        "/",
+        "›",
+        "Website overview",
+        "Sites",
+        "nexolvi.com",
+        "124 pages · Last crawl 2 hrs ago",
+        "blog.nexolvi.com",
+        "87 pages · Last crawl 4 hrs ago",
+        "D",
+        "docs.nexolvi.com",
+        "213 pages · Last crawl 1 hr ago",
+        "Top Events Today"
+      ]
+    }
+  ],
+  "notOpened": [
+    "Add a lead",
+    "Import",
+    "Filters"
+  ],
+  "fingerprint": "ff3dbbb5a73f"
+}

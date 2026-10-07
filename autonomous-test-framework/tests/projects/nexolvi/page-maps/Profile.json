@@ -137,6 +137,96 @@
           ],
           "tag": "button",
           "description": "eye icon that toggles password visibility; its accessible name states the next action, so this matches it in both the masked and revealed states"
+        },
+        {
+          "name": "growAndRetainRevenueText",
+          "strategy": "text",
+          "args": [
+            "Grow and retain revenue"
+          ],
+          "tag": "div",
+          "description": "static text"
+        },
+        {
+          "name": "nexocrmAndEngageFlowRunText",
+          "strategy": "text",
+          "args": [
+            "NexoCRM and Engage Flow run pipeline and campaigns off one customer record."
+          ],
+          "tag": "div",
+          "description": "static text"
+        },
+        {
+          "name": "publishAndServeEveryCustomerText",
+          "strategy": "text",
+          "args": [
+            "Publish and serve every customer"
+          ],
+          "tag": "div",
+          "description": "static text"
+        },
+        {
+          "name": "cmsChatbotsAndNexoDeskText",
+          "strategy": "text",
+          "args": [
+            "CMS, Chatbots and Nexo Desk share the same content, context and conversation."
+          ],
+          "tag": "div",
+          "description": "static text"
+        },
+        {
+          "name": "measureAndGovernItAllText",
+          "strategy": "text",
+          "args": [
+            "Measure and govern it all"
+          ],
+          "tag": "div",
+          "description": "static text"
+        },
+        {
+          "name": "performancePlusAndPlatformAdminText",
+          "strategy": "text",
+          "args": [
+            "Performance Plus and Platform Admin give one view of results, access and audit."
+          ],
+          "tag": "div",
+          "description": "static text"
+        },
+        {
+          "name": "signInToAccessYourText",
+          "strategy": "text",
+          "args": [
+            "Sign in to access your Nexolvi workspace."
+          ],
+          "tag": "p",
+          "description": "static text"
+        },
+        {
+          "name": "rememberMeFor30DaysText",
+          "strategy": "text",
+          "args": [
+            "Remember me for 30 days"
+          ],
+          "tag": "span",
+          "description": "static text"
+        },
+        {
+          "name": "oneLoginYourEntireNexolviText",
+          "strategy": "text",
+          "args": [
+            "One login. Your entire Nexolvi workspace."
+          ],
+          "tag": "span",
+          "description": "static text"
+        },
+        {
+          "name": "donTHaveAccessText",
+          "strategy": "textContains",
+          "args": [
+            "Don't have access?"
+          ],
+          "tag": "span",
+          "description": "static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText"
         }
       ]
     },
@@ -536,6 +626,134 @@
           ],
           "tag": "div",
           "description": "status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action"
+        },
+        {
+          "name": "nexogptButton",
+          "strategy": "text",
+          "args": [
+            "NexoGPT"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "NexoGPT"
+        },
+        {
+          "name": "verificationSystemButton",
+          "strategy": "text",
+          "args": [
+            "Verification System"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Verification System"
+        },
+        {
+          "name": "spanText",
+          "strategy": "text",
+          "args": [
+            "/"
+          ],
+          "tag": "span",
+          "description": "static text"
+        },
+        {
+          "name": "spanText2",
+          "strategy": "text",
+          "args": [
+            "›"
+          ],
+          "tag": "span",
+          "description": "static text"
+        },
+        {
+          "name": "websiteOverviewText",
+          "strategy": "text",
+          "args": [
+            "Website overview"
+          ],
+          "tag": "p",
+          "description": "static text"
+        },
+        {
+          "name": "sitesText",
+          "strategy": "text",
+          "args": [
+            "Sites"
+          ],
+          "tag": "div",
+          "description": "static text"
+        },
+        {
+          "name": "nexolviComText",
+          "strategy": "text",
+          "args": [
+            "nexolvi.com"
+          ],
+          "tag": "p",
+          "description": "static text"
+        },
+        {
+          "name": "element124PagesLastCrawl2Text",
+          "strategy": "text",
+          "args": [
+            "124 pages · Last crawl 2 hrs ago"
+          ],
+          "tag": "p",
+          "description": "static text"
+        },
+        {
+          "name": "blogNexolviComText",
+          "strategy": "text",
+          "args": [
+            "blog.nexolvi.com"
+          ],
+          "tag": "p",
+          "description": "static text"
+        },
+        {
+          "name": "element87PagesLastCrawl4Text",
+          "strategy": "text",
+          "args": [
+            "87 pages · Last crawl 4 hrs ago"
+          ],
+          "tag": "p",
+          "description": "static text"
+        },
+        {
+          "name": "dText",
+          "strategy": "text",
+          "args": [
+            "D"
+          ],
+          "tag": "div",
+          "description": "static text"
+        },
+        {
+          "name": "docsNexolviComText",
+          "strategy": "text",
+          "args": [
+            "docs.nexolvi.com"
+          ],
+          "tag": "p",
+          "description": "static text"
+        },
+        {
+          "name": "element213PagesLastCrawl1Text",
+          "strategy": "text",
+          "args": [
+            "213 pages · Last crawl 1 hr ago"
+          ],
+          "tag": "p",
+          "description": "static text"
+        },
+        {
+          "name": "topEventsTodayText",
+          "strategy": "text",
+          "args": [
+            "Top Events Today"
+          ],
+          "tag": "div",
+          "description": "static text"
         }
       ]
     },
@@ -860,48 +1078,42 @@
           ],
           "tag": "div",
           "description": "status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action"
+        },
+        {
+          "name": "enterAValidPhoneNumberText",
+          "strategy": "text",
+          "args": [
+            "Enter a valid phone number"
+          ],
+          "tag": "p",
+          "description": "static text"
+        },
+        {
+          "name": "failedToUpdateUserText",
+          "strategy": "text",
+          "args": [
+            "Failed to update user"
+          ],
+          "tag": "div",
+          "description": "status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action"
         }
       ]
     }
   ],
   "traces": [
     {
-      "tcKey": "TC-001",
+      "tcKey": "TC-PROFILE-001",
       "runs": [
         {
           "state": "login",
           "actions": [
             {
-              "stepIndex": 1,
-              "state": "login",
-              "op": "goto",
-              "target": "login"
-            },
-            {
-              "stepIndex": 3,
-              "state": "login",
-              "element": "workEmailInput",
-              "op": "fill",
-              "value": {
-                "literal": "qa.user@example.test"
-              }
-            },
-            {
-              "stepIndex": 4,
-              "state": "login",
-              "element": "workEmailInput",
-              "op": "fill",
-              "value": {
-                "literal": "qa.user@example.test"
-              }
-            },
-            {
-              "stepIndex": 4,
+              "stepIndex": 2,
               "state": "login",
               "element": "passwordInput",
               "op": "fill",
               "value": {
-                "literal": "Aria_Pass_01!"
+                "binding": "{{validPassword}}"
               }
             }
           ],
@@ -911,13 +1123,45 @@
       "stateAfterStep": {
         "0": "login",
         "1": "login",
-        "2": "login",
-        "3": "login",
-        "4": "login"
+        "2": "login"
       }
     },
     {
-      "tcKey": "TC-002",
+      "tcKey": "TC-PROFILE-002",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validEmail}}"
+              }
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-PROFILE-003",
+      "runs": [],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-PROFILE-004",
       "runs": [
         {
           "state": "login",
@@ -953,12 +1197,11 @@
       "stateAfterStep": {
         "0": "login",
         "1": "login",
-        "2": "start",
-        "3": "start"
+        "2": "start"
       }
     },
     {
-      "tcKey": "TC-003",
+      "tcKey": "TC-PROFILE-007",
       "runs": [
         {
           "state": "start",
@@ -976,7 +1219,7 @@
           "state": "startMenu",
           "actions": [
             {
-              "stepIndex": 3,
+              "stepIndex": 2,
               "state": "startMenu",
               "element": "profileMenuItem",
               "op": "click"
@@ -988,13 +1231,11 @@
       "stateAfterStep": {
         "0": "start",
         "1": "start",
-        "2": "startMenu",
-        "3": "startMyProfileDialog",
-        "4": "startMyProfileDialog"
+        "2": "startMyProfileDialog"
       }
     },
     {
-      "tcKey": "TC-004",
+      "tcKey": "TC-PROFILE-008",
       "runs": [
         {
           "state": "start",
@@ -1033,55 +1274,22 @@
               }
             },
             {
-              "stepIndex": 2,
-              "state": "startMyProfileDialog",
-              "element": "saveChangesButton",
-              "op": "click"
-            }
-          ],
-          "reachedState": "start"
-        },
-        {
-          "state": "start",
-          "actions": [
-            {
               "stepIndex": 3,
-              "state": "start",
-              "element": "bButton",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMenu"
-        },
-        {
-          "state": "startMenu",
-          "actions": [
-            {
-              "stepIndex": 3,
-              "state": "startMenu",
-              "element": "profileMenuItem",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMyProfileDialog"
-        },
-        {
-          "state": "startMyProfileDialog",
-          "actions": [
-            {
-              "stepIndex": 4,
               "state": "startMyProfileDialog",
-              "element": "nameInput",
+              "element": "emailInput",
               "op": "fill",
               "value": {
-                "literal": "bikash.htc"
+                "binding": "{{updatedEmail}}"
               }
             },
             {
               "stepIndex": 4,
               "state": "startMyProfileDialog",
-              "element": "saveChangesButton",
-              "op": "click"
+              "element": "phoneInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{updatedPhone}}"
+              }
             }
           ],
           "reachedState": "startMyProfileDialog"
@@ -1090,13 +1298,13 @@
       "stateAfterStep": {
         "0": "startMyProfileDialog",
         "1": "startMyProfileDialog",
-        "2": "start",
+        "2": "startMyProfileDialog",
         "3": "startMyProfileDialog",
         "4": "startMyProfileDialog"
       }
     },
     {
-      "tcKey": "TC-005",
+      "tcKey": "TC-PROFILE-010",
       "runs": [
         {
           "state": "start",
@@ -1125,24 +1333,6 @@
         {
           "state": "startMyProfileDialog",
           "actions": [
-            {
-              "stepIndex": 2,
-              "state": "startMyProfileDialog",
-              "element": "newPasswordInput",
-              "op": "fill",
-              "value": {
-                "binding": "{{newPassword}}"
-              }
-            },
-            {
-              "stepIndex": 2,
-              "state": "startMyProfileDialog",
-              "element": "confirmPasswordInput",
-              "op": "fill",
-              "value": {
-                "binding": "{{newPassword}}"
-              }
-            },
             {
               "stepIndex": 2,
               "state": "startMyProfileDialog",
@@ -1160,247 +1350,7 @@
       }
     },
     {
-      "tcKey": "TC-006",
-      "runs": [
-        {
-          "state": "start",
-          "actions": [
-            {
-              "stepIndex": 0,
-              "state": "start",
-              "element": "bButton",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMenu"
-        },
-        {
-          "state": "startMenu",
-          "actions": [
-            {
-              "stepIndex": 0,
-              "state": "startMenu",
-              "element": "profileMenuItem",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMyProfileDialog"
-        },
-        {
-          "state": "startMyProfileDialog",
-          "actions": [
-            {
-              "stepIndex": 2,
-              "state": "startMyProfileDialog",
-              "element": "newPasswordInput",
-              "op": "fill",
-              "value": {
-                "binding": "{{newPassword}}"
-              }
-            },
-            {
-              "stepIndex": 2,
-              "state": "startMyProfileDialog",
-              "element": "confirmPasswordInput",
-              "op": "fill",
-              "value": {
-                "binding": "{{differentPassword}}"
-              }
-            },
-            {
-              "stepIndex": 2,
-              "state": "startMyProfileDialog",
-              "element": "saveChangesButton",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMyProfileDialog"
-        }
-      ],
-      "stateAfterStep": {
-        "0": "startMyProfileDialog",
-        "1": "startMyProfileDialog",
-        "2": "startMyProfileDialog"
-      }
-    },
-    {
-      "tcKey": "TC-007",
-      "runs": [
-        {
-          "state": "login",
-          "actions": [
-            {
-              "stepIndex": 2,
-              "state": "login",
-              "element": "workEmailInput",
-              "op": "fill",
-              "value": {
-                "literal": "qa.user@example.test"
-              }
-            }
-          ],
-          "reachedState": "login"
-        }
-      ],
-      "stateAfterStep": {
-        "0": "login",
-        "1": "login",
-        "2": "login"
-      }
-    },
-    {
-      "tcKey": "TC-008",
-      "runs": [
-        {
-          "state": "login",
-          "actions": [
-            {
-              "stepIndex": 2,
-              "state": "login",
-              "element": "passwordInput",
-              "op": "fill",
-              "value": {
-                "literal": "Aria_Pass_01!"
-              }
-            }
-          ],
-          "reachedState": "login"
-        }
-      ],
-      "stateAfterStep": {
-        "0": "login",
-        "1": "login",
-        "2": "login"
-      }
-    },
-    {
-      "tcKey": "TC-009",
-      "runs": [
-        {
-          "state": "start",
-          "actions": [
-            {
-              "stepIndex": 0,
-              "state": "start",
-              "element": "bButton",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMenu"
-        },
-        {
-          "state": "startMenu",
-          "actions": [
-            {
-              "stepIndex": 0,
-              "state": "startMenu",
-              "element": "profileMenuItem",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMyProfileDialog"
-        },
-        {
-          "state": "startMyProfileDialog",
-          "actions": [
-            {
-              "stepIndex": 0,
-              "state": "startMyProfileDialog",
-              "element": "nameInput",
-              "op": "fill",
-              "value": {
-                "literal": "Unsaved Name"
-              }
-            },
-            {
-              "stepIndex": 2,
-              "state": "startMyProfileDialog",
-              "element": "cancelButton",
-              "op": "click"
-            }
-          ],
-          "reachedState": "start"
-        },
-        {
-          "state": "start",
-          "actions": [
-            {
-              "stepIndex": 3,
-              "state": "start",
-              "element": "bButton",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMenu"
-        },
-        {
-          "state": "startMenu",
-          "actions": [
-            {
-              "stepIndex": 3,
-              "state": "startMenu",
-              "element": "profileMenuItem",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMyProfileDialog"
-        }
-      ],
-      "stateAfterStep": {
-        "0": "startMyProfileDialog",
-        "1": "startMyProfileDialog",
-        "2": "start",
-        "3": "startMyProfileDialog"
-      }
-    },
-    {
-      "tcKey": "TC-010",
-      "runs": [
-        {
-          "state": "login",
-          "actions": [
-            {
-              "stepIndex": 0,
-              "state": "login",
-              "op": "goto",
-              "target": "login"
-            }
-          ],
-          "reachedState": "login"
-        },
-        {
-          "state": "login",
-          "actions": [
-            {
-              "stepIndex": 2,
-              "state": "login",
-              "element": "workEmailInput",
-              "op": "fill",
-              "value": {
-                "literal": "a"
-              }
-            },
-            {
-              "stepIndex": 2,
-              "state": "login",
-              "element": "passwordInput",
-              "op": "fill",
-              "value": {
-                "literal": "b"
-              }
-            }
-          ],
-          "reachedState": "login"
-        }
-      ],
-      "stateAfterStep": {
-        "0": "login",
-        "1": "login",
-        "2": "login"
-      }
-    },
-    {
-      "tcKey": "TC-011",
+      "tcKey": "TC-PROFILE-013",
       "runs": [
         {
           "state": "start",
@@ -1446,107 +1396,7 @@
       }
     },
     {
-      "tcKey": "TC-012",
-      "runs": [
-        {
-          "state": "start",
-          "actions": [
-            {
-              "stepIndex": 2,
-              "state": "start",
-              "element": "bButton",
-              "op": "hover"
-            },
-            {
-              "stepIndex": 3,
-              "state": "start",
-              "element": "bButton",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMenu"
-        },
-        {
-          "state": "startMenu",
-          "actions": [
-            {
-              "stepIndex": 4,
-              "state": "startMenu",
-              "element": "profileMenuItem",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMyProfileDialog"
-        }
-      ],
-      "stateAfterStep": {
-        "0": "start",
-        "1": "start",
-        "2": "start",
-        "3": "startMenu",
-        "4": "startMyProfileDialog"
-      }
-    },
-    {
-      "tcKey": "TC-013",
-      "runs": [
-        {
-          "state": "start",
-          "actions": [
-            {
-              "stepIndex": 0,
-              "state": "start",
-              "element": "bButton",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMenu"
-        },
-        {
-          "state": "startMenu",
-          "actions": [
-            {
-              "stepIndex": 0,
-              "state": "startMenu",
-              "element": "profileMenuItem",
-              "op": "click"
-            }
-          ],
-          "reachedState": "startMyProfileDialog"
-        },
-        {
-          "state": "startMyProfileDialog",
-          "actions": [
-            {
-              "stepIndex": 2,
-              "state": "startMyProfileDialog",
-              "element": "newPasswordInput",
-              "op": "fill",
-              "value": {
-                "binding": "{{newPassword}}"
-              }
-            },
-            {
-              "stepIndex": 2,
-              "state": "startMyProfileDialog",
-              "element": "confirmPasswordInput",
-              "op": "fill",
-              "value": {
-                "binding": "{{newPassword}}"
-              }
-            }
-          ],
-          "reachedState": "startMyProfileDialog"
-        }
-      ],
-      "stateAfterStep": {
-        "0": "startMyProfileDialog",
-        "1": "startMyProfileDialog",
-        "2": "startMyProfileDialog"
-      }
-    },
-    {
-      "tcKey": "TC-014",
+      "tcKey": "TC-PROFILE-014",
       "runs": [
         {
           "state": "start",
@@ -1583,12 +1433,22 @@
             }
           ],
           "reachedState": "start"
-        },
+        }
+      ],
+      "stateAfterStep": {
+        "0": "startMyProfileDialog",
+        "1": "startMyProfileDialog",
+        "2": "start"
+      }
+    },
+    {
+      "tcKey": "TC-PROFILE-017",
+      "runs": [
         {
           "state": "start",
           "actions": [
             {
-              "stepIndex": 3,
+              "stepIndex": 0,
               "state": "start",
               "element": "bButton",
               "op": "click"
@@ -1600,7 +1460,7 @@
           "state": "startMenu",
           "actions": [
             {
-              "stepIndex": 3,
+              "stepIndex": 0,
               "state": "startMenu",
               "element": "profileMenuItem",
               "op": "click"
@@ -1612,7 +1472,16 @@
           "state": "startMyProfileDialog",
           "actions": [
             {
-              "stepIndex": 4,
+              "stepIndex": 2,
+              "state": "startMyProfileDialog",
+              "element": "phoneInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{nonNumericPhone}}"
+              }
+            },
+            {
+              "stepIndex": 2,
               "state": "startMyProfileDialog",
               "element": "saveChangesButton",
               "op": "click"
@@ -1624,39 +1493,142 @@
       "stateAfterStep": {
         "0": "startMyProfileDialog",
         "1": "startMyProfileDialog",
-        "2": "start",
+        "2": "startMyProfileDialog"
+      }
+    },
+    {
+      "tcKey": "TC-PROFILE-018",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 0,
+              "state": "login",
+              "op": "goto",
+              "target": "login"
+            },
+            {
+              "stepIndex": 1,
+              "state": "login",
+              "op": "goto",
+              "target": "login"
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-PROFILE-019",
+      "runs": [
+        {
+          "state": "start",
+          "actions": [
+            {
+              "stepIndex": 0,
+              "state": "start",
+              "element": "bButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "startMenu"
+        },
+        {
+          "state": "startMenu",
+          "actions": [
+            {
+              "stepIndex": 0,
+              "state": "startMenu",
+              "element": "profileMenuItem",
+              "op": "click"
+            }
+          ],
+          "reachedState": "startMyProfileDialog"
+        },
+        {
+          "state": "startMyProfileDialog",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "startMyProfileDialog",
+              "element": "nameInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{updatedName}}"
+              }
+            },
+            {
+              "stepIndex": 3,
+              "state": "startMyProfileDialog",
+              "element": "phoneInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{updatedPhone}}"
+              }
+            },
+            {
+              "stepIndex": 4,
+              "state": "startMyProfileDialog",
+              "element": "saveChangesButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "startMyProfileDialog"
+        },
+        {
+          "state": "startMyProfileDialog",
+          "actions": [
+            {
+              "stepIndex": 5,
+              "state": "startMyProfileDialog",
+              "element": "closeButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "start"
+        },
+        {
+          "state": "start",
+          "actions": [
+            {
+              "stepIndex": 5,
+              "state": "start",
+              "element": "bButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "startMenu"
+        },
+        {
+          "state": "startMenu",
+          "actions": [
+            {
+              "stepIndex": 5,
+              "state": "startMenu",
+              "element": "profileMenuItem",
+              "op": "click"
+            }
+          ],
+          "reachedState": "startMyProfileDialog"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "startMyProfileDialog",
+        "1": "startMyProfileDialog",
+        "2": "startMyProfileDialog",
         "3": "startMyProfileDialog",
-        "4": "startMyProfileDialog"
+        "4": "startMyProfileDialog",
+        "5": "startMyProfileDialog"
       }
     }
   ],
-  "flows": [
-    {
-      "id": "0792c91d9e63",
-      "name": "startMyProfileDialogClickSaveChangesButtonFlow",
-      "state": "startMyProfileDialog",
-      "actions": [
-        {
-          "element": "newPasswordInput",
-          "op": "fill",
-          "param": "newPasswordInput"
-        },
-        {
-          "element": "confirmPasswordInput",
-          "op": "fill",
-          "param": "confirmPasswordInput"
-        },
-        {
-          "element": "saveChangesButton",
-          "op": "click"
-        }
-      ],
-      "usedBy": [
-        "TC-005",
-        "TC-006"
-      ]
-    }
-  ],
+  "flows": [],
   "auth": {
     "loginState": "login",
     "signedInState": "start",

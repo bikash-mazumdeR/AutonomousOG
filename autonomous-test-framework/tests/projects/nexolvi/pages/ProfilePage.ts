@@ -51,16 +51,6 @@ export class ProfilePage extends BasePage {
     return this.dashboardHeading.isVisible();
   }
 
-  /**
-   * Verified action sequence in state "startMyProfileDialog": fill newPasswordInput, fill confirmPasswordInput, click saveChangesButton. Performs actions only and asserts nothing (verified by TC-005, TC-006).
-   * @param {{ newPasswordInput: string, confirmPasswordInput: string }} values
-   */
-  async startMyProfileDialogClickSaveChangesButtonFlow(values: { newPasswordInput: string; confirmPasswordInput: string }): Promise<void> {
-    await this.newPasswordInput.fill(values.newPasswordInput);
-    await this.confirmPasswordInput.fill(values.confirmPasswordInput);
-    await this.saveChangesButton.click();
-  }
-
   /** img "Nexolvi" (state: login) */
   get nexolviImage(): Locator {
     return this.page.getByRole("img", { name: "Nexolvi", exact: true });
@@ -119,6 +109,56 @@ export class ProfilePage extends BasePage {
   /** button — eye icon that toggles password visibility; its accessible name states the next action, so this matches it in both the masked and revealed states (state: login) */
   get passwordVisibilityToggle(): Locator {
     return this.page.locator("button[aria-label=\"Show password\"], button[aria-label=\"Hide password\"]");
+  }
+
+  /** div — static text (state: login) */
+  get growAndRetainRevenueText(): Locator {
+    return this.page.getByText("Grow and retain revenue", { exact: true });
+  }
+
+  /** div — static text (state: login) */
+  get nexocrmAndEngageFlowRunText(): Locator {
+    return this.page.getByText("NexoCRM and Engage Flow run pipeline and campaigns off one customer record.", { exact: true });
+  }
+
+  /** div — static text (state: login) */
+  get publishAndServeEveryCustomerText(): Locator {
+    return this.page.getByText("Publish and serve every customer", { exact: true });
+  }
+
+  /** div — static text (state: login) */
+  get cmsChatbotsAndNexoDeskText(): Locator {
+    return this.page.getByText("CMS, Chatbots and Nexo Desk share the same content, context and conversation.", { exact: true });
+  }
+
+  /** div — static text (state: login) */
+  get measureAndGovernItAllText(): Locator {
+    return this.page.getByText("Measure and govern it all", { exact: true });
+  }
+
+  /** div — static text (state: login) */
+  get performancePlusAndPlatformAdminText(): Locator {
+    return this.page.getByText("Performance Plus and Platform Admin give one view of results, access and audit.", { exact: true });
+  }
+
+  /** p — static text (state: login) */
+  get signInToAccessYourText(): Locator {
+    return this.page.getByText("Sign in to access your Nexolvi workspace.", { exact: true });
+  }
+
+  /** span — static text (state: login) */
+  get rememberMeFor30DaysText(): Locator {
+    return this.page.getByText("Remember me for 30 days", { exact: true });
+  }
+
+  /** span — static text (state: login) */
+  get oneLoginYourEntireNexolviText(): Locator {
+    return this.page.getByText("One login. Your entire Nexolvi workspace.", { exact: true });
+  }
+
+  /** span — static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText (state: login) */
+  get donTHaveAccessText(): Locator {
+    return this.page.getByText("Don't have access?");
   }
 
   /** img "Nexolvi Logo" (state: start) */
@@ -306,6 +346,76 @@ export class ProfilePage extends BasePage {
     return this.page.getByText("Profile updated successfully", { exact: true });
   }
 
+  /** button "NexoGPT" (state: start) */
+  get nexogptButton(): Locator {
+    return this.page.getByText("NexoGPT", { exact: true });
+  }
+
+  /** button "Verification System" (state: start) */
+  get verificationSystemButton(): Locator {
+    return this.page.getByText("Verification System", { exact: true });
+  }
+
+  /** span — static text (state: start) */
+  get spanText(): Locator {
+    return this.page.getByText("/", { exact: true });
+  }
+
+  /** span — static text (state: start) */
+  get spanText2(): Locator {
+    return this.page.getByText("›", { exact: true });
+  }
+
+  /** p — static text (state: start) */
+  get websiteOverviewText(): Locator {
+    return this.page.getByText("Website overview", { exact: true });
+  }
+
+  /** div — static text (state: start) */
+  get sitesText(): Locator {
+    return this.page.getByText("Sites", { exact: true });
+  }
+
+  /** p — static text (state: start) */
+  get nexolviComText(): Locator {
+    return this.page.getByText("nexolvi.com", { exact: true });
+  }
+
+  /** p — static text (state: start) */
+  get element124PagesLastCrawl2Text(): Locator {
+    return this.page.getByText("124 pages · Last crawl 2 hrs ago", { exact: true });
+  }
+
+  /** p — static text (state: start) */
+  get blogNexolviComText(): Locator {
+    return this.page.getByText("blog.nexolvi.com", { exact: true });
+  }
+
+  /** p — static text (state: start) */
+  get element87PagesLastCrawl4Text(): Locator {
+    return this.page.getByText("87 pages · Last crawl 4 hrs ago", { exact: true });
+  }
+
+  /** div — static text (state: start) */
+  get dText(): Locator {
+    return this.page.getByText("D", { exact: true });
+  }
+
+  /** p — static text (state: start) */
+  get docsNexolviComText(): Locator {
+    return this.page.getByText("docs.nexolvi.com", { exact: true });
+  }
+
+  /** p — static text (state: start) */
+  get element213PagesLastCrawl1Text(): Locator {
+    return this.page.getByText("213 pages · Last crawl 1 hr ago", { exact: true });
+  }
+
+  /** div — static text (state: start) */
+  get topEventsTodayText(): Locator {
+    return this.page.getByText("Top Events Today", { exact: true });
+  }
+
   /** menu "B" (state: startMenu) */
   get bMenu(): Locator {
     return this.page.getByRole("menu");
@@ -434,5 +544,15 @@ export class ProfilePage extends BasePage {
   /** div — status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action (state: startMyProfileDialog) */
   get passwordsDoNotMatchText(): Locator {
     return this.page.getByText("Passwords do not match", { exact: true });
+  }
+
+  /** p — static text (state: startMyProfileDialog) */
+  get enterAValidPhoneNumberText(): Locator {
+    return this.page.getByText("Enter a valid phone number", { exact: true });
+  }
+
+  /** div — status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action (state: startMyProfileDialog) */
+  get failedToUpdateUserText(): Locator {
+    return this.page.getByText("Failed to update user", { exact: true });
   }
 }

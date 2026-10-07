@@ -2,8 +2,21 @@
   "version": "1.0.0",
   "projectId": "ARIA Project",
   "createdAt": "2026-09-16T12:21:03.645Z",
-  "updatedAt": "2026-10-06T18:48:18.964Z",
+  "updatedAt": "2026-10-07T12:07:21.397Z",
   "cycles": [
+    {
+      "id": "cycle_1791374837462",
+      "timestamp": "2026-10-07T12:07:17.462Z",
+      "runId": "run_1791374837444",
+      "passRate": 100,
+      "totalTests": 9,
+      "bugsFound": 0,
+      "autoHeals": 0,
+      "stages": {
+        "07-test-runner": "COMPLETED"
+      },
+      "keyLearnings": []
+    },
     {
       "id": "cycle_1791195529989",
       "timestamp": "2026-10-05T10:18:49.989Z",
@@ -843,6 +856,94 @@
         "comment": "Approved by the user in chat: Leads spec re-rendered so fixture file paths resolve from any run directory (scoped run for TC-017, 21 tests reused).",
         "content": "Generated: 22, Needs context: 0, Blocked: 0",
         "timestamp": "2026-10-06T18:48:18.964Z"
+      },
+      {
+        "id": "fb_1791372520697",
+        "stageId": "01-requirement-analyzer",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "Features: 1, Stories: 1",
+        "timestamp": "2026-10-07T11:28:40.697Z"
+      },
+      {
+        "id": "fb_1791372646535",
+        "stageId": "02-test-case-generator",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "TCs: 19",
+        "timestamp": "2026-10-07T11:30:46.535Z"
+      },
+      {
+        "id": "fb_1791372660071",
+        "stageId": "03-test-case-reviewer",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 3 test data placeholder(s) have no value yet; their questions are open.",
+        "content": "",
+        "timestamp": "2026-10-07T11:31:00.071Z"
+      },
+      {
+        "id": "fb_1791372664046",
+        "stageId": "03-test-case-reviewer",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 3 test data placeholder(s) have no value yet; their questions are open.",
+        "content": "Grade: A, Score: 99",
+        "timestamp": "2026-10-07T11:31:04.046Z"
+      },
+      {
+        "id": "fb_1791373292167",
+        "stageId": "03-test-case-reviewer",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "Grade: A, Score: 99",
+        "timestamp": "2026-10-07T11:41:32.167Z"
+      },
+      {
+        "id": "fb_1791373901936",
+        "stageId": "05-playwright-script-generator",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "Generated: 9, Needs context: 6, Blocked: 2",
+        "timestamp": "2026-10-07T11:51:41.936Z"
+      },
+      {
+        "id": "fb_1791373938991",
+        "stageId": "06-automation-reviewer",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — [ProfilePage.ts:111] Comma-separated multi-selector \"button[aria-label=\"Show password\"], button[aria-label=\"Hide password\"]\" can match different elements.",
+        "content": "",
+        "timestamp": "2026-10-07T11:52:18.991Z"
+      },
+      {
+        "id": "fb_1791373940304",
+        "stageId": "06-automation-reviewer",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — [ProfilePage.ts:111] Comma-separated multi-selector \"button[aria-label=\"Show password\"], button[aria-label=\"Hide password\"]\" can match different elements.",
+        "content": "Grade: B, Blockers: 1",
+        "timestamp": "2026-10-07T11:52:20.304Z"
+      },
+      {
+        "id": "fb_1791374120410",
+        "stageId": "06-automation-reviewer",
+        "status": "APPROVED",
+        "comment": "APPROVED - by the user (via Claude Code, 2026-10-07) over the known INT-011 blocker: ProfilePage.ts:111 passwordVisibilityToggle uses the comma-separated selector the AUT profile declares.",
+        "content": "",
+        "timestamp": "2026-10-07T11:55:20.410Z"
+      },
+      {
+        "id": "fb_1791374803089",
+        "stageId": "06-automation-reviewer",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "Grade: A, Blockers: 0",
+        "timestamp": "2026-10-07T12:06:43.089Z"
+      },
+      {
+        "id": "fb_1791374841397",
+        "stageId": "07-test-runner",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "Pass: 9, Fail: 0",
+        "timestamp": "2026-10-07T12:07:21.397Z"
       }
     ],
     "performanceBaselines": {},
@@ -1431,12 +1532,10 @@
       "description": "Synthetic test data values from this run for reuse",
       "appliesTo": "04-test-data-generator",
       "action": "REUSE_DATA_PATTERNS",
-      "data": {
-        "invalidEmail": "notanemail.nodomain"
-      },
-      "addedAt": "2026-10-06T15:52:40.108Z",
+      "data": {},
+      "addedAt": "2026-10-07T11:41:32.125Z",
       "activeCount": 0,
-      "updatedAt": "2026-10-06T15:52:40.109Z"
+      "updatedAt": "2026-10-07T11:41:32.126Z"
     },
     {
       "id": "RULE-06-LOGIC-AI",
@@ -1469,11 +1568,11 @@
     }
   ],
   "metrics": {
-    "totalRuns": 1,
-    "totalTestsRun": 36,
+    "totalRuns": 2,
+    "totalTestsRun": 45,
     "totalBugsFound": 2,
     "totalAutoHeals": 0,
-    "avgPassRate": 94,
+    "avgPassRate": 97,
     "avgHealingRate": 0
   }
 }

@@ -52,5 +52,19 @@
   "TC014_invalidEmail": "notanemail.nodomain",
   "invalidPhone": "INVALID-PHONE-ABC",
   "qaLeadName": "ARIA QA Lead One",
-  "leadsCsvFile": "tests/projects/nexolvi/fixtures/files/aria-qa-leads.csv"
+  "leadsCsvFile": "tests/projects/nexolvi/fixtures/files/aria-qa-leads.csv",
+  "loginPageUrl": "https://admin.nexolvi.ai/login",
+  "profileTooltipText": "bikash.h",
+  "rememberMeLabel": "Remember me for 30 days",
+  "signInButtonLabel": "Sign In",
+  "loginFailedMessage": "Login failed",
+  "profileSavedToast": "Profile updated successfully.",
+  "nameRequiredError": "Name is required",
+  "emailRequiredError": "Email is required",
+  "phoneInvalidError": "Enter a valid phone number",
+  "exampleName": "bikash.h",
+  "examplePhone": "+1 555 000 0000",
+  "updatedPhone": "+1 555 010 0199",
+  "TCPROFILE008_updatedEmail": "aria.qa.profile@example.com",
+  "TCPROFILE017_nonNumericPhone": "abc-def-ghij"
 }
