@@ -75,7 +75,7 @@ export class RequirementAnalyzerAgent {
     const trace: Partial<PromptTraceInput> & { memoryContext?: any } = {};
 
     try {
-      const memoryContext = await memoryEngine.getContextForStage(STAGE_ID);
+      const memoryContext = await memoryEngine.getContextForStage(STAGE_ID, stateManager.getProjectId());
       trace.memoryContext = memoryContext;
       // Declined replies ("Skip", "N/A") saved before they were rejected do not settle a question: ask it again.
       memoryContext.resolvedClarifications = (memoryContext.resolvedClarifications || []).filter((c: any) => !isNonAnswer(c.answer));
@@ -1129,6 +1129,8 @@ if (require.main === module) {
     // initialize, not startNewRun: a new run per invocation left an orphan run (and a full set of
     // stage rows) behind on every upload, and duplicate uploads must not create a run at all.
     await stateManager.initialize(opts.project || 'default');
+    // This process works on one run from here on, whatever other processes open meanwhile
+    await stateManager.pinRun();
     await memoryEngine.initialize(opts.project || 'default');
 
     const result = await agent.run({

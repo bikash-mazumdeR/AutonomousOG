@@ -13,9 +13,13 @@
 import { isAutomationApproved } from '../types';
 
 export const TEST_DATA_STAGE_ID = '04-test-data-generator';
+/** The stage test data is resolved with: the review resolves it before its gate and after each review edit. */
+export const REVIEW_STAGE_ID = '03-test-case-reviewer';
 
 /** Stage statuses meaning Agent 04 produced output in the current run. */
 const GENERATED_STATUSES = ['COMPLETED', 'AWAITING', 'APPROVED'];
+/** Stage statuses meaning the review resolved test data in the current run; a rejected review did, and its data is what a person then edits. */
+const REVIEWED_STATUSES = [...GENERATED_STATUSES, 'REJECTED'];
 
 /** Result of a freshness check. */
 export interface TestDataFreshness {
@@ -56,13 +60,17 @@ function sameKeys(a: string[], b: string[]): boolean {
  * @param {any} testData - Agent 04 artifact (`{ manifest }`)
  * @param {any} reviewedTestCases - Agent 03 artifact
  * @param {{status?: string}|null} [stage] - Agent 04 stage record of the current run
+ * @param {{status?: string}|null} [reviewStage] - Agent 03 stage record of the current run, which resolves test data too
  * @returns {TestDataFreshness}
  */
-export function assessTestDataFreshness(testData: any, reviewedTestCases: any, stage?: { status?: string } | null): TestDataFreshness {
+export function assessTestDataFreshness(
+  testData: any, reviewedTestCases: any, stage?: { status?: string } | null, reviewStage?: { status?: string } | null,
+): TestDataFreshness {
   const manifest = testData?.manifest;
   if (!manifest) return { current: false, reason: 'Agent 04 has not generated test data yet.' };
 
-  if (stage && !GENERATED_STATUSES.includes(String(stage.status))) {
+  const resolvedWithReview = Boolean(reviewStage) && REVIEWED_STATUSES.includes(String(reviewStage?.status));
+  if (stage && !GENERATED_STATUSES.includes(String(stage.status)) && !resolvedWithReview) {
     return {
       current: false,
       reason: `Agent 04 has no completed run in the current pipeline run (stage status: ${stage.status || 'unknown'}), so test data ${manifest.manifestId} is from an earlier run.`,
@@ -90,8 +98,9 @@ export function assessTestDataFreshness(testData: any, reviewedTestCases: any, s
  */
 export async function loadCurrentTestData(stateManager: any): Promise<LoadedTestData> {
   const stage = await stateManager.get(`stages.${TEST_DATA_STAGE_ID}`);
+  const reviewStage = await stateManager.get(`stages.${REVIEW_STAGE_ID}`);
   const reviewedTestCases = await stateManager.getPipelineArtifact('reviewedTestCases');
   const stored = await stateManager.getPipelineArtifact('testData');
-  const freshness = assessTestDataFreshness(stored, reviewedTestCases, stage);
+  const freshness = assessTestDataFreshness(stored, reviewedTestCases, stage, reviewStage);
   return { stage, reviewedTestCases, stored, testData: freshness.current ? stored : null, freshness };
 }

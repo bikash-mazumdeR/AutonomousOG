@@ -10,6 +10,8 @@ const UI_ROOT = path.resolve(__dirname, '../../ui');
 const PAGES: Array<[string, number]> = [['agent01.html', 1], ['agent02.html', 2], ['agent03.html', 3], ['agent04.html', 4], ['agent05.html', 5], ['agent06.html', 6], ['agent07.html', 7], ['agent08.html', 8], ['agent09.html', 9], ['agent11.html', 11]];
 const SERVERS = ['agent01-ui-server.ts', 'agent02-ui-server.ts', 'agent03-ui-server.ts', 'agent04-ui-server.ts', 'agent05-ui-server.ts', 'agent06-ui-server.ts', 'agent07-ui-server.ts', 'agent08-ui-server.ts', 'agent09-ui-server.ts', 'agent11-ui-server.ts'];
 
+const TEST_DATA_PAGE = 'agent04.html';
+
 describe('Pipeline navigation', () => {
   it.each(PAGES)('%s renders the shared bar for its own stage', (page, stage) => {
     const html = fs.readFileSync(path.join(UI_ROOT, 'static', page), 'utf-8');
@@ -20,7 +22,9 @@ describe('Pipeline navigation', () => {
 
   it('links every stage that has a page', () => {
     const nav = fs.readFileSync(path.join(UI_ROOT, 'static', 'pipeline-nav.js'), 'utf-8');
-    PAGES.forEach(([page]) => expect(nav).toContain(`page: '/${page}'`));
+    // Test data is resolved with the review and is not a stage: its page stays reachable but is not in the bar
+    PAGES.filter(([page]) => page !== TEST_DATA_PAGE).forEach(([page]) => expect(nav).toContain(`page: '/${page}'`));
+    expect(nav).not.toContain(`page: '/${TEST_DATA_PAGE}'`);
   });
 
   it('only navigates onward to stages that actually have a page', () => {

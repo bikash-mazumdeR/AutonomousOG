@@ -99,6 +99,9 @@ export interface LogStream {
 }
 
 /** Spawns and supervises a single agent process. */
+/** Answer to a request to start a stage whose agent is still running or waiting at its approval gate. */
+export const RUN_IN_PROGRESS = 'This stage is already running or waiting at its approval gate. Approve or reject it first.';
+
 export interface AgentRunner {
   isRunning(): boolean;
   /** Kills any in-flight run, then starts a new one. */
@@ -345,13 +348,16 @@ async function applyDirect(stageId: string, isApproval: boolean, comment: string
   }
 }
 
+/** Runs after a decision was applied without a live agent; receives whether the stage was approved. */
+export type DirectDecisionHook = (approved: boolean) => Promise<void>;
+
 /**
  * Builds an approve/reject handler that proxies to the agent's approval webhook.
  * @param {string} stageId
  * @param {'approve'|'reject'} action
  * @param {Logger} logger
  */
-function approvalHandler(stageId: string, action: 'approve' | 'reject', logger: Logger) {
+function approvalHandler(stageId: string, action: 'approve' | 'reject', logger: Logger, onDirectDecision?: DirectDecisionHook) {
   return async (req: Request, res: Response): Promise<void> => {
     const isApproval = action === 'approve';
     const comment = (String(req.body?.comment || '') || `${isApproval ? 'Approved' : 'Rejected'} via Agent UI`).trim();
@@ -365,6 +371,8 @@ function approvalHandler(stageId: string, action: 'approve' | 'reject', logger: 
       logger.warn(`Approval webhook unavailable for ${stageId}; applying directly`, { reason });
       try {
         await applyDirect(stageId, isApproval, comment);
+        // No agent is alive to do what it does after its gate, so the stage's own follow-up runs here
+        await onDirectDecision?.(isApproval);
         res.json({ ok: true, status: isApproval ? 'APPROVED' : 'REJECTED', direct: true });
       } catch (err: any) {
         res.status(500).json({ error: err.message });
@@ -408,12 +416,16 @@ function approvalHandler(stageId: string, action: 'approve' | 'reject', logger: 
  * @param {string} options.prefix - Route prefix, e.g. 'agent06'
  * @param {string} options.stageId - e.g. '06-automation-reviewer'
  * @param {Logger} options.logger
+ * @param {DirectDecisionHook} [options.onDirectDecision] - What the stage's agent does once its gate is decided, for a
+ *   decision that arrives when that agent is no longer running
  */
 export function registerApprovalRoutes(
   app: Express,
-  options: { prefix: string; stageId: string; logger: Logger },
+  options: { prefix: string; stageId: string; logger: Logger; onDirectDecision?: DirectDecisionHook },
 ): void {
-  const { prefix, stageId, logger } = options;
-  app.post(`/api/${prefix}/approve`, approvalHandler(stageId, 'approve', logger));
-  app.post(`/api/${prefix}/reject`, approvalHandler(stageId, 'reject', logger));
+  const {
+    prefix, stageId, logger, onDirectDecision,
+  } = options;
+  app.post(`/api/${prefix}/approve`, approvalHandler(stageId, 'approve', logger, onDirectDecision));
+  app.post(`/api/${prefix}/reject`, approvalHandler(stageId, 'reject', logger, onDirectDecision));
 }

@@ -331,7 +331,7 @@
       // own — the artifact's presence is the completion signal, not an SSE 'exit' event.
       const hasReview = !!(review && review.fileReviews);
 
-      if (hasReview && !data.running) {
+      if (hasReview && (!data.running || data.awaitingApproval)) {
         stopStatePolling();
         if (sseSource) { sseSource.close(); sseSource = null; }
         show('resultsPhase'); hide('inputPhase'); hide('runningPhase');

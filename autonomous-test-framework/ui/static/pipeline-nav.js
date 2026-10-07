@@ -8,11 +8,11 @@
   'use strict';
 
   // `num` names a stage's page (agent11.html) and never changes; a stage's position in this list is the number shown.
+  // Test data is resolved with the review (stage 3) and has no stage: /agent04.html still shows and edits it.
   const STAGES = [
     { num: 1, id: '01-requirement-analyzer', name: 'Requirement Analyzer', page: '/agent01.html' },
     { num: 2, id: '02-test-case-generator', name: 'Test Case Generator', page: '/agent02.html' },
     { num: 3, id: '03-test-case-reviewer', name: 'Test Case Reviewer', page: '/agent03.html' },
-    { num: 4, id: '04-test-data-generator', name: 'Test Data Generator', page: '/agent04.html' },
     { num: 5, id: '05-playwright-script-generator', name: 'Script Generator', page: '/agent05.html' },
     { num: 6, id: '06-automation-reviewer', name: 'Code Reviewer', page: '/agent06.html' },
     { num: 7, id: '07-test-runner', name: 'Test Runner', page: '/agent07.html' },

@@ -76,7 +76,7 @@ const STEP_LINE = /^(Given|When|Then|And|But)\b\s*(.*)$/i;
 const SCENARIO_LINE = /^Scenario:\s*(.*)$/i;
 const OUTLINE_LINE = /^Scenario (?:Outline|Template):\s*(.*)$/i;
 const UNSUPPORTED_BLOCK = /^(Examples|Background|Rule):/i;
-const TC_KEY_PREFIX = /^\[TC-\d+\]\s*/i;
+const TC_KEY_PREFIX = /^\[TC-(?:[A-Z0-9]+-)*\d+\]\s*/i;
 const SNIPPET_LENGTH = 60;
 
 function snippet(text: string): string {

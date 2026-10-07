@@ -40,6 +40,14 @@ describe('Agent 04 test data freshness', () => {
     expect(result.reason).toContain('PENDING');
   });
 
+  it('accepts data the review resolved in the current run, though Agent 04 never ran as a stage', () => {
+    const pending = { status: 'PENDING' };
+    expect(assessTestDataFreshness(artifact(), review, pending, { status: 'AWAITING' }).current).toBe(true);
+    // A rejected review resolved its data too, and that is the data a person then completes
+    expect(assessTestDataFreshness(artifact(), review, pending, { status: 'REJECTED' }).current).toBe(true);
+    expect(assessTestDataFreshness(artifact(), review, pending, { status: 'PENDING' }).current).toBe(false);
+  });
+
   it('rejects data generated from a different review', () => {
     const result = assessTestDataFreshness(artifact({ sourceReviewId: 'review-1' }), review, completed);
     expect(result.current).toBe(false);
@@ -64,5 +72,15 @@ describe('Agent 04 test data freshness', () => {
     expect(loaded.testData).toBeNull();
     expect(loaded.stored).toBeTruthy();
     expect(loaded.freshness.current).toBe(false);
+  });
+
+  it('loads the data of a run whose review ran and whose Agent 04 stage did not', async () => {
+    const fakeStateManager = {
+      get: async (key: string) => ({ status: key.endsWith('03-test-case-reviewer') ? 'REJECTED' : 'PENDING' }),
+      getPipelineArtifact: async (key: string) => (key === 'testData' ? artifact() : review),
+    };
+    const loaded = await loadCurrentTestData(fakeStateManager);
+    expect(loaded.testData).toBeTruthy();
+    expect(loaded.freshness.current).toBe(true);
   });
 });

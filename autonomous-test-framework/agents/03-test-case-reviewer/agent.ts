@@ -9,14 +9,20 @@
  */
 
 import path from 'path';
+import { unapprovedInputReason } from '../../core/pipeline/upstreamApproval';
 import fs from 'fs';
 import crypto from 'crypto';
 
 import { stateManager, STAGE_STATUS } from '../../core/state-manager/StateManager';
 import { memoryEngine } from '../../core/project-memory/MemoryEngine';
 import { approvalGate } from '../../core/approval-gate/ApprovalGate';
+import { refreshTestData } from '../04-test-data-generator/agent';
+import { coverageAfterReview, ungroundedExpectations } from '../../core/requirements/conformance';
+
+/** Marks a test case that goes on to automation, whatever its review status is called. */
+const COVERS = 'COVERS';
 import { Logger } from '../../core/logger/Logger';
-import { FRAMEWORK_CONFIG } from '../../config/framework.config';
+import { FRAMEWORK_CONFIG, PIPELINE_STAGES } from '../../config/framework.config';
 import { isAutomationApproved, isTestCaseSelected, REVIEW_STATUS } from '../../core/types';
 import { ClarificationStore } from '../../core/clarifications/ClarificationStore';
 import { loadAutProfile } from '../../core/aut/AutProfile';
@@ -42,7 +48,7 @@ const PROMPT_TRACE_FILE = 'test-case-review-prompt-trace.json';
 /** Why this stage has no LLM input to show, displayed by the prompt trace viewer. */
 const NO_LLM_REASON = 'Agent 03 reviews test cases with deterministic rules only: duplicate detection, per-dimension quality checks, '
   + 'the coverage matrix, traceability, automation readiness and memory improvement rules. It makes no LLM call, so a review run uses 0 tokens.';
-const NEXT_STAGE = '04-test-data-generator';
+const NEXT_STAGE = '05-playwright-script-generator';
 
 /** @enum {string} */
 const REVIEW_DIMENSION = Object.freeze({
@@ -223,6 +229,8 @@ class TestCaseReviewerAgent {
 
       // ── Phase 12: Persist ──────────────────────────────────────────────
       await stateManager.setPipelineArtifact('reviewedTestCases', output);
+      // Test data follows from the reviewed test cases: it is resolved here, not in a stage of its own
+      const testData = await refreshTestData(output);
       await stateManager.markStageCompleted(STAGE_ID, output, llmClient.getStageUsage(STAGE_ID));
       this._saveToDisk(output);
       await this._savePromptTrace('COMPLETED', {
@@ -234,10 +242,24 @@ class TestCaseReviewerAgent {
         grade: qualityScore.grade, decision, durationMs,
       });
 
+      // Which criteria the test cases that go on still cover: a rejection or a hold can leave one verified by nothing
+      const coverage = coverageAfterReview(
+        input.analyzedRequirements?.features || [],
+        reviewedTCs.map((tc: any) => ({ ...tc, reviewStatus: isAutomationApproved(tc) ? COVERS : tc.reviewStatus })),
+        { continuing: [COVERS], held: [REVIEW_STATUS.HELD] },
+      );
+      // Shown at the gate with the rest of the output
+      Object.assign(output, { criterionCoverage: coverage });
+
       // ── Phase 13: Approval Gate ────────────────────────────────────────
-      const warnings = this._annotations
-        .filter((a: any) => a.severity === SEVERITY.MAJOR || a.severity === SEVERITY.BLOCKER)
-        .map((a: any) => `[${a.severity}][${a.dimension}] ${a.tcKey}: ${a.finding}`);
+      const warnings = [
+        ...this._annotations
+          .filter((a: any) => a.severity === SEVERITY.MAJOR || a.severity === SEVERITY.BLOCKER)
+          .map((a: any) => `[${a.severity}][${a.dimension}] ${a.tcKey}: ${a.finding}`),
+        ...testData.unresolved.map((line: string) => `[TEST DATA] ${line}`),
+        ...coverage.uncovered.map((id: string) => `[COVERAGE] ${id} is covered by no test case that goes on to automation`),
+        ...coverage.heldOnly.map((id: string) => `[COVERAGE] ${id} is covered only by held test cases: nothing verifies it until their questions are answered`),
+      ];
 
       const agentResult = this._buildAgentResult(output, warnings, durationMs);
 
@@ -249,7 +271,11 @@ class TestCaseReviewerAgent {
         fullOutput: output,
         warnings,
         clarifications: describeOpenClarifications(output.openClarifications),
-        blockers: this._rejectReasons(output),
+        blockers: [
+          ...this._rejectReasons(output),
+          ...(testData.unresolved.length > 0 ? [`${testData.unresolved.length} test data placeholder(s) have no value yet; their questions are open.`] : []),
+          ...(coverage.uncovered.length > 0 ? [`${coverage.uncovered.length} acceptance criteria or business rule(s) are left without a test case: ${coverage.uncovered.slice(0, 8).join(', ')}`] : []),
+        ],
       });
 
       agentResult.approvalStatus = gateResult.status;
@@ -954,6 +980,18 @@ class TestCaseReviewerAgent {
         'Re-run Agent 02 — the requirement analysis may have changed.',
       );
     }
+
+    const unfounded = ungroundedExpectations(tc, story);
+    if (unfounded.length > 0) {
+      this._addAnnotation(
+        tc.key,
+        REVIEW_DIMENSION.TRACEABILITY,
+        SEVERITY.MAJOR,
+        `Expected results state ${unfounded.map((value) => `"${value}"`).join(', ')}, which the cited ${refs.join(', ')} do not contain, nor any other criterion of story ${story.id}.`,
+        REVIEW_ACTION.FLAGGED,
+        'Check the value against the requirement document. It is right when a clarification answer supplied it, or when the analysis lost the text; it is wrong when it was taken from what the application shows.',
+      );
+    }
   }
 
   // ── Phase 8: Quality Score ────────────────────────────────────────────────
@@ -1340,6 +1378,14 @@ if (require.main === module) {
     activeProjectId = activeProjectId || FRAMEWORK_CONFIG.projectId;
 
     await stateManager.initialize(activeProjectId);
+    // This process works on one run from here on, whatever other processes open meanwhile
+    await stateManager.pinRun();
+    // The stage before this one must have been approved: its output is otherwise not this stage's to use
+    const unapproved = unapprovedInputReason(PIPELINE_STAGES, STAGE_ID, (await stateManager.getFullState()).stages);
+    if (unapproved) {
+      console.error(`❌ ${unapproved}`);
+      process.exit(1);
+    }
     await memoryEngine.initialize(activeProjectId);
 
     const agent = new TestCaseReviewerAgent();

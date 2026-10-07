@@ -6,6 +6,7 @@
  */
 
 import { TestCase, TestStep } from '../../../core/types';
+import { assignKeys, KeyedTestCase } from './testCaseKeys';
 import {
   TC_TYPE, PRIORITY, MIN_TC_BY_RISK, RiskLevel, TYPE_TAGS, isClientErrorStatus,
 } from '../constants';
@@ -108,16 +109,23 @@ function buildTestCase(key: string, feature: NormalizedFeature, story: Normalize
 }
 
 /**
- * Builds test cases with sequential keys TC-001… in the given story order.
- * @param {StoryScenarios[]} stories - Must be in feature → story order for stable keys
+ * Builds the test cases of a generation. Each gets a key that names its requirement, and a scenario generated before
+ * keeps the key it had (see testCaseKeys).
+ * @param {StoryScenarios[]} stories - In feature → story order
+ * @param {{ scope?: string, previous?: KeyedTestCase[] }} [keys] - The requirement's key scope and the test cases it
+ *   had before. Without them keys are TC-001… in generation order.
  * @returns {TestCase[]}
  */
-export function buildTestCases(stories: StoryScenarios[]): TestCase[] {
-  let counter = 0;
-  return stories.flatMap(({ feature, story, scenarios }) => scenarios.map((scenario) => {
-    counter += 1;
-    return buildTestCase(`TC-${String(counter).padStart(3, '0')}`, feature, story, scenario);
-  }));
+export function buildTestCases(stories: StoryScenarios[], keys: { scope?: string; previous?: KeyedTestCase[] } = {}): TestCase[] {
+  const entries = stories.flatMap(({ feature, story, scenarios }) => scenarios.map((scenario) => ({ feature, story, scenario })));
+  const assigned = assignKeys(
+    entries.map(({ story, scenario }) => ({
+      userStoryId: story.id, type: scenario.type, name: scenario.title, requirementRefs: scenario.requirementRefs,
+    })),
+    keys.previous || [],
+    keys.scope || '',
+  );
+  return entries.map(({ feature, story, scenario }, idx) => buildTestCase(assigned[idx], feature, story, scenario));
 }
 
 /**

@@ -1013,6 +1013,8 @@ document.getElementById('reanalyzeAnswersBtn').addEventListener('click', async (
     await saveAnswers(answers);
     btn.textContent = 'Re-analyzing with your answers…';
     const fd = new FormData();
+    // Without this the unchanged document is recognised as already processed and no analysis runs
+    fd.append('reanalyze', 'true');
     fd.append('projectName', document.getElementById('projectNameInput').value.trim());
     if (selectedFile) fd.append('file', selectedFile);
     else fd.append('jiraId', document.getElementById('jiraIdInput').value.trim());

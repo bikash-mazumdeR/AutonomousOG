@@ -62,6 +62,24 @@ export function toSpecStem(name: string): string {
     .join('');
 }
 
+/** Key scope of a requirement that names no feature and has no fingerprint. */
+const DEFAULT_KEY_SCOPE = 'REQ';
+const FINGERPRINT_SCOPE_LENGTH = 8;
+
+/**
+ * The part of a test case key that names its requirement, e.g. "PROFILE" in TC-PROFILE-004. Keys are stored and
+ * matched across the whole project, so each requirement's keys must differ from every other's. Built from the bare
+ * feature name, like the generated file names, and from the requirement fingerprint when the analysis names no feature.
+ * @param {any} analysis - analyzedRequirements artifact
+ * @returns {string} Upper-case letters and digits only
+ */
+export function testCaseKeyScope(analysis: any): string {
+  const names: unknown[] = (analysis?.features || []).map((feature: any) => feature?.name);
+  const fromFeature = names.map((name) => toSpecStem(bareFeatureName(name))).find(Boolean);
+  const fromFingerprint = toSpecStem(String(analysis?.requirementFingerprint || '')).slice(0, FINGERPRINT_SCOPE_LENGTH);
+  return (fromFeature || fromFingerprint || DEFAULT_KEY_SCOPE).toUpperCase();
+}
+
 /** Trailing words a requirement title adds to a feature name ("Profile Feature", "Login Requirements"). */
 const FEATURE_NAME_NOISE = /\s+(feature|module|requirements?( document)?|prd)$/i;
 

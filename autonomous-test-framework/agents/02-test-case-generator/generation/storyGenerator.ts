@@ -73,7 +73,7 @@ export interface StoryGenerationOutcome extends StoryScenarios {
 
 const SCENARIO_HEADER = /^\s*Scenario(?: Outline| Template)?:\s*(.*)$/i;
 const TAG_LINE = /^\s*@/;
-const TC_KEY_PREFIX = /^\[TC-\d+\]\s*/i;
+const TC_KEY_PREFIX = /^\[TC-(?:[A-Z0-9]+-)*\d+\]\s*/i;
 
 const hasExcludedTypeTag = (block: string[], excludedTypeTags: ReadonlySet<string>): boolean => block
   .filter((line) => TAG_LINE.test(line))

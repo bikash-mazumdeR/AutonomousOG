@@ -10,6 +10,9 @@ import { listAutProfiles } from '../../core/aut/AutProfile';
 const ROOT = path.resolve(__dirname, '../..');
 
 const GENERIC_LAYERS = [
+  'agents/02-test-case-generator',
+  'skills/test-case-generation.md',
+  'ui/static',
   'agents/05-playwright-script-generator',
   'core/automation-reviewer',
   'core/aut',
@@ -34,6 +37,12 @@ const GENERIC_LAYERS = [
   'core/clarifications',
 ];
 
+/**
+ * Names from applications the framework was once developed against. They are guarded by name because such an
+ * application has no profile any more to supply its tokens, and its wording is what tends to linger in prompts.
+ */
+const FORMER_APPLICATION_TOKENS = ['saucedemo', 'standard_user', 'secret_sauce', 'inventory.html'];
+
 const ABSOLUTE_HOST = /https?:\/\/(?!localhost|127\.0\.0\.1|playwright\.dev)[a-z0-9-]+(\.[a-z0-9-]+)+/i;
 
 function listFiles(relative: string): string[] {
@@ -41,12 +50,12 @@ function listFiles(relative: string): string[] {
   if (!fs.existsSync(full)) return [];
   if (fs.statSync(full).isFile()) return [full];
   return fs.readdirSync(full, { withFileTypes: true }).flatMap((entry) => listFiles(path.join(relative, entry.name)))
-    .filter((file) => /\.(ts|js|md)$/.test(file));
+    .filter((file) => /\.(ts|js|md|html)$/.test(file));
 }
 
 describe('Coupling guard — generic layers stay application-agnostic', () => {
   const files = GENERIC_LAYERS.flatMap(listFiles);
-  const tokens = [...new Set(listAutProfiles().flatMap((profile) => profile.couplingGuardTokens))];
+  const tokens = [...new Set([...listAutProfiles().flatMap((profile) => profile.couplingGuardTokens), ...FORMER_APPLICATION_TOKENS])];
 
   it('has application tokens to guard against', () => {
     expect(tokens.length).toBeGreaterThan(0);

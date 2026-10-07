@@ -6,6 +6,7 @@
  */
 
 import { Express, Request, Response } from 'express';
+import { refreshTestData } from '../agents/04-test-data-generator/agent';
 import { stateManager } from '../core/state-manager/StateManager';
 import { ClarificationStore } from '../core/clarifications/ClarificationStore';
 import { loadAutProfile } from '../core/aut/AutProfile';
@@ -92,6 +93,8 @@ async function saveReview(reviewedOutput: any, logger: Logger): Promise<void> {
     });
   }
   await stateManager.setPipelineArtifact(REVIEW_ARTIFACT, reviewedOutput);
+  // An edited test case can need other data: resolve again, so the script generator never reads data of the old wording
+  await refreshTestData(reviewedOutput);
   try {
     const requirements = await stateManager.getPipelineArtifact(REQUIREMENTS_ARTIFACT);
     syncFeatureFiles(stateManager.getProjectId(), requirements, reviewedOutput.reviewedZephyrExport.testCases, logger);

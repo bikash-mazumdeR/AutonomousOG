@@ -128,6 +128,39 @@ function withoutSecrets(values: Record<string, any>): Record<string, any> {
  * @param {Record<string, any>} values - Values this requirement contributes; they win on a clash
  * @returns {Record<string, any>} The merged contents, as written
  */
+/** A fixture file's contents, or null when it does not exist or is not an object. */
+function readFixture(file: string | undefined): Record<string, any> | null {
+  if (!file) return null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Writes one requirement's own fixture file. Only that requirement's generation writes it, so nothing another
+ * requirement's tests read can change here. New values win over the file's earlier ones. The first time, the file
+ * starts from the project-wide fixture, so tests carried over from before the requirement had its own file still
+ * find the values they read; after that the project-wide file is never consulted again.
+ * @param {string} targetPath - From requirementFixtureFile()
+ * @param {Record<string, any>} values - Values this generation binds
+ * @param {string} [projectFixture] - The project-wide fixture file to start from
+ * @returns {Record<string, any>} The contents as written, keys sorted
+ */
+export function writeRequirementFixture(targetPath: string, values: Record<string, any>, projectFixture?: string): Record<string, any> {
+  const base = readFixture(targetPath) ?? readFixture(projectFixture) ?? {};
+  const merged = withoutSecrets({ ...base, ...values });
+  const sorted = Object.fromEntries(Object.keys(merged).sort().map((key) => [key, merged[key]]));
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  // Whole file through a rename: a crash must not leave half a fixture for the next test run to read
+  const partial = `${targetPath}.tmp`;
+  fs.writeFileSync(partial, `${JSON.stringify(sorted, null, 2)}\n`, 'utf-8');
+  fs.renameSync(partial, targetPath);
+  return sorted;
+}
+
 export function writeFixtureFile(targetPath: string, values: Record<string, any>): Record<string, any> {
   let existing: Record<string, any> = {};
   try {

@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-  buildVerifyArgs, failuresFromResults, healingEnabled, settleVerification, toFinalFailure, toHealingPatches, healsRecordedIn, pendingHeals, withApprovedHeals, withHealing, withoutHeals,
+  buildVerifyArgs, failuresFromResults, healingEnabled, settleControl, settleVerification, toFinalFailure, toHealingPatches, healsRecordedIn, pendingHeals, withApprovedHeals, withHealing, withoutHeals,
 } from '../../agents/07-test-runner/healing';
 import { HEAL_STATUS } from '../../core/auto-healer/constants';
 import { HealProposal } from '../../core/auto-healer/types';
@@ -126,6 +126,22 @@ describe('Test Runner healing — the verification run', () => {
     ]);
     expect(heals.map((h) => h.status)).toEqual([HEAL_STATUS.VERIFIED, HEAL_STATUS.VERIFY_FAILED, HEAL_STATUS.VERIFY_FAILED, HEAL_STATUS.VERIFY_FAILED]);
     expect(heals[3].reason).toMatch(/gave no result/);
+  });
+
+  it('drops a heal whose test passes unchanged when run alone: the failure was not the test\'s', () => {
+    const proposed = [heal('TC-001', 'PROPOSED'), heal('TC-002', 'PROPOSED'), heal('TC-003', 'PROPOSED'), heal('TC-004', 'PROPOSED')];
+    settleControl(proposed, [
+      // Passes untouched, alone: load, a shared account or timing made it fail, and nothing in the test needs changing
+      test('TC-001', 'passed'),
+      test('TC-002', 'failed'),
+      test('TC-003', 'passed', 'Profile.spec.ts', 'chromium'), test('TC-003', 'failed', 'Profile.spec.ts', 'firefox'),
+    ]);
+    expect(proposed.map((h) => h.status)).toEqual([HEAL_STATUS.PASSES_UNCHANGED, 'PROPOSED', 'PROPOSED', 'PROPOSED']);
+    expect(proposed[0].reason).toMatch(/passed unchanged when run on its own/);
+    // A control run that gave no result decides nothing: the heal goes on to its own verification
+    const undecided = [heal('TC-001', 'PROPOSED')];
+    settleControl(undecided, []);
+    expect(undecided[0].status).toBe('PROPOSED');
   });
 
   it('verifies nothing when the verification run produced no results', () => {

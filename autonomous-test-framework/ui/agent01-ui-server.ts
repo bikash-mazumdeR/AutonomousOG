@@ -22,7 +22,7 @@ import { ClarificationStore } from '../core/clarifications/ClarificationStore';
 import { stateManager } from '../core/state-manager/StateManager';
 import { registerPipelineRoutes } from './pipelineRoutes';
 import { registerPromptTraceRoutes } from './promptTraceRoutes';
-import { onlyArgument, unapprovedOnlyKeys } from './agentServerKit';
+import { onlyArgument, RUN_IN_PROGRESS, unapprovedOnlyKeys } from './agentServerKit';
 import { memoryEngine } from '../core/project-memory/MemoryEngine';
 import { llmClient } from '../core/llm/LLMClient';
 import { Logger } from '../core/logger/Logger';
@@ -412,7 +412,7 @@ app.post('/api/agent01/clarify', async (req: Request, res: Response) => {
     const ambiguitiesById = new Map<string, any>((report?.ambiguities || []).map((amb: any) => [amb.id, amb]));
     for (const { id, question, answer } of answers) {
       if (!question || !answer?.trim()) continue;
-      await memoryEngine.recordClarification(question.trim(), answer.trim(), '01-requirement-analyzer');
+      await memoryEngine.recordClarification(question.trim(), answer.trim(), '01-requirement-analyzer', stateManager.getProjectId());
       const ambiguity = ambiguitiesById.get(id);
       if (!ambiguity) continue;
       if (ambiguity.clarificationId) store.answer(ambiguity.clarificationId, answer.trim(), 'agent01-ui');
@@ -1461,11 +1461,11 @@ app.post('/api/agent05/run', async (req: Request, res: Response) => {
     return;
   }
 
+  // A run in flight, or waiting at its gate, is never replaced: its files are on disk and not yet approved.
+  // (The earlier stages write nothing to disk before approval, so restarting them stays possible.)
   if (activeProcess05) {
-    logger.info('Killing existing Agent 05 process to start a new run');
-    activeProcess05.removeAllListeners('close');
-    activeProcess05.kill('SIGKILL');
-    activeProcess05 = null;
+    res.status(409).json({ error: RUN_IN_PROGRESS });
+    return;
   }
 
   let projectName = (req.body?.projectName as string || '').trim();

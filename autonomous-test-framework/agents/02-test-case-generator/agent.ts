@@ -11,6 +11,7 @@
  */
 
 import * as path from 'path';
+import { unapprovedInputReason } from '../../core/pipeline/upstreamApproval';
 import * as fs from 'fs';
 import pLimit from 'p-limit';
 
@@ -18,8 +19,9 @@ import { stateManager, STAGE_STATUS, APPROVAL_STATUS } from '../../core/state-ma
 import { memoryEngine } from '../../core/project-memory/MemoryEngine';
 import { approvalGate } from '../../core/approval-gate/ApprovalGate';
 import { generationBlockers } from './generation/gateBlockers';
+import { testCaseKeyScope } from '../../core/aut/requirementScope';
 import { Logger } from '../../core/logger/Logger';
-import { FRAMEWORK_CONFIG } from '../../config/framework.config';
+import { FRAMEWORK_CONFIG, PIPELINE_STAGES } from '../../config/framework.config';
 import { llmClient } from '../../core/llm/LLMClient';
 import {
   ApplicationDifference, ApplicationSurvey, SurveySummary, TestCase, TestCasesArtifact, GenerationMeta,
@@ -55,6 +57,8 @@ const SURVEY_ARTIFACT = 'applicationSurvey';
 export interface TestCaseGeneratorInput {
   analyzedRequirements: any;
   opts?: Record<string, unknown>;
+  /** The test cases this requirement had before, whose keys a regenerated scenario keeps; read from the run when omitted. */
+  previousTestCases?: TestCase[];
 }
 
 /** The project facts generation depends on; resolved from the AUT profile unless given (the eval suite gives them). */
@@ -160,7 +164,7 @@ export class TestCaseGeneratorAgent {
     const trace: TraceContext = { opts: input.opts };
 
     try {
-      const memoryContext = await memoryEngine.getContextForStage(STAGE_ID);
+      const memoryContext = await memoryEngine.getContextForStage(STAGE_ID, stateManager.getProjectId());
       trace.memoryContext = memoryContext;
       await stateManager.markStageRunning(STAGE_ID);
       const previous = (await stateManager.getLatestArtifactForProject('testCases'))?.zephyrExport;
@@ -231,7 +235,9 @@ export class TestCaseGeneratorAgent {
     const systemPrompt = filterByActiveTypes(this._skill, activeMarkers);
     trace.systemPrompt = systemPrompt;
     const outcomes = await this._generateStories(normalized, excludedTypeTags, memoryContext, systemPrompt, environment);
-    const testCases = buildTestCases(outcomes);
+    // Keys name this requirement and survive regeneration: the test cases this run already holds are the ones to keep keys for
+    const earlier = input.previousTestCases || await this._earlierTestCases();
+    const testCases = buildTestCases(outcomes, { scope: testCaseKeyScope(input.analyzedRequirements), previous: earlier });
     const ambiguityWarnings = linkOpenAmbiguities(testCases, normalized.features, normalized.openAmbiguities);
     const surveySummary = survey ? summarizeSurvey(survey) : undefined;
     const applicationDifferences = survey ? findApplicationDifferences(normalized.features, survey) : [];
@@ -385,6 +391,19 @@ export class TestCaseGeneratorAgent {
   // ── Approval & Persistence ───────────────────────────────────────────────
 
   /**
+   * The test cases this run already holds for its requirement; empty on a first generation, and when the generation
+   * runs without pipeline state (the eval suite does).
+   * @private
+   */
+  private async _earlierTestCases(): Promise<TestCase[]> {
+    try {
+      return (await stateManager.getPipelineArtifact('testCases'))?.zephyrExport?.testCases || [];
+    } catch {
+      return [];
+    }
+  }
+
+  /**
    * Waits at the approval gate, then writes the feature files — only on approval. Feature files are committed, so output
    * a human has not approved must never reach them. They are written from the stored test cases, which include any
    * edits made in the review UI while the gate was open.
@@ -534,6 +553,14 @@ if (require.main === module) {
     const opts = parseCliArgs(process.argv.slice(2));
     const projectId = resolveProjectId(opts);
     await stateManager.initialize(projectId);
+    // This process works on one run from here on, whatever other processes open meanwhile
+    await stateManager.pinRun();
+    // The stage before this one must have been approved: its output is otherwise not this stage's to use
+    const unapproved = unapprovedInputReason(PIPELINE_STAGES, STAGE_ID, (await stateManager.getFullState()).stages);
+    if (unapproved) {
+      console.error(`❌ ${unapproved}`);
+      process.exit(1);
+    }
     await memoryEngine.initialize(projectId);
 
     const analyzedRequirements = await stateManager.getPipelineArtifact('analyzedRequirements');

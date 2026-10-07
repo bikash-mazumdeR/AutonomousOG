@@ -139,6 +139,24 @@ function sameTest(test: any, heal: HealProposal): boolean {
 }
 
 /**
+ * The control for a heal: the failing tests run once more, unchanged and on their own. A test that passes then did
+ * not fail because of anything in its body — parallel load, a shared account or a slow answer did it — so whatever
+ * the model changed would be credited with a fix it did not make. Such a proposal is dropped and never written.
+ * @param {HealProposal[]} proposed - Proposals not yet written; updated in place
+ * @param {any[]} controlTests - Parsed tests of the control run (empty when it gave no result, which decides nothing)
+ */
+export function settleControl(proposed: HealProposal[], controlTests: any[]): void {
+  for (const heal of proposed) {
+    const runs = (controlTests || []).filter((test) => sameTest(test, heal));
+    if (runs.length === 0 || !runs.every((test) => test.status === PASSED)) continue;
+    Object.assign(heal, {
+      status: HEAL_STATUS.PASSES_UNCHANGED,
+      reason: 'The test passed unchanged when run on its own, so the failure was not caused by the test: flaky or load-dependent.',
+    });
+  }
+}
+
+/**
  * Decides each written heal from the verification run: VERIFIED when its test ran and passed in every browser
  * project, VERIFY_FAILED otherwise — including when the run produced no result for it.
  * @param {HealProposal[]} applied - Updated in place

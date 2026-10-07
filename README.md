@@ -8,7 +8,7 @@ ARIA is an AI-driven autonomous test automation framework built on top of Playwr
   1. Requirement Deep Analyzer
   2. Test Case Generator
   3. Test Case Reviewer
-  4. Test Data Generator
+  4. Test Data resolution (runs with the Test Case Reviewer and after each review edit; not a stage of its own)
   5. Playwright Script Generator
   6. Automation Code Reviewer
   7. Test Runner (Multi-threaded), which heals failing tests while the run is in progress

@@ -36,9 +36,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Test coverage
-coverage/
-*/coverage/
+# Test coverage (anchored: an unanchored "coverage/" also ignored the source folder core/coverage/)
+/coverage/
+/*/coverage/
 .nyc_output/
 
 # OS / Editor files

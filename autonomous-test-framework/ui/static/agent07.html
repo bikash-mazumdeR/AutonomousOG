@@ -343,7 +343,7 @@
       if (data.reviewedScripts && data.reviewedScripts.reviewDecision === 'REJECT') {
         reviewAlert.innerHTML = '⚠️ Agent 06 rejected this code review ('
           + escapeHtml(String((data.reviewedScripts.overallScore || {}).blockers || 0))
-          + ' blocker(s)). Agent 07 does not enforce that verdict — these specs will run anyway.';
+          + ' blocker(s)). The Test Runner will not run them unless a reviewer approved that stage; blocked files are left out.';
         reviewAlert.classList.remove('hidden');
       } else {
         reviewAlert.classList.add('hidden');
@@ -352,7 +352,7 @@
       const results = data.executionResults;
       const hasResults = !!(results && results.summary);
 
-      if (data.running) {
+      if (data.running && !data.awaitingApproval) {
         hide('inputPhase'); show('runningPhase'); hide('resultsPhase');
         document.getElementById('actionBar').classList.add('hidden');
         if (!sseSource) connectSSE();

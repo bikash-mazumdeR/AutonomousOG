@@ -92,15 +92,46 @@ const createDefaultState = (projectId: string): PipelineState => ({
  * @class StateManager
  * @description Thread-safe singleton state manager for pipeline orchestration.
  */
+/** Names the run a process opens when it pins without naming one. */
+export const RUN_ID_ENV = 'ARIA_RUN_ID';
+const RUN_BY_ID_SQL = 'SELECT * FROM runs WHERE run_id = ?';
+
 export class StateManager {
   private _mutex: Mutex;
   private _initialized: boolean;
   private _projectId: string;
 
+  /** The run this process works on, once it has chosen one; null while it follows the most recently active run. */
+  private _pinnedRunId: string | null = null;
+
   constructor() {
     this._mutex = new Mutex(LOCK_TIMEOUT_MS);
     this._initialized = false;
     this._projectId = 'default';
+  }
+
+  /**
+   * Fixes this process on one run. Until it is called, every read resolves the most recently active run of the
+   * project again, so a run another process opens meanwhile silently becomes the one this process writes to. An
+   * agent pins when it starts; a long-lived server that shows whatever is current does not.
+   * @param {string} [runId] - A run to open (ARIA_RUN_ID when omitted); the current run when neither is given
+   * @returns {Promise<string>} The pinned run id
+   * @throws {Error} When the named run does not exist
+   */
+  async pinRun(runId: string | undefined = process.env[RUN_ID_ENV]): Promise<string> {
+    this._assertInitialized();
+    if (runId) {
+      const run = stateDb.prepare(RUN_BY_ID_SQL).get(runId) as any;
+      if (!run) throw new Error(`There is no run "${runId}" in the state database.`);
+      this._pinnedRunId = run.run_id;
+      this._projectId = run.project_id;
+      return run.run_id;
+    }
+    this._pinnedRunId = null;
+    const state = this._readFile();
+    if (!state) throw new Error('There is no run to pin: the state is not initialised.');
+    this._pinnedRunId = state.runId;
+    return state.runId;
   }
 
   // ── Initialization ───────────────────────────────────────────────────────
@@ -470,6 +501,8 @@ export class StateManager {
       const freshState = createDefaultState(this._projectId);
       this._writeFile(freshState);
       this._initialized = true;
+      // A process that pinned a run and then opens a new one works on the new one
+      if (this._pinnedRunId) this._pinnedRunId = freshState.runId;
       return freshState;
     } finally {
       this._mutex.release();
@@ -490,7 +523,8 @@ export class StateManager {
   /** @private */
   private _readFile(): PipelineState | null {
     let run: any = null;
-    if (this._projectId === 'default' || this._projectId === 'my-project') {
+    if (this._pinnedRunId) run = stateDb.prepare(RUN_BY_ID_SQL).get(this._pinnedRunId) as any;
+    if (!run && (this._projectId === 'default' || this._projectId === 'my-project')) {
       const latestRun = stateDb.prepare(LATEST_RUN_SQL).get() as any;
       if (latestRun) {
         run = latestRun;

@@ -9,6 +9,7 @@
  */
 
 import path from 'path';
+import { unapprovedInputReason } from '../../core/pipeline/upstreamApproval';
 import fs from 'fs';
 
 import { stateManager, STAGE_STATUS } from '../../core/state-manager/StateManager';
@@ -19,7 +20,7 @@ import {
 } from '../../core/automation-reviewer/ReviewRules';
 import { FRAMEWORK_ROOT } from '../../core/aut/projectPaths';
 import { Logger } from '../../core/logger/Logger';
-import { FRAMEWORK_CONFIG } from '../../config/framework.config';
+import { FRAMEWORK_CONFIG, PIPELINE_STAGES } from '../../config/framework.config';
 import { llmClient } from '../../core/llm/LLMClient';
 import { buildStagePromptTrace, TraceRecorder, traceLabel } from '../../core/llm/stagePromptTrace';
 import { savePromptTrace } from '../../core/state-manager/promptTraceStore';
@@ -100,7 +101,7 @@ class AutomationReviewerAgent {
     }
 
     try {
-      const memoryContext = await memoryEngine.getContextForStage(STAGE_ID);
+      const memoryContext = await memoryEngine.getContextForStage(STAGE_ID, stateManager.getProjectId());
       await stateManager.markStageRunning(STAGE_ID);
       llmClient.clearCallTraces();
       this._trace = new TraceRecorder();
@@ -682,6 +683,14 @@ if (require.main === module) {
     const projectId = resolveProjectId(parseCliArgs(process.argv.slice(2)));
 
     await stateManager.initialize(projectId);
+    // This process works on one run from here on, whatever other processes open meanwhile
+    await stateManager.pinRun();
+    // The stage before this one must have been approved: its output is otherwise not this stage's to use
+    const unapproved = unapprovedInputReason(PIPELINE_STAGES, STAGE_ID, (await stateManager.getFullState()).stages);
+    if (unapproved) {
+      console.error(`❌ ${unapproved}`);
+      process.exit(1);
+    }
     await memoryEngine.initialize(projectId);
 
     const agent = new AutomationReviewerAgent();

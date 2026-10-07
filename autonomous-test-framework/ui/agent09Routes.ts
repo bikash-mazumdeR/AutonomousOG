@@ -29,7 +29,7 @@ import { Logger } from '../core/logger/Logger';
 import { FRAMEWORK_CONFIG } from '../config/framework.config';
 import {
   FRAMEWORK_DIR, LogStream, createAgentRunner, createLogStream, ensureStateReady,
-  registerApprovalRoutes, resolveProjectId,
+  registerApprovalRoutes, resolveProjectId, RUN_IN_PROGRESS,
 } from './agentServerKit';
 import { gmailRecipients, integrationStatus } from './integrationStatus';
 
@@ -122,6 +122,8 @@ export function registerAgent09Routes(app: Express, logger: Logger): LogStream {
 
   // ── POST /api/agent09/run ───────────────────────────────────────────────────
   app.post(`/api/${PREFIX}/run`, async (req: Request, res: Response) => {
+    // A run in flight, or waiting at its gate, is never replaced: killing it would leave its unapproved work on disk
+    if (runner.isRunning()) return res.status(409).json({ error: RUN_IN_PROGRESS });
     const projectId = resolveProjectId(req.body?.projectName as string);
 
     try {

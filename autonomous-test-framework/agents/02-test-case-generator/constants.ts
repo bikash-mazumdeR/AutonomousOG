@@ -124,7 +124,7 @@ export const TAG_PATTERN = Object.freeze({
   INTEGRATION: /^int-[a-z0-9-]+$/,
   METHOD: /^method-([a-z]+)$/,
   STATUS: /^status-(\d{3})$/,
-  TC_KEY: /^tc-\d+$/,
+  TC_KEY: /^tc-(?:[a-z0-9]+-)*\d+$/,
 });
 
 /** Tags written by the feature-file renderer that carry no generation meaning. */

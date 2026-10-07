@@ -16,6 +16,7 @@
  */
 
 import * as fs from 'fs';
+import { unapprovedInputReason } from '../../core/pipeline/upstreamApproval';
 import * as path from 'path';
 
 import { stateManager, STAGE_STATUS, APPROVAL_STATUS } from '../../core/state-manager/StateManager';
@@ -23,14 +24,14 @@ import { memoryEngine } from '../../core/project-memory/MemoryEngine';
 import { approvalGate } from '../../core/approval-gate/ApprovalGate';
 import { llmClient } from '../../core/llm/LLMClient';
 import { Logger } from '../../core/logger/Logger';
-import { FRAMEWORK_CONFIG } from '../../config/framework.config';
+import { FRAMEWORK_CONFIG, PIPELINE_STAGES } from '../../config/framework.config';
 import {
   isAutomationApproved, reviewExclusionReason, PlaywrightScriptsArtifact, AutomationTestCaseResult,
 } from '../../core/types';
 import { ClarificationStore } from '../../core/clarifications/ClarificationStore';
 import { loadAutProfile, ResolvedAutProfile } from '../../core/aut/AutProfile';
 import {
-  FRAMEWORK_ROOT, ProjectPaths, projectPaths, writeActiveProject,
+  FRAMEWORK_ROOT, ProjectPaths, projectPaths, requirementFixtureFile, writeActiveProject,
 } from '../../core/aut/projectPaths';
 
 import {
@@ -46,7 +47,7 @@ import {
   ManifestScope, findUnclaimedGeneratedFiles, readManifest, removeSupersededFiles, toRelative, writeManifest,
 } from './output/manifest';
 import { requirementScope, scopedFeatureKey, toSpecStem, featureStemsOf } from '../../core/aut/requirementScope';
-import { writeFixtureFile } from '../../core/state-manager/FixtureSync';
+import { writeRequirementFixture } from '../../core/state-manager/FixtureSync';
 import { UIScriptGenerator, pageMapFileFor } from './sub-agents/ui-script-generator';
 import { APIScriptGenerator } from './sub-agents/api-script-generator';
 import { K6ScriptGenerator } from './sub-agents/k6-script-generator';
@@ -389,6 +390,7 @@ class PlaywrightScriptGeneratorAgent {
         sourceReviewId: shared.sourceReviewId,
         profile: shared.profile,
         paths: shared.paths,
+        fixtureFile: requirementFixtureFile(shared.paths, shared.scope),
         fixtureValues: shared.fixtureValues,
         priorReviewFindings: shared.priorReviewFindings,
         chat: (messages, options) => this._chat(messages, options),
@@ -496,7 +498,7 @@ class PlaywrightScriptGeneratorAgent {
       ...files.map((file) => path.resolve(file.path)),
       ...(previous?.files || []).map((relative) => path.resolve(FRAMEWORK_ROOT, relative)),
       path.resolve(paths.manifestFile),
-      path.resolve(paths.fixtureFile),
+      path.resolve(requirementFixtureFile(paths, shared.scope)),
     ]);
     return previous;
   }
@@ -560,7 +562,8 @@ class PlaywrightScriptGeneratorAgent {
     const files = results.flatMap((r) => r.files);
     const previous = this._snapshotBeforeWriting(shared, files);
     [paths.specsDir, paths.pagesDir, paths.k6Dir, paths.fixturesDir, paths.pageMapsDir].forEach((dir) => fs.mkdirSync(dir, { recursive: true }));
-    writeFixtureFile(paths.fixtureFile, shared.fixtureValues);
+    // This requirement's own file: the project-wide fixture, which other requirements' specs read, is not written
+    writeRequirementFixture(requirementFixtureFile(paths, shared.scope), shared.fixtureValues, paths.fixtureFile);
     files.forEach((file) => fs.writeFileSync(file.path, file.content, 'utf-8'));
     const { removed, unclaimed, manifest } = this._retireOwnedFiles(shared, new Set(files.map((f) => path.resolve(f.path))));
 
@@ -743,6 +746,14 @@ if (require.main === module) {
     const opts = parseCliArgs(process.argv.slice(2));
     const projectId = resolveProjectId(opts);
     await stateManager.initialize(projectId);
+    // This process works on one run from here on, whatever other processes open meanwhile
+    await stateManager.pinRun();
+    // The stage before this one must have been approved: its output is otherwise not this stage's to use
+    const unapproved = unapprovedInputReason(PIPELINE_STAGES, STAGE_ID, (await stateManager.getFullState()).stages);
+    if (unapproved) {
+      console.error(`❌ ${unapproved}`);
+      process.exit(1);
+    }
     await memoryEngine.initialize(projectId);
 
     const reviewedTestCases = await stateManager.getPipelineArtifact('reviewedTestCases');

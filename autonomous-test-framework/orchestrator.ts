@@ -23,6 +23,7 @@ import { Logger } from './core/logger/Logger';
 import { FRAMEWORK_CONFIG, PIPELINE_STAGES } from './config/framework.config';
 import { AgentResult } from './core/types';
 import { llmClient } from './core/llm/LLMClient';
+import { unapprovedInputReason } from './core/pipeline/upstreamApproval';
 import {
   decideAfterStage, PIPELINE_OUTCOME, pipelineVerdict, PipelineVerdict, STAGE_ACTION,
 } from './core/pipeline/pipelineVerdict';
@@ -119,6 +120,8 @@ class Orchestrator {
       logger.info('Resuming existing pipeline run', { projectId: this._projectId, startStage: startFromStage });
       await stateManager.initialize(this._projectId);
     }
+    // One run for the whole pipeline: a run another process opens meanwhile must not redirect the stages
+    await stateManager.pinRun(options.runId);
     await memoryEngine.initialize(this._projectId);
 
     logger.info('Pipeline initialized', {
@@ -429,6 +432,13 @@ class Orchestrator {
 
     const state = await stateManager.getFullState();
 
+    // Input that exists is not enough: the stage that produced it must have been approved
+    const unapproved = unapprovedInputReason(PIPELINE_STAGES, stageDef.id, state.stages);
+    if (unapproved) {
+      logger.warn('Precondition not met — input not approved', { stageId: stageDef.id, reason: unapproved });
+      return false;
+    }
+
     for (const inputKey of stageDef.inputs) {
       if (inputKey === 'requirements') continue; // Special case — provided by user
       if (!(state.pipeline as any)[inputKey]) {
@@ -568,6 +578,7 @@ if (require.main === module) {
     format:           opts.format       || 'text',
     resume:           Boolean(opts.resume),
     newRun:           Boolean(opts['new-run'] || opts.newRun),
+    runId:            typeof opts.run === 'string' ? opts.run : undefined,
   }).then((verdict) => {
     // The exit code carries the verdict: zero only when every stage was approved and every test passed
     process.exit(verdict.exitCode);

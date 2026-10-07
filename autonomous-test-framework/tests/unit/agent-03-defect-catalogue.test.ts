@@ -111,7 +111,12 @@ describe('Agent 03 on the real Nexolvi suites (frozen, secrets redacted)', () =>
     const analysis = JSON.parse(fs.readFileSync(path.join(root, 'agent02', feature, 'analysis.json'), 'utf-8'));
     const result = review(testCases, analysis);
     const perTestCase = result.annotations.filter((a: any) => !String(a.tcKey).startsWith('FEATURE-'));
-    expect(perTestCase.map(describeFinding)).toEqual([]);
+    // One finding is expected and true. The profile analysis holds `{{newPasswordPlaceholder}}`-style tokens where the
+    // requirement gives the placeholder texts of the password fields (the name-based secret heuristic of the analysis
+    // replaced them), so a test case that states those texts states values its story no longer contains.
+    const unfounded = perTestCase.filter((a: any) => /which the cited .* do not contain/.test(a.finding));
+    expect(unfounded).toHaveLength(feature === 'profile' ? 1 : 0);
+    expect(perTestCase.filter((a: any) => !unfounded.includes(a)).map(describeFinding)).toEqual([]);
     expect(result.decision).not.toBe('REJECT');
   });
 });

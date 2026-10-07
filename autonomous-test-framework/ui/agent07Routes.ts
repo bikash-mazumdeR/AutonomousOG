@@ -26,11 +26,13 @@ import { createNdjsonTailer } from '../core/reporters/progressTail';
 import { revertHeals } from '../core/auto-healer/applyHeals';
 import { HEAL_STATUS } from '../core/auto-healer/constants';
 import { HealProposal } from '../core/auto-healer/types';
-import { toHealingPatches, withoutHeals, healsRecordedIn } from '../agents/07-test-runner/healing';
+import {
+  toHealingPatches, withoutHeals, healsRecordedIn, pendingHeals, withApprovedHeals,
+} from '../agents/07-test-runner/healing';
 import { FRAMEWORK_CONFIG } from '../config/framework.config';
 import {
   FRAMEWORK_DIR, LogStream, createAgentRunner, createLogStream, ensureStateReady, isInside,
-  registerApprovalRoutes, resolveAllowedPath, resolveProjectId,
+  registerApprovalRoutes, resolveAllowedPath, resolveProjectId, RUN_IN_PROGRESS,
 } from './agentServerKit';
 
 const STAGE_ID = '07-test-runner';
@@ -183,6 +185,8 @@ export function registerAgent07Routes(app: Express, logger: Logger): LogStream {
 
   // ── POST /api/agent07/run ───────────────────────────────────────────────────
   app.post(`/api/${PREFIX}/run`, async (req: Request, res: Response) => {
+    // A run in flight, or waiting at its gate, is never replaced: killing it would leave its unapproved work on disk
+    if (runner.isRunning()) return res.status(409).json({ error: RUN_IN_PROGRESS });
     const projectId = resolveProjectId(req.body?.projectName as string);
     const requested = String(req.body?.mode || 'FULL').toUpperCase();
     const mode = RUN_MODES.includes(requested) ? requested : 'FULL';
@@ -296,6 +300,24 @@ export function registerAgent07Routes(app: Express, logger: Logger): LogStream {
     }
   });
 
-  registerApprovalRoutes(app, { prefix: PREFIX, stageId: STAGE_ID, logger });
+  // The agent settles its heals after its gate. When the decision arrives with no agent alive, the same is done here:
+  // an approval lets the verified heals count as passed, a rejection puts the healed test bodies back.
+  const settleHeals = async (approved: boolean): Promise<void> => {
+    const results = await stateManager.getPipelineArtifact('executionResults');
+    if (pendingHeals(results).length === 0) return;
+    if (!approved) revertHeals(healedProposals(results));
+    const settled = approved ? withApprovedHeals(results) : withoutHeals(results);
+    await stateManager.update((state: any) => {
+      state.pipeline.executionResults = settled;
+      if (!approved) state.pipeline.healingPatches = toHealingPatches([]);
+      if (state.stages[STAGE_ID]?.output) state.stages[STAGE_ID].output = settled;
+      return state;
+    });
+    logger.info('Heals settled from the console', { approved, tcKeys: pendingHeals(results) });
+  };
+
+  registerApprovalRoutes(app, {
+    prefix: PREFIX, stageId: STAGE_ID, logger, onDirectDecision: settleHeals,
+  });
   return logStream;
 }

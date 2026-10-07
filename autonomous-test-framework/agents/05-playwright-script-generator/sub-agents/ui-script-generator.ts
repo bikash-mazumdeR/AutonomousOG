@@ -329,7 +329,7 @@ export class UIScriptGenerator {
       sourceReviewId: ctx.sourceReviewId,
       pageObject,
       pomImport: importPath(ctx.paths.specsDir, pomPath),
-      fixtureImport: importPath(ctx.paths.specsDir, ctx.paths.fixtureFile),
+      fixtureImport: importPath(ctx.paths.specsDir, ctx.fixtureFile || ctx.paths.fixtureFile),
       envImport: importPath(ctx.paths.specsDir, FRAMEWORK_ENV_HELPER),
       storageImport: importPath(ctx.paths.specsDir, FRAMEWORK_STORAGE_HELPER),
       fixtureFilesImport: importPath(ctx.paths.specsDir, FRAMEWORK_FIXTURE_FILES_HELPER),

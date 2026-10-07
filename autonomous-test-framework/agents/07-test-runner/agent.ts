@@ -9,6 +9,7 @@
  */
 
 import path from 'path';
+import { unapprovedInputReason } from '../../core/pipeline/upstreamApproval';
 import fs from 'fs';
 import { execSync, spawn } from 'child_process';
 
@@ -17,13 +18,13 @@ import { projectPaths } from '../../core/aut/projectPaths';
 import { memoryEngine } from '../../core/project-memory/MemoryEngine';
 import { approvalGate } from '../../core/approval-gate/ApprovalGate';
 import { Logger } from '../../core/logger/Logger';
-import { FRAMEWORK_CONFIG } from '../../config/framework.config';
+import { FRAMEWORK_CONFIG, PIPELINE_STAGES } from '../../config/framework.config';
 import { LATEST_PROJECT_SQL } from '../../core/state-manager/projectResolver';
 import { HEAL_LIMITS, HEAL_STATUS } from '../../core/auto-healer/constants';
 import { applyProposals, recordVerifiedHeals, revertHeals } from '../../core/auto-healer/applyHeals';
 import { buildHealDeps } from './healDeps';
 import {
-  buildVerifyArgs, failuresFromResults, healingEnabled, settleVerification, startLiveHealing, healsRecordedIn, toHealingPatches, pendingHeals, withApprovedHeals, withHealing, withoutHeals,
+  buildVerifyArgs, failuresFromResults, healingEnabled, settleVerification, startLiveHealing, healsRecordedIn, settleControl, toHealingPatches, pendingHeals, withApprovedHeals, withHealing, withoutHeals,
 } from './healing';
 import {
   ExpectedTest, missingTests, reportLevelErrors, RUN_STATUS, runVerdict, UNTRUSTED_RUN,
@@ -55,6 +56,8 @@ const PLAYWRIGHT_CLI = require.resolve('@playwright/test/cli');
 /** Where the run that re-checks healed tests reports, apart from the main run's reports. */
 const HEAL_VERIFY_DIR = path.join(REPORTS_DIR, 'heal-verify');
 const HEAL_VERIFY_REPORT = path.join(HEAL_VERIFY_DIR, 'results.json');
+/** Report of the control run: the failing tests once more, unchanged, before any heal is written. */
+const HEAL_CONTROL_REPORT = path.join(HEAL_VERIFY_DIR, 'control-results.json');
 
 /** Stage whose specs a heal patches; it is told when its output needed healing. */
 const SCRIPT_GENERATOR_STAGE = '05-playwright-script-generator';
@@ -384,6 +387,7 @@ class TestRunnerAgent {
         .filter((failure) => fs.existsSync(failure.specFile))
         .forEach((failure) => healing.session.offer(failure));
       const proposals = await healing.session.settle(HEAL_LIMITS.SETTLE_BUDGET_MS);
+      await this._controlRun(proposals, env, input.playwrightConfig);
       applied = applyProposals(proposals);
       if (applied.length > 0) await this._verifyHeals(applied, env, input.playwrightConfig);
       this._heals = proposals;
@@ -413,6 +417,29 @@ class TestRunnerAgent {
       action: 'APPLY_HEALING_PATTERNS',
       addedAt: new Date().toISOString(),
     });
+  }
+
+  /**
+   * Runs the tests that have a proposed heal once more, unchanged and on their own, before anything is written. A
+   * test that passes this way is not healed (see settleControl).
+   * @private
+   */
+  async _controlRun(proposals: any, env: any, configFile: any) {
+    const proposed = proposals.filter((heal: any) => heal.status === HEAL_STATUS.PROPOSED && heal.diff);
+    if (proposed.length === 0) return;
+    const args = buildVerifyArgs(proposed, {
+      workers: FRAMEWORK_CONFIG.playwright.workers,
+      timeout: FRAMEWORK_CONFIG.playwright.timeout,
+      headless: FRAMEWORK_CONFIG.playwright.headless,
+      outputDir: path.join(HEAL_VERIFY_DIR, 'control-attachments'),
+      configFile,
+    });
+    const controlEnv = { ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: HEAL_CONTROL_REPORT, ARIA_PROGRESS_FILE: '' };
+    fs.rmSync(HEAL_CONTROL_REPORT, { force: true });
+    const run = await this._runPlaywright(args, controlEnv, HEAL_CONTROL_REPORT);
+    settleControl(proposed, fs.existsSync(HEAL_CONTROL_REPORT) ? this._parsePlaywrightJSON(run).tests : []);
+    const unchanged = proposed.filter((heal: any) => heal.status === HEAL_STATUS.PASSES_UNCHANGED).map((heal: any) => heal.tcKey);
+    if (unchanged.length > 0) this._logger.warn('Not healed: these tests pass unchanged when run alone', { tcKeys: unchanged });
   }
 
   /**
@@ -829,7 +856,7 @@ class TestRunnerAgent {
     if (annot) return annot.description;
 
     if (!title || typeof title !== 'string') return null;
-    const match = title.match(/TC-\d{3}/);
+    const match = title.match(/TC-(?:[A-Z0-9]+-)*\d{3,}/);
     return match ? match[0] : null;
   }
 
@@ -1157,6 +1184,14 @@ if (require.main === module) {
     const mode = resolveMode(cliOpts);
 
     await stateManager.initialize(projectId);
+    // This process works on one run from here on, whatever other processes open meanwhile
+    await stateManager.pinRun();
+    // The stage before this one must have been approved: its output is otherwise not this stage's to use
+    const unapproved = unapprovedInputReason(PIPELINE_STAGES, STAGE_ID, (await stateManager.getFullState()).stages);
+    if (unapproved) {
+      console.error(`❌ ${unapproved}`);
+      process.exit(1);
+    }
     await memoryEngine.initialize(projectId);
 
     const agent = new TestRunnerAgent();

@@ -26,7 +26,7 @@ import type {
 const PROGRESS_FILE_ENV = 'ARIA_PROGRESS_FILE';
 
 /** Matches the `TC-123` convention used across generated specs. */
-const TC_KEY_PATTERN = /TC-\d{3}/;
+const TC_KEY_PATTERN = /TC-(?:[A-Z0-9]+-)*\d{3,}/;
 
 /** Annotation Agent 05 writes onto generated tests. */
 const TC_KEY_ANNOTATION = 'TC Key';

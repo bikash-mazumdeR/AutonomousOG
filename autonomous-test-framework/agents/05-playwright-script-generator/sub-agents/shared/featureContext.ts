@@ -29,6 +29,8 @@ export interface FeatureGenerationContext {
   sourceReviewId: string | null;
   profile: ResolvedAutProfile;
   paths: ProjectPaths;
+  /** The fixture file of this requirement, which its specs import; the project-wide file when none is given. */
+  fixtureFile?: string;
   fixtureValues: Record<string, unknown>;
   priorReviewFindings: Array<{ ruleId: string; message: string }>;
   chat: ChatFn;

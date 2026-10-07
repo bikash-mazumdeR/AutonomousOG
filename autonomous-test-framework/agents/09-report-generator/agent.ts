@@ -391,6 +391,8 @@ if (require.main === module) {
     } catch {}
 
     await stateManager.initialize(projectId);
+    // This process works on one run from here on, whatever other processes open meanwhile
+    await stateManager.pinRun();
     await memoryEngine.initialize(projectId);
     const agent = new ReportGeneratorAgent();
     let executionResults = await stateManager.getPipelineArtifact('executionResults');

@@ -69,6 +69,34 @@ class TestDataGeneratorAgent {
   // ── Entry Point ──────────────────────────────────────────────────────────
 
   /**
+   * Resolves the test data of the reviewed test cases and stores it, with no stage of its own: no stage status, no
+   * approval gate. Test data is not a separate step any more — it follows from the test cases, so it is resolved
+   * whenever they are reviewed or edited, and what stays unresolved is asked through the same clarifications as before.
+   * The project-wide fixture file is not written: each requirement's specs read the fixture the script generator writes.
+   * @param {Object} input
+   * @param {Object} input.reviewedTestCases    - The reviewed test cases
+   * @param {Object} input.analyzedRequirements - Output of Agent 01
+   * @param {Object} [input.previousTestData]   - The test data resolved before (overrides of unchanged test cases are kept)
+   * @returns {Promise<any>} The testData artifact, as stored
+   */
+  async resolveForReview(input: any): Promise<any> {
+    if (!input.reviewedTestCases) throw new Error('reviewedTestCases not found: there is nothing to resolve test data for.');
+    const memoryContext = await memoryEngine.getContextForStage(STAGE_ID, stateManager.getProjectId());
+    const store = await this._clarificationStore();
+    const output = this._generate(input, memoryContext, store);
+    await this._persistPatternsToMemory(output.manifest.perTCData);
+    await stateManager.setPipelineArtifact('testData', output);
+    this._saveToDisk(output.manifest, output.enrichedZephyrExport.testCases, false);
+    const { manifest } = output;
+    this._logger.info('Test data resolved with the review', {
+      resolved: manifest.resolvedCount, unresolved: manifest.unresolvedCount, pendingClarifications: manifest.pendingClarifications.length,
+    });
+    return output;
+  }
+
+  /**
+   * Runs test data resolution as a stage of its own, with a gate. Kept for the stand-alone agent; the pipeline resolves
+   * test data with the review (resolveForReview).
    * @param {Object} input
    * @param {Object} input.reviewedTestCases    - Output of Agent 03
    * @param {Object} input.analyzedRequirements - Output of Agent 01
@@ -84,7 +112,7 @@ class TestDataGeneratorAgent {
     }
 
     try {
-      const memoryContext = await memoryEngine.getContextForStage(STAGE_ID);
+      const memoryContext = await memoryEngine.getContextForStage(STAGE_ID, stateManager.getProjectId());
       await stateManager.markStageRunning(STAGE_ID);
 
       const store = await this._clarificationStore();
@@ -543,7 +571,7 @@ class TestDataGeneratorAgent {
   }
 
   /** @private */
-  _saveToDisk(manifest: any, enrichedTestCases: any[]): void {
+  _saveToDisk(manifest: any, enrichedTestCases: any[], syncProjectFixture = true): void {
     const outDir = path.resolve(__dirname, '../../reports/json');
     if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
 
@@ -562,11 +590,28 @@ class TestDataGeneratorAgent {
     // Flat key-value fixture for Playwright, written inside the project's own generated-test root,
     // which is where its specs import it from. syncFixturesFileFromTestData is the single writer of
     // that file and merges, so another requirement's keys survive this run.
+    if (!syncProjectFixture) return;
     const { fixturesDir, fixtureFile } = projectPaths(stateManager.getProjectId());
     const flatTestData = syncFixturesFileFromTestData(manifest, undefined, fixtureFile);
 
     this._logger.info('Test data saved to disk (flat fixtures synced)', { outDir, fixturesDir, keysCount: Object.keys(flatTestData).length });
   }
+}
+
+/**
+ * Resolves test data for the reviewed test cases the run holds now. Called when a review completes and after each
+ * review edit, so the data always describes the test cases as they are.
+ * @param {any} reviewedTestCases - The reviewedTestCases artifact as just stored
+ * @returns {Promise<{ unresolved: string[] }>} One line per placeholder that still has no value
+ */
+export async function refreshTestData(reviewedTestCases: any): Promise<{ unresolved: string[] }> {
+  const [analyzedRequirements, previousTestData] = await Promise.all([
+    stateManager.getPipelineArtifact('analyzedRequirements'), stateManager.getPipelineArtifact('testData'),
+  ]);
+  const { manifest } = await new TestDataGeneratorAgent().resolveForReview({ reviewedTestCases, analyzedRequirements, previousTestData });
+  return {
+    unresolved: (manifest.unresolvedPlaceholders || []).map((u: any) => `${u.tcKey} step ${u.stepIndex}: ${u.placeholder} — ${u.reason}`),
+  };
 }
 
 // ─── Export & CLI ─────────────────────────────────────────────────────────────
@@ -606,6 +651,8 @@ if (require.main === module) {
     activeProjectId = activeProjectId || FRAMEWORK_CONFIG.projectId;
 
     await stateManager.initialize(activeProjectId);
+    // This process works on one run from here on, whatever other processes open meanwhile
+    await stateManager.pinRun();
     await memoryEngine.initialize(activeProjectId);
 
     const agent = new TestDataGeneratorAgent();

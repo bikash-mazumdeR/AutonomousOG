@@ -38,9 +38,7 @@ You NEVER guess. You ALWAYS ask when uncertain. You NEVER hallucinate.
     │    ↓ ⏸️ HUMAN APPROVAL GATE                         │
     │  [02] Test Case Generator                           │
     │    ↓ ⏸️ HUMAN APPROVAL GATE                         │
-    │  [03] Test Case Reviewer                            │
-    │    ↓ ⏸️ HUMAN APPROVAL GATE                         │
-    │  [04] Test Data Generator                           │
+    │  [03] Test Case Reviewer + Test Data resolution     │
     │    ↓ ⏸️ HUMAN APPROVAL GATE                         │
     │  [05] Playwright Script Generator                   │
     │    ↓ ⏸️ HUMAN APPROVAL GATE                         │
@@ -139,7 +137,7 @@ autonomous-test-framework/
 │   │   └── prompts/                   ← LLM prompt templates
 │   ├── 02-test-case-generator/
 │   ├── 03-test-case-reviewer/
-│   ├── 04-test-data-generator/
+│   ├── 04-test-data-generator/            ← Engine only: runs with stage 03 and after each review edit, no stage or gate
 │   ├── 05-playwright-script-generator/
 │   ├── 06-automation-reviewer/
 │   ├── 07-test-runner/

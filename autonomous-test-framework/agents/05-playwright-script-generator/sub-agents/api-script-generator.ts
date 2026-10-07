@@ -31,7 +31,7 @@ export class APIScriptGenerator {
       projectSlug: ctx.projectSlug,
       featureId: ctx.featureId,
       sourceReviewId: ctx.sourceReviewId,
-      fixtureImport: importPath(ctx.paths.specsDir, ctx.paths.fixtureFile),
+      fixtureImport: importPath(ctx.paths.specsDir, ctx.fixtureFile || ctx.paths.fixtureFile),
       envImport: importPath(ctx.paths.specsDir, FRAMEWORK_ENV_HELPER),
       authHeaderEnv: ctx.profile.api?.authHeaderEnv,
       basePathEnv: ctx.profile.api?.basePathEnv,

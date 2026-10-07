@@ -353,9 +353,10 @@ export class MemoryEngine {
    * @param {string} question - Original question text
    * @param {string} answer - Human's answer
    * @param {string} stageId - Which stage asked
+   * @param {string} [projectId] - The application the answer is about; an answer is shown only to that project's stages
    * @returns {Promise<void>}
    */
-  async recordClarification(question: string, answer: string, stageId: string): Promise<void> {
+  async recordClarification(question: string, answer: string, stageId: string, projectId?: string): Promise<void> {
     await this._mutex.runExclusive(async () => {
       const memory = await this._readFromStorage();
       (memory.globalLearnings.resolvedClarifications as any[]).push({
@@ -363,6 +364,7 @@ export class MemoryEngine {
         question,
         answer,
         stageId,
+        ...(projectId ? { projectId } : {}),
         resolvedAt: new Date().toISOString(),
       });
 
@@ -506,10 +508,14 @@ export class MemoryEngine {
    * Returns full memory summary for a given stage's context.
    * Used by agents to load their context before executing.
    * @param {string} stageId - Agent stage identifier
+   * @param {string} [projectId] - The project the stage is working on. Answers recorded for another project are left
+   *   out: what was clarified about one application says nothing about the next. Answers recorded before projects were
+   *   tracked carry none and are still included.
    * @returns {Promise<Object>} Contextual memory snapshot
    */
-  async getContextForStage(stageId: string): Promise<any> {
+  async getContextForStage(stageId: string, projectId?: string): Promise<any> {
     const memory = await this._readFromStorage();
+    const ownProject = (entry: any): boolean => !projectId || !entry.projectId || String(entry.projectId).toLowerCase() === projectId.toLowerCase();
     return {
       improvementRules: (memory.improvementRules as any[]).filter(
         (r) => r.appliesTo === stageId || r.appliesTo === 'ALL',
@@ -517,8 +523,8 @@ export class MemoryEngine {
       rejectionFeedback: (memory.globalLearnings.approvalFeedback as any[])
         .filter((f) => f.stageId === stageId && f.status === 'REJECTED')
         .slice(-20),
-      // Answers are shared: a detail clarified for one stage is valid for every stage.
-      resolvedClarifications: (memory.globalLearnings.resolvedClarifications as any[]).slice(-50),
+      // Answers are shared between stages — a detail clarified for one is valid for every stage — but not between projects
+      resolvedClarifications: (memory.globalLearnings.resolvedClarifications as any[]).filter(ownProject).slice(-50),
       healingStrategies: (memory.globalLearnings.healingStrategies as any[]).slice(0, 20),
       lastCycle: memory.cycles[0] || null,
       metrics: memory.metrics,

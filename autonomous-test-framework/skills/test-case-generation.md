@@ -40,13 +40,13 @@ Return ONLY Scenario blocks (plus optional `# UNCOVERED` lines, see §4). Do not
 
 ```
 @positive @ac-1 @smoke @functional
-Scenario: Login with valid credentials opens the inventory page
+Scenario: Login with valid credentials opens the home page
   Given the user is on the login page
   Then the Username and Password inputs and the Login button are displayed
   When the user enters a valid username and password and clicks Login
   And with test data "{{validPassword}}"
-  Then the URL is "/inventory.html"
-  And the product list is displayed
+  Then the URL is "/home"
+  And the welcome heading is displayed
 ```
 
 Every scenario is a sequence of **step blocks**. Each step block has these lines, in order:

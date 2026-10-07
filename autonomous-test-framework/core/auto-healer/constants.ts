@@ -29,6 +29,8 @@ export const HEAL_STATUS = Object.freeze({
   CHANGES_ASSERTION: 'CHANGES_ASSERTION',
   /** The replacement brings in something the review rules forbid in a test (forced click, direct locator, sleep…); never written. */
   BREAKS_RULE: 'BREAKS_RULE',
+  /** The unchanged test passed when run on its own: the failure came from load, shared state or timing, so nothing is healed. */
+  PASSES_UNCHANGED: 'PASSES_UNCHANGED',
   /** No strategy produced a change. */
   NO_FIX: 'NO_FIX',
   /** Nothing in a test body can fix this failure (environment error, no test case key, failure outside the body). */

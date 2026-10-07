@@ -57,6 +57,22 @@ export function toProjectSlug(projectId: string): string {
  * @param {string} projectId
  * @returns {ProjectPaths}
  */
+/** Suffix of a requirement's own fixture file. */
+const REQUIREMENT_FIXTURE_SUFFIX = '.data.json';
+
+/**
+ * The fixture file of one requirement. Each requirement's specs read their own file, so generating one requirement
+ * cannot change a value another requirement's approved tests depend on. The project-wide `fixtureFile` stays for
+ * specs generated before requirements had files of their own.
+ * @param {ProjectPaths} paths
+ * @param {string} scope - The requirement's scope, from requirementScope()
+ * @returns {string} Absolute path, e.g. tests/projects/<slug>/fixtures/profile.data.json
+ */
+export function requirementFixtureFile(paths: ProjectPaths, scope: string): string {
+  const name = String(scope || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'requirement';
+  return path.join(paths.fixturesDir, `${name}${REQUIREMENT_FIXTURE_SUFFIX}`);
+}
+
 export function projectPaths(projectId: string): ProjectPaths {
   const slug = toProjectSlug(projectId);
   const configDir = path.join(PROJECTS_CONFIG_ROOT, slug);

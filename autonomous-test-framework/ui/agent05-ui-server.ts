@@ -3,7 +3,7 @@ import { bindHost } from '../core/net/bindHost';
 import { spawn, ChildProcess } from 'child_process';
 import { stateManager } from '../core/state-manager/StateManager';
 import { registerPipelineRoutes } from './pipelineRoutes';
-import { onlyArgument, unapprovedOnlyKeys } from './agentServerKit';
+import { onlyArgument, RUN_IN_PROGRESS, unapprovedOnlyKeys } from './agentServerKit';
 import { registerPromptTraceRoutes } from './promptTraceRoutes';
 import { llmClient } from '../core/llm/LLMClient';
 import { memoryEngine } from '../core/project-memory/MemoryEngine';
@@ -131,11 +131,10 @@ app.post('/api/agent05/run', async (req: Request, res: Response) => {
     return;
   }
 
+  // A run in flight, or waiting at its gate, is never replaced: its files are on disk and not yet approved
   if (activeProcess) {
-    logger.info('Killing existing Agent 05 process to start a new run');
-    activeProcess.removeAllListeners('close');
-    activeProcess.kill('SIGKILL');
-    activeProcess = null;
+    res.status(409).json({ error: RUN_IN_PROGRESS });
+    return;
   }
 
   let projectName = (req.body?.projectName as string || '').trim();

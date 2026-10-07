@@ -21,7 +21,7 @@ import { llmClient } from '../core/llm/LLMClient';
 import { Logger } from '../core/logger/Logger';
 import {
   FRAMEWORK_DIR, LogStream, createAgentRunner, createLogStream, ensureStateReady,
-  registerApprovalRoutes, resolveProjectId,
+  registerApprovalRoutes, resolveProjectId, RUN_IN_PROGRESS,
 } from './agentServerKit';
 import { createProgressTailer, readProgressSnapshot } from './agent07Routes';
 
@@ -107,6 +107,8 @@ export function registerAgent11Routes(app: Express, logger: Logger): LogStream {
 
   // ── POST /api/agent11/run ───────────────────────────────────────────────────
   app.post(`/api/${PREFIX}/run`, async (req: Request, res: Response) => {
+    // A run in flight, or waiting at its gate, is never replaced: killing it would leave its unapproved work on disk
+    if (runner.isRunning()) return res.status(409).json({ error: RUN_IN_PROGRESS });
     const projectId = resolveProjectId(req.body?.projectName as string);
 
     try {

@@ -21,7 +21,7 @@ import { llmClient } from '../core/llm/LLMClient';
 import { Logger } from '../core/logger/Logger';
 import {
   FRAMEWORK_DIR, LogStream, createAgentRunner, createLogStream, ensureStateReady,
-  registerApprovalRoutes, resolveAllowedPath, resolveProjectId,
+  registerApprovalRoutes, resolveAllowedPath, resolveProjectId, RUN_IN_PROGRESS,
 } from './agentServerKit';
 
 const STAGE_ID = '06-automation-reviewer';
@@ -117,6 +117,8 @@ export function registerAgent06Routes(app: Express, logger: Logger): LogStream {
 
   // ── POST /api/agent06/run ───────────────────────────────────────────────────
   app.post(`/api/${PREFIX}/run`, async (req: Request, res: Response) => {
+    // A run in flight, or waiting at its gate, is never replaced: killing it would leave its unapproved work on disk
+    if (runner.isRunning()) return res.status(409).json({ error: RUN_IN_PROGRESS });
     const projectId = resolveProjectId(req.body?.projectName as string);
     try {
       await ensureStateReady(projectId);
