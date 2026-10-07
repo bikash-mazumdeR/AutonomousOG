@@ -7,7 +7,7 @@
 import * as path from 'path';
 import { HEAL_STATUS } from '../../core/auto-healer/constants';
 import { HealingSession } from '../../core/auto-healer/HealingSession';
-import { assertionClaims, changesAssertions } from '../../core/auto-healer/assertionGuard';
+import { assertionStatements, changesAssertions } from '../../core/auto-healer/assertionGuard';
 import { applyProposals, recordVerifiedHeals, revertHeals } from '../../core/auto-healer/applyHeals';
 import { historicalFixes, pageObjectContext } from '../../core/auto-healer/llmHealer';
 import { failingLocator, proposeByRules } from '../../core/auto-healer/strategies';
@@ -118,16 +118,17 @@ describe('healing engine — rule strategies', () => {
 });
 
 describe('healing engine — what a heal may not change', () => {
-  it('reads what a body asserts without the subject it asserts it about', () => {
-    expect(assertionClaims(BODY_1)).toEqual(["toHaveText('Saved')"]);
-    expect(assertionClaims("\n await expect(page).not.toHaveURL('/login');\n await expect.poll(() => read()).toBe(3);\n await page.click();\n"))
-      .toEqual(["not.toHaveURL('/login')", 'toBe(3)']);
-    expect(assertionClaims('await expect(x.toBeVisible(;')).toBeNull();
+  it('reads what a body asserts as whole statements, subject included', () => {
+    expect(assertionStatements(BODY_1)).toEqual(["await expect(featurePage.toast).toHaveText('Saved');"]);
+    expect(assertionStatements("\n await expect(page).not.toHaveURL('/login');\n await expect.poll(() => read()).toBe(3);\n await page.click();\n"))
+      .toEqual(["await expect(page).not.toHaveURL('/login');", 'await expect.poll(() => read()).toBe(3);']);
+    expect(assertionStatements('await expect(x.toBeVisible(;')).toBeNull();
   });
 
-  it('accepts another locator or another way to the state, and rejects another matcher or expected value', () => {
+  it('accepts another way to the state, and rejects another subject, matcher or expected value', () => {
     expect(changesAssertions(BODY_1, HEALED_BODY_1)).toBe(false);
-    expect(changesAssertions(BODY_1, BODY_1.replace('featurePage.toast', 'featurePage.statusToast'))).toBe(false);
+    // The expected outcome often lives in the subject, so asserting on another element is another claim
+    expect(changesAssertions(BODY_1, BODY_1.replace('featurePage.toast', 'featurePage.statusToast'))).toBe(true);
     expect(changesAssertions(BODY_1, BODY_1.replace("'Saved'", "'Save failed'"))).toBe(true);
     expect(changesAssertions(BODY_1, BODY_1.replace('toHaveText', 'toContainText'))).toBe(true);
     expect(changesAssertions(BODY_1, `${BODY_1}  await expect(featurePage.toast).toBeVisible();\n  `)).toBe(true);

@@ -449,7 +449,8 @@
       rate.style.fontSize = '24px';
       rate.className = 'verdict-grade ' + (s.passRate >= 90 ? 'grade-a' : s.passRate >= 75 ? 'grade-b' : s.passRate >= 60 ? 'grade-c' : 'grade-f');
 
-      const healedNote = s.healed > 0 ? ` · ${s.healed} healed` : '';
+      const healedNote = s.healed > 0 ? ` · ${s.healed} healed`
+        : (s.healedPendingApproval > 0 ? ` · ${s.healedPendingApproval} of them healed, counted as failed until approved` : '');
       document.getElementById('verdictHeadline').textContent =
         (s.failed > 0 ? `${s.failed} test(s) failed` : 'All tests passed') + healedNote;
       document.getElementById('verdictSub').textContent =

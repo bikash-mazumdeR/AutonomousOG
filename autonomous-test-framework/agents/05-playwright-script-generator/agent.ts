@@ -47,10 +47,11 @@ import {
 } from './output/manifest';
 import { requirementScope, scopedFeatureKey, toSpecStem, featureStemsOf } from '../../core/aut/requirementScope';
 import { writeFixtureFile } from '../../core/state-manager/FixtureSync';
-import { UIScriptGenerator } from './sub-agents/ui-script-generator';
+import { UIScriptGenerator, pageMapFileFor } from './sub-agents/ui-script-generator';
 import { APIScriptGenerator } from './sub-agents/api-script-generator';
 import { K6ScriptGenerator } from './sub-agents/k6-script-generator';
-import { FeatureGenerationContext, FeatureGenerationResult } from './sub-agents/shared/featureContext';
+import { FeatureGenerationContext, FeatureGenerationResult, ScopedRegeneration } from './sub-agents/shared/featureContext';
+import { testCaseFingerprint } from './generation/testReuse';
 import { writeBackClarifications } from './clarifications/writeBack';
 import { buildStagePromptTrace, TraceRecorder } from '../../core/llm/stagePromptTrace';
 import { savePromptTrace } from '../../core/state-manager/promptTraceStore';
@@ -60,6 +61,7 @@ import {
   agentSecrets, redactMessages, secretBindingsOf, withholdLeakingResults,
 } from './secrets/secretGuard';
 import { FileSnapshot, runBlockers } from './output/runGuard';
+import { statePath } from '../../core/state-manager/statePaths';
 import {
   PromptVersion, loadDiscoveryPrompt, loadGenerationPrompt, promptVersion,
 } from './sub-agents/shared/generation-utils';
@@ -97,6 +99,12 @@ interface SharedGeneration {
   priorReviewFindings: Array<{ ruleId: string; message: string }>;
   /** The prompts this run uses, per mode, so every output can be traced to the prompt that produced it. */
   promptVersions: Record<string, PromptVersion>;
+  /** Test cases to regenerate (--only); the generated code of the others is reused. Empty: regenerate everything. */
+  only: string[];
+  /** What each test case is generated from, by key: its content and the prompt of its mode. */
+  fingerprints: Map<string, string>;
+  /** This requirement's manifest entry as the previous run left it. */
+  previousScope?: ManifestScope;
 }
 
 /**
@@ -114,6 +122,38 @@ function promptVersionsFor(testCases: AutomationTestCase[], learningsDir: string
 }
 
 const isApproved = (tc: any) => isAutomationApproved(tc);
+
+/**
+ * The test case keys of the --only option: a comma-separated string or a list, trimmed and without repeats.
+ * @param {unknown} value
+ * @returns {string[]} Empty when the option is absent, which regenerates every test case
+ */
+export function parseOnlyOption(value: unknown): string[] {
+  if (value === undefined || value === null || value === false) return [];
+  if (value === true) throw new Error('--only needs the test case keys to regenerate, e.g. --only=TC-004,TC-023.');
+  const keys = (Array.isArray(value) ? value : String(value).split(',')).map((key) => String(key).trim()).filter(Boolean);
+  return [...new Set(keys)];
+}
+
+/**
+ * Refuses a scoped run that names a test case it could not regenerate, before anything is started.
+ * @param {string[]} only - Keys named by --only
+ * @param {any[]} reviewed - Agent 03 test cases
+ * @throws {Error} Naming every key that is unknown or not approved for automation
+ */
+export function assertOnlyKeys(only: string[], reviewed: any[]): void {
+  const byKey = new Map(reviewed.map((tc) => [String(tc.key), tc]));
+  const unknown = only.filter((key) => !byKey.has(key));
+  const notApproved = only.filter((key) => byKey.has(key) && !isApproved(byKey.get(key)));
+  if (unknown.length === 0 && notApproved.length === 0) return;
+  const approved = reviewed.filter(isApproved).map((tc) => String(tc.key)).sort();
+  throw new Error([
+    '--only can regenerate approved test cases only.',
+    ...(unknown.length > 0 ? [`Unknown: ${unknown.join(', ')}.`] : []),
+    ...(notApproved.length > 0 ? [`Not approved for automation: ${notApproved.join(', ')}.`] : []),
+    `Approved: ${approved.join(', ') || 'none'}.`,
+  ].join(' '));
+}
 
 const PLACEHOLDER = /\{\{[a-zA-Z][a-zA-Z0-9]*\}\}/;
 
@@ -140,6 +180,9 @@ export function attachTestData(reviewed: any[], enriched: any[]): { testCases: a
   return { testCases, missingData };
 }
 const byKey = (a: any, b: any) => String(a.key).localeCompare(String(b.key));
+
+/** Where a run's file snapshot is kept until its gate is settled, one per project. */
+const snapshotJournalFor = (projectId: string): string => statePath('pending', `agent05-files-${projectPaths(projectId).slug}.json`);
 
 /**
  * @class PlaywrightScriptGeneratorAgent
@@ -174,12 +217,19 @@ class PlaywrightScriptGeneratorAgent {
   /**
    * Main execution entrypoint.
    * @param {Object} input - Pipeline artifacts (reviewedTestCases, testData, optional projectId/reviewedScripts/playwrightScripts)
+   *   and options (specName, authenticate, only: the test case keys to regenerate while the others are reused)
    * @returns {Promise<any>} AgentResult
    */
   async run(input: any): Promise<any> {
     const startMs = Date.now();
+    // Checked before the stage is touched: a mistyped key must not leave an approved stage marked as failed
+    const only = parseOnlyOption(input.only);
+    assertOnlyKeys(only, input.reviewedTestCases?.reviewedZephyrExport?.testCases || []);
     this._logger.stage('START', STAGE_ID);
     try {
+      const journal = snapshotJournalFor(input.projectId || (stateManager as any)._projectId || FRAMEWORK_CONFIG.projectId);
+      // Before the stage is marked running, which takes its approval back: an approval is what tells this apart
+      await this._recoverInterruptedRun(journal);
       await stateManager.markStageRunning(STAGE_ID);
       llmClient.resetStageFallback(STAGE_ID);
       llmClient.clearCallTraces();
@@ -188,7 +238,7 @@ class PlaywrightScriptGeneratorAgent {
       const profile = loadAutProfile(projectId);
       const paths = projectPaths(projectId);
       this._secrets = agentSecrets(profile);
-      this._snapshot = null;
+      this._snapshot = new FileSnapshot(journal);
       this._previousArtifact = input.playwrightScripts ?? await stateManager.getPipelineArtifact('playwrightScripts');
       const scope = this._resolveScope(input);
       const fixture = new FixtureAccumulator();
@@ -198,25 +248,31 @@ class PlaywrightScriptGeneratorAgent {
       // The requirement behind this run. Feature ids restart at F-01 for every requirement document, so
       // the scope is what keeps one requirement's specs, page objects and K6 scripts off another's.
       const analysis = input.analyzedRequirements ?? await stateManager.getPipelineArtifact('analyzedRequirements');
+      const promptVersions = promptVersionsFor(testCases, paths.learningsDir);
+      const requirement = requirementScope(analysis);
       const shared: SharedGeneration = {
         profile,
         paths,
-        scope: requirementScope(analysis),
+        scope: requirement,
         specStem: toSpecStem(String(input.specName || '')),
         featureStems: featureStemsOf(analysis),
         authenticate: Boolean(input.authenticate),
         sourceReviewId,
         fixtureValues: fixture.toObject(),
         priorReviewFindings: await this._priorReviewFindings(input, paths, sourceReviewId),
-        promptVersions: promptVersionsFor(testCases, paths.learningsDir),
+        promptVersions,
+        only,
+        fingerprints: new Map(testCases.map((tc) => [tc.tcKey, testCaseFingerprint(tc, promptVersions[modeForType(tc.type)]?.fingerprint)])),
+        previousScope: readManifest(paths.manifestFile, paths.slug).scopes[requirement],
       };
 
       this._logger.info('Generating automation for approved test cases', {
         project: paths.slug, requirement: shared.scope, approved: testCases.length, excluded: scope.excluded.length, aut: profile.displayName,
+        ...(only.length > 0 ? { only } : {}),
       });
       const results = await this._generateFeatures(testCases, shared);
       const output = this._persistOutputs(results, testCases, scope, shared);
-      await this._writeBackClarifications(output, testCases);
+      await this._writeBackClarifications(output, testCases, only.length > 0);
       writeActiveProject(projectId);
       await this._savePromptTrace('COMPLETED', { output, approved: testCases.length });
 
@@ -303,10 +359,27 @@ class PlaywrightScriptGeneratorAgent {
     return shared.featureStems.get(featureId) || scopedFeatureKey(shared.scope, featureId);
   }
 
+  /**
+   * What a scoped run (--only) hands the sub-agents so they can carry over the tests that are not named.
+   * @returns {ScopedRegeneration | undefined} Undefined on a run that regenerates everything
+   * @private
+   */
+  private _scopedRegeneration(shared: SharedGeneration): ScopedRegeneration | undefined {
+    if (shared.only.length === 0) return undefined;
+    const recorded = (shared.previousScope?.testCases || []).filter((entry) => entry.fingerprint);
+    return {
+      only: shared.only,
+      previousResults: new Map((this._previousArtifact?.testCases || []).map((result) => [result.tcKey, result])),
+      previousFingerprints: new Map(recorded.map((entry) => [entry.tcKey, entry.fingerprint as string])),
+      fingerprints: shared.fingerprints,
+    };
+  }
+
   private async _generateFeatures(testCases: AutomationTestCase[], shared: SharedGeneration): Promise<FeatureGenerationResult[]> {
     const byFeature = new Map<string, AutomationTestCase[]>();
     testCases.forEach((tc) => byFeature.set(tc.featureId, [...(byFeature.get(tc.featureId) || []), tc]));
     const results: FeatureGenerationResult[] = [];
+    const scoped = this._scopedRegeneration(shared);
     this._trace = new TraceRecorder();
     for (const [featureId, featureTestCases] of [...byFeature.entries()].sort(([a], [b]) => a.localeCompare(b))) {
       const ctx: FeatureGenerationContext = {
@@ -325,8 +398,11 @@ class PlaywrightScriptGeneratorAgent {
         authenticate: Boolean(shared.authenticate),
         logger: this._logger,
         trace: this._trace,
+        scoped,
       };
       const ofMode = (mode: string) => featureTestCases.filter((tc) => modeForType(tc.type) === mode);
+      // Discovery rewrites the page map long before the other files are written; a run that does not stand restores it too
+      if (ofMode('UI').length > 0) this._snapshot?.capture([path.resolve(pageMapFileFor(ctx))]);
       // eslint-disable-next-line no-await-in-loop -- features share one discovery browser budget; keep sequential
       if (ofMode('UI').length > 0) results.push(await this._ui.generate(ofMode('UI'), ctx));
       // eslint-disable-next-line no-await-in-loop
@@ -377,6 +453,7 @@ class PlaywrightScriptGeneratorAgent {
       result.file = file ? toRelative(FRAMEWORK_ROOT, file) : undefined;
       result.testTitle = renderTestTitle(tc);
       result.stepAssertions = outcome.stepAssertions;
+      if (outcome.reused) result.reused = true;
       if (outcome.sharedSetup) result.sharedSetup = outcome.sharedSetup;
       if (outcome.provenance) result.provenance = outcome.provenance;
     }
@@ -406,14 +483,15 @@ class PlaywrightScriptGeneratorAgent {
 
   /**
    * Records every file this run is about to write or delete — its new files, the files this requirement owns now, the
-   * manifest and the fixture — so a rejected or failed run can put them back.
+   * manifest and the fixture — so a rejected or failed run can put them back. The page maps were recorded before
+   * discovery rewrote them.
    * @returns {ManifestScope | undefined} This requirement's manifest entry before the run
    * @private
    */
   private _snapshotBeforeWriting(shared: SharedGeneration, files: Array<{ path: string }>): ManifestScope | undefined {
     const { paths } = shared;
     const previous = readManifest(paths.manifestFile, paths.slug).scopes[shared.scope];
-    this._snapshot = new FileSnapshot();
+    this._snapshot = this._snapshot || new FileSnapshot();
     this._snapshot.capture([
       ...files.map((file) => path.resolve(file.path)),
       ...(previous?.files || []).map((relative) => path.resolve(FRAMEWORK_ROOT, relative)),
@@ -421,6 +499,26 @@ class PlaywrightScriptGeneratorAgent {
       path.resolve(paths.fixtureFile),
     ]);
     return previous;
+  }
+
+  /**
+   * Deals with a run that died between writing its files and its gate being settled. If the stage was approved all
+   * the same (through the UI, after the process was gone) its files stand; otherwise they were never approved and the
+   * files the run replaced or deleted are put back before anything else happens.
+   * @param {string} journal - The snapshot journal of this project
+   * @private
+   */
+  private async _recoverInterruptedRun(journal: string): Promise<void> {
+    if (!FileSnapshot.isPending(journal)) return;
+    const stage = await stateManager.get(`stages.${STAGE_ID}`);
+    if (stage?.approval === APPROVAL_STATUS.APPROVED) {
+      new FileSnapshot(journal).discard();
+      return;
+    }
+    const restored = FileSnapshot.recover(journal);
+    this._logger.warn('An earlier run ended before its gate was settled: the files it replaced were put back', {
+      files: restored.map((file) => toRelative(FRAMEWORK_ROOT, file)),
+    });
   }
 
   /**
@@ -435,6 +533,25 @@ class PlaywrightScriptGeneratorAgent {
       this._logger.warn(`Restored the previous files because ${why}`, { files: restored.map((file) => toRelative(FRAMEWORK_ROOT, file)) });
     }
     return restored;
+  }
+
+  /**
+   * What a scoped run reused and what it had to regenerate, as warnings for the gate; logs the counts.
+   * @returns {string[]} Empty on a run that regenerates everything
+   * @private
+   */
+  private _scopedRunWarnings(results: FeatureGenerationResult[], testCases: AutomationTestCase[], shared: SharedGeneration): string[] {
+    if (shared.only.length === 0) return [];
+    const couldNotReuse = results.flatMap((result) => result.reuseWarnings || []);
+    const reused = results.flatMap((result) => result.outcomes).filter((outcome) => outcome.reused).length;
+    const inFull = testCases.filter((tc) => modeForType(tc.type) !== 'UI').map((tc) => tc.tcKey);
+    this._logger.info('Scoped regeneration', {
+      only: shared.only, regenerated: testCases.length - reused, reused, couldNotReuse: couldNotReuse.length,
+    });
+    return [
+      ...couldNotReuse,
+      ...(inFull.length > 0 ? [`--only applies to UI test cases; the API and performance test cases were regenerated in full: ${inFull.join(', ')}`] : []),
+    ];
   }
 
   private _persistOutputs(results: FeatureGenerationResult[], testCases: AutomationTestCase[], scope: ApprovedScope, shared: SharedGeneration): PlaywrightScriptsArtifact {
@@ -458,6 +575,7 @@ class PlaywrightScriptGeneratorAgent {
 
     const warnings = [
       ...scope.warnings,
+      ...this._scopedRunWarnings(results, testCases, shared),
       ...withheld.map((file) => `Not written, it would contain the value of ${file.placeholders.join(', ')}: ${toRelative(FRAMEWORK_ROOT, file.path)}`),
       ...(removed.length > 0 ? [`Removed ${removed.length} superseded ${shared.scope} file(s): ${removed.map((f) => toRelative(FRAMEWORK_ROOT, f)).join(', ')}`] : []),
       ...(unclaimed.length > 0 ? [`${unclaimed.length} generated file(s) belong to no recorded requirement and were left in place; `
@@ -468,7 +586,9 @@ class PlaywrightScriptGeneratorAgent {
     manifest.scopes[shared.scope] = {
       sourceReviewId: shared.sourceReviewId,
       files: files.map((f) => toRelative(FRAMEWORK_ROOT, f.path)),
-      testCases: testCaseResults.map(({ tcKey, status, file }) => ({ tcKey, status, file })),
+      testCases: testCaseResults.map(({ tcKey, status, file }) => ({
+        tcKey, status, file, ...(shared.fingerprints.has(tcKey) ? { fingerprint: shared.fingerprints.get(tcKey) } : {}),
+      })),
       prompts: shared.promptVersions,
     };
     writeManifest(paths.manifestFile, manifest);
@@ -493,10 +613,11 @@ class PlaywrightScriptGeneratorAgent {
    * Routes NEEDS_CONTEXT gaps back as clarifications to the owning stage and logs why each test case was not generated.
    * @param {PlaywrightScriptsArtifact} output - Annotated in place
    * @param {AutomationTestCase[]} testCases
+   * @param {boolean} scoped - The run executed only some test cases against the application (--only)
    */
-  private async _writeBackClarifications(output: PlaywrightScriptsArtifact, testCases: AutomationTestCase[]): Promise<void> {
+  private async _writeBackClarifications(output: PlaywrightScriptsArtifact, testCases: AutomationTestCase[], scoped: boolean): Promise<void> {
     const { runId } = await stateManager.getFullState();
-    output.clarifications = writeBackClarifications(new ClarificationStore(stateManager.getProjectId(), runId), output.testCases, testCases);
+    output.clarifications = writeBackClarifications(new ClarificationStore(stateManager.getProjectId(), runId), output.testCases, testCases, { scoped });
     output.testCases
       .filter((result) => result.status === TC_OUTCOME.NEEDS_CONTEXT || result.status === TC_OUTCOME.BLOCKED)
       .forEach((result) => this._logger.warn(`${result.tcKey} ${result.status}: ${result.reason
@@ -524,6 +645,7 @@ class PlaywrightScriptGeneratorAgent {
    */
   private async _settleFiles(status: string): Promise<void> {
     if (status === APPROVAL_STATUS.APPROVED) {
+      this._snapshot?.discard();
       this._snapshot = null;
       return;
     }
@@ -634,6 +756,8 @@ if (require.main === module) {
       specName: opts['spec-name'],
       // --authenticate signs every test case in; without it, discovery signs in the ones whose precondition needs a session.
       authenticate: Boolean(opts.authenticate),
+      // --only=TC-004,TC-023 regenerates those test cases and reuses the generated code of the others.
+      only: opts.only,
       reviewedTestCases,
       testData: await stateManager.getPipelineArtifact('testData'),
       reviewedScripts: await stateManager.getPipelineArtifact('reviewedScripts'),
@@ -645,7 +769,8 @@ if (require.main === module) {
     console.log('👉 Next Step: Run Agent 06 to review the generated scripts:\n   npm run agent:06\n');
     process.exit(result.approvalStatus === 'APPROVED' ? 0 : 1);
   })().catch((err) => {
-    console.error('Fatal error in Agent 05 CLI:', err);
+    // The message and stack only: an error object can carry the request it failed on, credentials included
+    console.error('Fatal error in Agent 05 CLI:', err?.stack || err?.message || String(err));
     process.exit(1);
   });
 }

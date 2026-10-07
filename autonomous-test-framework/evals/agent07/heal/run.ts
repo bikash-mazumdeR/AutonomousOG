@@ -23,7 +23,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { PROGRESS_FILE_PATH, TestRunnerAgent } from '../../../agents/07-test-runner/agent';
-import { startLiveHealing } from '../../../agents/07-test-runner/healing';
+import { startLiveHealing, withApprovedHeals } from '../../../agents/07-test-runner/healing';
 import { revertHeals } from '../../../core/auto-healer/applyHeals';
 import { HEAL_STATUS } from '../../../core/auto-healer/constants';
 import { HealDeps, HealProposal } from '../../../core/auto-healer/types';
@@ -115,18 +115,22 @@ const body = (source: string, key: string) => source.split(`[${key}]`)[1].split(
 function evaluate(runner: any, results: any, suiteEndedAt: number): Check[] {
   const spec = fs.readFileSync(SPEC_FILE, 'utf-8');
   const outcome = (key: string) => results.healing.outcomes.find((o: any) => o.tcKey === key);
+  // What the results become when a person approves the run with its heal
+  const approved = withApprovedHeals(results);
   const progress = fs.readFileSync(PROGRESS_FILE_PATH, 'utf-8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
   return [
     { name: 'TC-001 was analysed while the suite was still running', pass: (runner.calledAt.get('TC-001') || Infinity) < suiteEndedAt, detail: `${suiteEndedAt - (runner.calledAt.get('TC-001') || 0)} ms before the suite ended` },
     { name: 'TC-001 is healed, verified and written', pass: outcome('TC-001')?.status === HEAL_STATUS.VERIFIED && body(spec, 'TC-001').includes("name: 'Sign in'"), detail: outcome('TC-001')?.status },
-    { name: 'TC-001 counts as passed and is listed as healed, not failed', pass: results.healedTests.map((t: any) => t.tcKey).join() === 'TC-001' && !results.failedTests.some((t: any) => t.tcKey === 'TC-001') },
+    { name: 'before approval TC-001 is listed as healed and still counts as failed', pass: results.healedTests.map((t: any) => t.tcKey).join() === 'TC-001' && results.failedTests.some((t: any) => t.tcKey === 'TC-001' && t.healPending) && results.summary.passed === 1 && results.summary.failed === 2, detail: JSON.stringify(results.summary) },
+    { name: 'once approved TC-001 counts as passed and leaves the failures', pass: !approved.failedTests.some((t: any) => t.tcKey === 'TC-001') && approved.tests.some((t: any) => t.tcKey === 'TC-001' && t.healed && t.status === 'passed') },
     { name: 'TC-002 is refused: the answer changes what the test asserts', pass: outcome('TC-002')?.status === HEAL_STATUS.CHANGES_ASSERTION, detail: outcome('TC-002')?.status },
-    { name: 'TC-002 stays failed and its test is unchanged', pass: results.failedTests.map((t: any) => t.tcKey).join() === 'TC-002' && body(spec, 'TC-002') === body(SPEC, 'TC-002') },
-    { name: 'summary: 3 tests, 2 passed, 1 failed, 1 healed, 2 failed before healing', pass: JSON.stringify([results.summary.total, results.summary.passed, results.summary.failed, results.summary.healed, results.summary.failedBeforeHealing]) === '[3,2,1,1,2]', detail: JSON.stringify(results.summary) },
+    { name: 'TC-002 stays failed and its test is unchanged', pass: approved.failedTests.map((t: any) => t.tcKey).join() === 'TC-002' && body(spec, 'TC-002') === body(SPEC, 'TC-002') },
+    { name: 'summary: 3 tests, 2 passed, 1 failed, 1 healed, 2 failed before healing', pass: JSON.stringify([approved.summary.total, approved.summary.passed, approved.summary.failed, approved.summary.healed, approved.summary.failedBeforeHealing]) === '[3,2,1,1,2]', detail: JSON.stringify(approved.summary) },
     { name: 'the verification run re-ran only the healed test, into its own report', pass: fs.existsSync(VERIFY_REPORT) && countTests(readJson(VERIFY_REPORT)) === 1 },
+    { name: 'the run names the spec file it executed and its verdict is FAILED, with every expected test run', pass: results.specFilesRun.length === 1 && results.runStatus === 'FAILED' && results.notRunTests.length === 0, detail: `${results.runStatus} ${JSON.stringify(results.specFilesRun)}` },
     { name: "the main run's report still holds the three tests", pass: countTests(readJson(MAIN_REPORT)) === 3 },
     { name: "the progress stream is the main run's, ended", pass: progress.some((e) => e.t === 'end') && progress.filter((e) => e.t === 'test' && e.final).length === 2 },
-    { name: 'only the verified heal is remembered', pass: runner.remembered.map((h: HealProposal) => h.tcKey).join() === 'TC-001' },
+    { name: 'nothing is remembered before the run is approved', pass: runner.remembered.length === 0 },
   ];
 }
 
@@ -137,13 +141,20 @@ async function main(): Promise<Check[]> {
   const app = await startApp(ACCOUNT);
   try {
     const runner: any = new EvalRunner();
-    const input = { reviewedScripts: {}, playwrightConfig: CONFIG, specsDir: SPECS_DIR };
+    // The reviewed file is named, as the code review names it, so the run executes that file and expects its three tests
+    const expectedTests = ['TC-001', 'TC-002', 'TC-003'].map((tcKey) => ({ tcKey, specFile: SPEC_FILE }));
+    const input = {
+      reviewedScripts: { specFiles: [SPEC_FILE] }, playwrightConfig: CONFIG, specsDir: SPECS_DIR, expectedTests,
+    };
     const env = { ...runner._buildEnv(), HEAL_EVAL_SPECS_DIR: SPECS_DIR, HEAL_EVAL_BASE_URL: app.baseURL };
     const healing = await runner._startHealing();
     const raw = await runner.executeTests(input, env);
     const suiteEndedAt = Date.now();
     const results = await runner._healAndVerify(healing, raw, env, input);
     const checks = evaluate(runner, results, suiteEndedAt);
+    // What the stage does once its gate is approved
+    await runner._rememberHeals(runner._heals);
+    checks.push({ name: 'on approval only the verified heal is remembered', pass: runner.remembered.map((h: HealProposal) => h.tcKey).join() === 'TC-001' });
     revertHeals(runner._heals.filter((heal: HealProposal) => heal.status === HEAL_STATUS.VERIFIED));
     checks.push({ name: 'putting the heals back restores the spec byte for byte', pass: fs.readFileSync(SPEC_FILE, 'utf-8') === SPEC });
     return checks;

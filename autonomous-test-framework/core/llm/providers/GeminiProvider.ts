@@ -24,7 +24,8 @@ export class GeminiProvider implements LLMProvider {
         parts: [{ text: m.content }]
       }));
 
-    const url = `${this.baseUrl}/${options.model}:generateContent?key=${this.apiKey}`;
+    // The key goes in a header: a key in the URL ends up in every error, proxy log and trace that quotes the URL
+    const url = `${this.baseUrl}/${options.model}:generateContent`;
     
     const payload: any = {
       contents,
@@ -46,7 +47,7 @@ export class GeminiProvider implements LLMProvider {
     }
 
     const response = await axios.post(url, payload, {
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
       timeout: 120000,
     });
 

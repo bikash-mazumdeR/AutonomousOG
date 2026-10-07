@@ -9,7 +9,7 @@ Feature: Login — US-01 Login to Nexo Desk
     Then the login page is displayed
     When the user views the login form
     Then the Email field, Password field, Remember Me checkbox labelled 'Remember me for 30 days', and Sign In button are displayed
-    When the user enters 'bikash.htc@gmail.com' in the Email field and 'admin' in the Password field and clicks Sign In
+    When the user enters '{{validEmail}}' in the Email field and '{{validPassword}}' in the Password field and clicks Sign In
     Then the user is redirected to the Nexo Desk Dashboard
 
   @positive @ac-4 @br-1 @functional @tc-002
@@ -39,21 +39,21 @@ Feature: Login — US-01 Login to Nexo Desk
   Scenario: [TC-005] Selecting Remember Me during successful login persists the session for 30 days
     Given the user navigates to https://admin.nexolvi.ai
     Then the login page is displayed
-    When the user checks the Remember Me checkbox labelled 'Remember me for 30 days', enters 'bikash.htc@gmail.com' in the Email field and 'admin' in the Password field, and clicks Sign In
+    When the user checks the Remember Me checkbox labelled 'Remember me for 30 days', enters '{{validEmail}}' in the Email field and '{{validPassword}}' in the Password field, and clicks Sign In
     Then the user is redirected to the Nexo Desk Dashboard and the login session is persisted for 30 days
 
   @negative @ac-5 @ac-15 @br-2 @functional @error-handling @tc-006
   Scenario: [TC-006] Submitting an invalid email with a valid password displays the Login failed error in the DOM
     Given the user navigates to https://admin.nexolvi.ai
     Then the login page is displayed
-    When the user enters '{{invalidEmail}}' in the Email field and 'admin' in the Password field and clicks Sign In
+    When the user enters '{{invalidEmail}}' in the Email field and '{{validPassword}}' in the Password field and clicks Sign In
     Then the error message 'Login failed' is displayed in the page DOM and no browser alert is shown
 
   @negative @ac-6 @ac-15 @br-2 @functional @error-handling @tc-007
   Scenario: [TC-007] Submitting a valid email with an invalid password displays the Login failed error in the DOM
     Given the user navigates to https://admin.nexolvi.ai
     Then the login page is displayed
-    When the user enters 'bikash.htc@gmail.com' in the Email field and '{{invalidPassword}}' in the Password field and clicks Sign In
+    When the user enters '{{validEmail}}' in the Email field and '{{invalidPassword}}' in the Password field and clicks Sign In
     Then the error message 'Login failed' is displayed in the page DOM and no browser alert is shown
 
   @negative @ac-7 @ac-15 @br-2 @functional @error-handling @tc-008

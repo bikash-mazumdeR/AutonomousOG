@@ -26,9 +26,11 @@ const HTML_DIR = path.join(REPORTS_DIR, 'html');
 const JSON_DIR = path.join(REPORTS_DIR, 'json');
 
 class ReportGeneratorAgent {
+  private _logger: any;
+
   constructor() { this._logger = new Logger(STAGE_ID); }
 
-  async run(input) {
+  async run(input: any) {
     const startMs = Date.now();
     this._logger.stage('START', STAGE_ID);
     if (!input.executionResults) throw new Error('executionResults not found.');
@@ -96,14 +98,14 @@ class ReportGeneratorAgent {
       }
 
       return agentResult;
-    } catch (error) {
+    } catch (error: any) {
       this._logger.error('Agent 09 failed', { error: error.message });
       await stateManager.markStageFailed(STAGE_ID, error);
       throw error;
     }
   }
 
-  _buildJSONReport(results, bugReports, memory) {
+  _buildJSONReport(results: any, bugReports: any, memory: any) {
     const lastCycle = memory.cycles?.[0];
     const s = results.summary || {};
     return {
@@ -114,7 +116,7 @@ class ReportGeneratorAgent {
       summary: s,
       failedTests: results.failedTests || [],
       // Tests that failed, were healed during the run and passed their re-run: not bugs, but changes to review
-      healedTests: (results.healedTests || []).map((t) => ({
+      healedTests: (results.healedTests || []).map((t: any) => ({
         tcKey: t.tcKey, title: t.title, specFile: t.specFile, strategyUsed: t.strategyUsed, description: t.description, originalError: t.originalError,
       })),
       flakyTests: results.flakyTests || [],
@@ -122,8 +124,8 @@ class ReportGeneratorAgent {
       bugsSummary: {
         total: bugReports.bugsCreated || 0,
         skipped: bugReports.duplicatesSkipped || 0,
-        critical: (bugReports.bugReports || []).filter((b) => b.severity === 'Critical').length,
-        high: (bugReports.bugReports || []).filter((b) => b.severity === 'High').length,
+        critical: (bugReports.bugReports || []).filter((b: any) => b.severity === 'Critical').length,
+        high: (bugReports.bugReports || []).filter((b: any) => b.severity === 'High').length,
       },
       trend: {
         previousPassRate: lastCycle?.passRate || null,
@@ -134,14 +136,14 @@ class ReportGeneratorAgent {
     };
   }
 
-  _buildHTMLReport(report) {
+  _buildHTMLReport(report: any) {
     const s = report.summary || {};
     const passRate = s.passRate || 0;
     const statusColor = passRate >= 95 ? '#059669' : passRate >= 80 ? '#D97706' : '#DC2626';
     const trendIcon = report.trend?.delta >= 0 ? '↗' : '↘';
     const trendColor = report.trend?.delta >= 0 ? '#059669' : '#DC2626';
 
-    const failedRows = (report.failedTests || []).map((t) => `
+    const failedRows = (report.failedTests || []).map((t: any) => `
       <tr class="hover:bg-gray-50 transition-colors">
         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${t.tcKey || 'N/A'}</td>
         <td class="px-6 py-4 text-sm text-gray-500">${(t.title || '').slice(0, 80)}</td>
@@ -329,7 +331,7 @@ class ReportGeneratorAgent {
     return outPath;
   }
 
-  async _publishViaEmail(report, htmlPath) {
+  async _publishViaEmail(report: any, htmlPath: any) {
     const s = report.summary || {};
     const result = await gmailClient.send({
       to: GMAIL_CONFIG.to,
@@ -345,18 +347,18 @@ class ReportGeneratorAgent {
     return result.success;
   }
 
-  _saveJSON(report) {
+  _saveJSON(report: any) {
     const outPath = path.join(JSON_DIR, `exec-report-${Date.now()}.json`);
     fs.writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf-8');
   }
 
-  _trendLabel(report) {
+  _trendLabel(report: any) {
     if (report.trend?.delta == null) return 'N/A';
     const d = report.trend.delta;
     return `${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}% vs previous run`;
   }
 
-  _buildAgentResult(output, warnings, durationMs) {
+  _buildAgentResult(output: any, warnings: any, durationMs: any) {
     return {
       agentId: STAGE_ID,
       stageNumber: '09',

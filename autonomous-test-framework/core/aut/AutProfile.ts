@@ -31,6 +31,22 @@ export interface ExtraLocator {
   description?: string;
 }
 
+/** What the application survey may do (discovery.survey). */
+export interface SurveySettings {
+  enabled: boolean;
+  /**
+   * Visible names of the controls the survey may click to see what they open, exactly as the application shows
+   * them. The survey clicks nothing else, so a control that changes data must never be listed here.
+   */
+  open?: string[];
+  /**
+   * Also open, without listing them, the controls that declare in their markup that they open a menu, a popover or
+   * a tab (aria-haspopup, aria-expanded, role tab) and whose name the requirement uses. Off unless set: a control
+   * that only says it opens something still runs the application's code when clicked.
+   */
+  openDeclared?: boolean;
+}
+
 /** AUT profile schema (projects/<slug>/aut-profile.json). */
 export interface AutProfile {
   projectId: string;
@@ -60,6 +76,11 @@ export interface AutProfile {
      * styling containers). Each is added to a captured state only when its CSS selector matches exactly one element there.
      */
     extraLocators?: ExtraLocator[];
+    /**
+     * Read-only survey of the running application that Agent 02 uses to name real controls in its steps. Without
+     * this block (or with `enabled: false`) no survey runs.
+     */
+    survey?: SurveySettings;
   };
   auth: {
     strategy: AuthStrategy;
@@ -113,6 +134,19 @@ function validateDiscovery(discovery: any, errors: string[]): void {
     errors.push('discovery.dynamicIdPatterns must be an array of regex strings');
   }
   if (discovery.extraLocators !== undefined) validateExtraLocators(discovery.extraLocators, errors);
+  if (discovery.survey !== undefined) validateSurvey(discovery.survey, errors);
+}
+
+function validateSurvey(survey: any, errors: string[]): void {
+  if (!survey || typeof survey !== 'object' || Array.isArray(survey)) {
+    errors.push('discovery.survey must be an object');
+    return;
+  }
+  if (typeof survey.enabled !== 'boolean') errors.push('discovery.survey.enabled must be a boolean');
+  if (survey.open !== undefined && (!isStringArray(survey.open) || survey.open.some((name: string) => !name.trim()))) {
+    errors.push('discovery.survey.open must be an array of non-empty control names');
+  }
+  if (survey.openDeclared !== undefined && typeof survey.openDeclared !== 'boolean') errors.push('discovery.survey.openDeclared must be a boolean when set');
 }
 
 const MEMBER_NAME = /^[a-z][A-Za-z0-9]*$/;
@@ -168,7 +202,7 @@ export function validateAutProfile(raw: any): string[] {
   if (raw.auth?.credentialStorage !== undefined && !storages.includes(raw.auth.credentialStorage)) {
     errors.push(`auth.credentialStorage must be one of ${storages.join(', ')}`);
   }
-  if (raw.storageKeys !== undefined && (!isStringArray(raw.storageKeys) || raw.storageKeys.some((k) => !k.trim()))) {
+  if (raw.storageKeys !== undefined && (!isStringArray(raw.storageKeys) || raw.storageKeys.some((k: any) => !k.trim()))) {
     errors.push('storageKeys must be an array of non-empty local-storage key names');
   }
   if (!Array.isArray(raw.secretsEnvVars)) errors.push('secretsEnvVars must be an array');

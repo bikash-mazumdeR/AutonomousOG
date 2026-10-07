@@ -19,7 +19,9 @@ import { approvalGate } from '../../core/approval-gate/ApprovalGate';
 import { Logger } from '../../core/logger/Logger';
 import { FRAMEWORK_CONFIG } from '../../config/framework.config';
 import { llmClient } from '../../core/llm/LLMClient';
-import { contextSqueezer } from '../../core/llm/ContextSqueezer';
+import {
+  PreparedRequirement, prepareRequirementText, REQUIREMENT_TEXT_WARNING_PREFIX, strippedContentWarning,
+} from '../../core/requirements/requirementText';
 import { AgentResult } from '../../core/types';
 import { jiraClient } from '../../mcp/jira/jira-mcp-client';
 import {
@@ -50,6 +52,9 @@ const ANALYSIS_MAX_TOKENS = 16384;
 const MAX_STRUCTURE_CORRECTIONS = 1;
 const SKILL_PATH = path.resolve(__dirname, '../../skills/requirement-analysis.md');
 const PROMPT_TRACE_FILE = 'requirement-analysis-prompt-trace.json';
+
+/** Start of a warning about user stories the analysis lost, merged or invented. */
+const STRUCTURE_WARNING_PREFIX = 'Story structure:';
 
 export class RequirementAnalyzerAgent {
   private _logger: Logger;
@@ -91,7 +96,7 @@ export class RequirementAnalyzerAgent {
         const result = this._buildAgentResult(alreadyProcessed, [], Date.now() - startMs);
         result.duplicate = true;
         result.requirementFingerprint = requirementFingerprint;
-        return result;
+        return await this._settleProcessedAnalysis(result, alreadyProcessed, requirementFingerprint);
       }
 
       // A requirement whose content differs from the one the current run holds gets a run of its own,
@@ -100,7 +105,6 @@ export class RequirementAnalyzerAgent {
       const isolatedRun = await this._openRunForRequirement(requirementFingerprint);
 
       await stateManager.markStageRunning(STAGE_ID);
-      // Fingerprint before squeezing: squeeze is itself an LLM call and not reproducible.
       const inputFingerprint = computeInputFingerprint({
         rawRequirements,
         skill: this._skill,
@@ -108,15 +112,18 @@ export class RequirementAnalyzerAgent {
         resolvedClarifications: (memoryContext.resolvedClarifications || []).filter((c: any) => c.stageId === STAGE_ID),
         improvementRules: memoryContext.improvementRules || [],
       });
-      rawRequirements = await contextSqueezer.squeeze(rawRequirements, input.projectName || 'Requirements');
+      // The requirement is never summarised: only embedded binary is removed, and an oversized text is refused
+      const prepared = prepareRequirementText(rawRequirements);
+      rawRequirements = prepared.text;
       trace.promptParts = this._buildAnalysisPrompt(rawRequirements, input.projectName, memoryContext);
       
-      // Save raw requirements for the chatbot and downstream agents
+      // The requirement text, as analysed, for the chatbot and downstream agents
       await stateManager.setPipelineArtifact('requirements', rawRequirements);
       
       const analysisReport = await this._resolveAnalysis(rawRequirements, inputFingerprint, input, memoryContext);
       Object.assign(trace, { analysisSource: analysisReport.analysisSource, inputFingerprint });
       this._applyGuardrails(analysisReport, this._groundingSource(trace.originalRequirements as string, memoryContext));
+      this._noteStrippedContent(analysisReport, prepared);
       await this._savePromptTrace(input, trace, 'COMPLETED');
       analysisReport.featureFilePaths = [];
       // Stamped so the next upload of identical content is recognised as already processed.
@@ -156,6 +163,7 @@ export class RequirementAnalyzerAgent {
         warnings:      analysisReport.analysisWarnings || [],
         clarifications: pendingAmbiguities.map((a: any) => a.question),
         usage,
+        blockers:      this._gateBlockers(analysisReport, pendingAmbiguities),
       });
 
       agentResult.approvalStatus  = gateResult.status;
@@ -220,8 +228,8 @@ export class RequirementAnalyzerAgent {
           state.stages[sId].status = STAGE_STATUS.PENDING;
           state.stages[sId].output = null;
           state.stages[sId].approval = APPROVAL_STATUS.PENDING;
-          state.stages[sId].completedAt = null;
-          state.stages[sId].approvedAt = null;
+          state.stages[sId].completedAt = undefined;
+          state.stages[sId].approvedAt = undefined;
         }
       });
       state.pipeline.testCases = null;
@@ -276,7 +284,7 @@ export class RequirementAnalyzerAgent {
   /**
    * Enforces what the prompt only asks for: no secret value anywhere in the analysis, and no quoted wording, URL or
    * number the requirement document does not contain. Runs on a reused analysis too, which may predate these checks.
-   * Grounding is judged against the original document, not the squeezed summary the LLM may have been given.
+   * Grounding is judged against the original document.
    */
   /**
    * What the analysis may state: the original requirement document and the answers to Agent 01's own clarifications,
@@ -287,6 +295,57 @@ export class RequirementAnalyzerAgent {
       .filter((c: any) => c.stageId === STAGE_ID && c.answer)
       .map((c: any) => String(c.answer));
     return [originalRequirements, ...answers].join('\n\n');
+  }
+
+  /**
+   * Decides whether an analysis that already exists may be passed on as it is. It may only when this run holds it and
+   * a reviewer approved it here: then nothing is touched. Otherwise — the analysis sits in another run, was rejected,
+   * or was never decided — it is placed in this run and goes through the gate like any other, with no model call.
+   * Without this, a rejected analysis reached the next stage simply by being submitted again.
+   * @private
+   */
+  private async _settleProcessedAnalysis(result: any, analysis: any, requirementFingerprint: string): Promise<any> {
+    const held = await stateManager.get('pipeline.analyzedRequirements');
+    const stage = await stateManager.get(`stages.${STAGE_ID}`);
+    const heldHere = held?.requirementFingerprint === requirementFingerprint;
+    if (heldHere && stage?.approval === APPROVAL_STATUS.APPROVED) {
+      return { ...result, approvalStatus: APPROVAL_STATUS.APPROVED, approvalComment: stage.approvalComment || '' };
+    }
+    if (!heldHere) await stateManager.setPipelineArtifact('analyzedRequirements', analysis);
+    await stateManager.markStageRunning(STAGE_ID);
+    await stateManager.markStageCompleted(STAGE_ID, analysis);
+    const pending = (analysis.ambiguities || []).filter((a: any) => !a.resolved);
+    const gateResult = await approvalGate.waitForApproval({
+      stageId: STAGE_ID,
+      stageName: STAGE_NAME,
+      nextStageName: NEXT_STAGE,
+      summary: { ...this._buildApprovalSummary(analysis), Analysis: 'Existing analysis of this requirement, not yet approved in this run' },
+      fullOutput: analysis,
+      warnings: analysis.analysisWarnings || [],
+      clarifications: pending.map((a: any) => a.question),
+    });
+    return { ...result, approvalStatus: gateResult.status, approvalComment: gateResult.comment };
+  }
+
+  /**
+   * Reasons this analysis must not be approved unseen: structural defects the correction round left, and open questions
+   * the analysis itself marked as blocking test generation.
+   * @private
+   */
+  private _gateBlockers(report: any, pendingAmbiguities: any[]): string[] {
+    const structural = (report.analysisWarnings || []).filter((warning: string) => warning.startsWith(STRUCTURE_WARNING_PREFIX));
+    const blocking = pendingAmbiguities.filter((a: any) => a.blockingTestGeneration);
+    return [
+      ...structural,
+      ...(blocking.length > 0 ? [`${blocking.length} open question(s) block test generation: ${blocking.map((a: any) => a.id || a.question).join('; ')}`] : []),
+    ];
+  }
+
+  /** Tells the reviewer, at the gate, that embedded images were removed from the requirement before analysis. */
+  private _noteStrippedContent(report: any, prepared: PreparedRequirement): void {
+    const earlier = (report.analysisWarnings || []).filter((warning: string) => !warning.startsWith(REQUIREMENT_TEXT_WARNING_PREFIX));
+    const warning = strippedContentWarning(prepared);
+    report.analysisWarnings = warning ? [warning, ...earlier] : earlier;
   }
 
   private _applyGuardrails(report: any, originalRequirements: string, knownSecrets: KnownSecret[] = this._profileSecrets()): void {
@@ -302,7 +361,7 @@ export class RequirementAnalyzerAgent {
   /**
    * The analysis exactly as the stage produces it — LLM decomposition, schema and structure checks with their correction
    * round, then the secret and grounding guardrails — without touching pipeline state, clarifications, memory or the
-   * approval gate. Used by the Agent 01 eval suite. Inputs over the squeeze limit are analysed unsqueezed.
+   * approval gate. Used by the Agent 01 eval suite.
    * @param {string} requirements - Requirement document text
    * @param {string} projectName
    * @param {any} memoryContext - { improvementRules, resolvedClarifications }
@@ -517,7 +576,7 @@ CRITICAL:
         + `Remaining issues: ${[...checked.structure, ...checked.schema].join('; ') || 'none reported'}.`);
     }
     report.analysisWarnings = [
-      ...checked.structure.map((issue) => `Story structure: ${issue}`),
+      ...checked.structure.map((issue) => `${STRUCTURE_WARNING_PREFIX} ${issue}`),
       ...checked.schema,
       ...checked.warnings,
     ];
@@ -1082,7 +1141,8 @@ if (require.main === module) {
     console.log(`\n✅ Agent 01 complete — Status: ${result.status} | Approval: ${result.approvalStatus}`);
     process.exit(0);
   })().catch(err => {
-    console.error('Fatal error in Agent 01 CLI:', err);
+    // The message and stack only: an error object can carry the request it failed on, credentials included
+    console.error('Fatal error in Agent 01 CLI:', err?.stack || err?.message || String(err));
     process.exit(1);
   });
 }

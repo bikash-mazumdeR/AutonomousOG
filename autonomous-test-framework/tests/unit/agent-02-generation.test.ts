@@ -347,7 +347,9 @@ describe('Agent 02 — generation metadata', () => {
       excludedTypeTags: new Set(['performance', 'api']),
       systemPrompt: 'skill',
       memoryContext: {},
-      outcomes: [{ feature: ctx.feature, story: ctx.story, scenarios: [], attempts: 2, warnings: [] }],
+      outcomes: [{
+        feature: ctx.feature, story: ctx.story, scenarios: [], attempts: 2, warnings: [], userPrompt: '', attemptLog: [],
+      }],
       modelsUsed: ['model-a'],
     }),
     ...overrides,
@@ -627,7 +629,8 @@ Scenario: The Orders page lists a newly created order
   When the user opens the Orders page
   Then the new order is listed
 `;
-  const ctx = () => contextFor(ordersAnalysis(), ['edge', 'performance']);
+  // A partial analysis on purpose: only the fields this path reads
+  const ctx = () => contextFor(ordersAnalysis() as unknown as Parameters<typeof contextFor>[0], ['edge', 'performance']);
 
   it('accepts a story whose only negative behaviour is an API 4xx response', () => {
     const result = validate(`${positive}\n${created}\n${rejected}`, ctx());

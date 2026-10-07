@@ -33,6 +33,8 @@ export interface UiSpecParams extends SpecRenderContext {
   envImport: string;
   /** Import path of the browser-storage helpers, added only when a body uses them. */
   storageImport: string;
+  /** Import path of the fixture-file helper, used only when a body uploads a file. */
+  fixtureFilesImport?: string;
   /** Statements every test starts with, rendered once as test.beforeEach. */
   hook?: string[];
   tests: RenderedTest[];
@@ -140,14 +142,21 @@ function renderTestBlock(tc: AutomationTestCase, body: string, fixtureParams: st
   ].join('\n');
 }
 
-function dataFixtureLines(): string[] {
+/**
+ * The `data` fixture. When a test uploads a file, the paths the fixture data names are made absolute first: a
+ * relative path would be resolved against whichever directory the run was started from.
+ */
+function dataFixtureLines(resolveFiles = false): string[] {
   return [
     '  // eslint-disable-next-line no-empty-pattern',
     '  data: async ({}, use) => {',
-    '    await use(fixtureData);',
+    `    await use(${resolveFiles ? `${FIXTURE_FILES_FUNCTION}(fixtureData)` : 'fixtureData'});`,
     '  },',
   ];
 }
+
+/** Name of the fixture-file helper a spec imports. */
+const FIXTURE_FILES_FUNCTION = 'withFixtureFiles';
 
 function renderHook(hook: string[], testFn = 'test'): string {
   return [`  ${testFn}.beforeEach(async ({ page, featurePage, data }) => {`, indent(hook.join('\n'), 4), '  });'].join('\n');
@@ -209,11 +218,13 @@ export function renderUiSpec(p: UiSpecParams): string {
   const bodies = [...hook, ...(p.sessionHook || []), ...[...p.tests, ...sessionTests].map((t) => t.body)];
   const usesEnv = bodies.some((code) => /\benv\(/.test(code));
   const storageHelpers = STORAGE_HELPERS.filter((helper) => bodies.some((code) => new RegExp(`\\b${helper}\\(`).test(code)));
+  const uploadsFile = !!p.fixtureFilesImport && bodies.some((code) => /\.setInputFiles\(/.test(code));
   return [
     ...header(p),
     `import { test as base, expect${hasSession ? ', Page' : ''} } from '@playwright/test';`,
     ...(usesEnv ? [`import { requireEnv as env } from '${p.envImport}';`] : []),
     ...(storageHelpers.length > 0 ? [`import { ${storageHelpers.join(', ')} } from '${p.storageImport}';`] : []),
+    ...(uploadsFile ? [`import { ${FIXTURE_FILES_FUNCTION} } from '${p.fixtureFilesImport}';`] : []),
     `import fixtureData from '${p.fixtureImport}';`,
     `import { ${p.pageObject} } from '${p.pomImport}';`,
     '',
@@ -221,7 +232,7 @@ export function renderUiSpec(p: UiSpecParams): string {
     '  featurePage: async ({ page }, use) => {',
     `    await use(new ${p.pageObject}(page));`,
     '  },',
-    ...dataFixtureLines(),
+    ...dataFixtureLines(uploadsFile),
     '});',
     ...(hasSession ? sessionFixtureLines() : []),
     '',
@@ -342,6 +353,9 @@ export function renderK6Script(p: K6ScriptParams): string {
     '  },',
     '  thresholds: {',
     '    http_req_duration: [`p(95)<${P95_THRESHOLD_MS}`],',
+    // A fast wrong answer must not pass: every check() holds, and requests do not fail
+    "    checks: ['rate==1'],",
+    "    http_req_failed: ['rate<0.01'],",
     '  },',
     '};',
     '',

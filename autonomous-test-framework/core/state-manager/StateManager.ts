@@ -229,6 +229,9 @@ export class StateManager {
       state.stages[stageId].status = STAGE_STATUS.RUNNING;
       state.stages[stageId].attempts += 1;
       state.stages[stageId].startedAt = new Date().toISOString();
+      // What this run produces has not been seen by anyone: an earlier approval covered the earlier output only
+      state.stages[stageId].approval = APPROVAL_STATUS.PENDING;
+      state.stages[stageId].approvedAt = undefined;
       state.currentStage = stageId;
       state.globalStatus = 'RUNNING';
       return state;
@@ -248,7 +251,8 @@ export class StateManager {
       state.stages[stageId].output = output;
       state.stages[stageId].usage = usage;
       state.stages[stageId].completedAt = new Date().toISOString();
-      // Preserve approval status if already approved (agents invoke approval gates internally)
+      // An approval given since this run started stands: the orchestrator completes a stage once more after its gate,
+      // to record usage. markStageRunning is what takes an earlier run's approval back.
       if (state.stages[stageId].approval !== APPROVAL_STATUS.APPROVED) {
         state.stages[stageId].approval = APPROVAL_STATUS.PENDING;
         state.globalStatus = 'AWAITING_APPROVAL';

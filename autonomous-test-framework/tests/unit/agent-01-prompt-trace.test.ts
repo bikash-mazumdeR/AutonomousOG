@@ -51,7 +51,7 @@ describe('Agent 01 prompt trace', () => {
     expect(rows.find((row) => row.key === 'requirements')?.estimatedTokens).toBe(150);
   });
 
-  it('totals only stage calls for the token card and keeps squeeze calls separate', () => {
+  it('totals only stage calls for the token card and keeps utility calls separate', () => {
     const trace = buildPromptTrace(traceInput([
       call(UTILITY_STAGE_ID, 1000, 200),
       call(STAGE_ID, 250, 100),
@@ -59,7 +59,7 @@ describe('Agent 01 prompt trace', () => {
     ]));
 
     expect(trace.calls.map((c: any) => c.purpose)).toEqual([
-      expect.stringContaining('Context squeeze'),
+      expect.stringContaining('Utility call'),
       'Initial requirement analysis',
       'Story-structure correction round 1',
     ]);
@@ -69,7 +69,7 @@ describe('Agent 01 prompt trace', () => {
     expect(trace.composition.rows.find((row: any) => row.key === 'skill').estimatedTokens).toBe(50);
   });
 
-  it('records the original text only when the squeezer changed what was sent', () => {
+  it('records the uploaded document only when embedded content was removed from what was sent', () => {
     const input = traceInput([]);
     expect(buildPromptTrace(input).inputs.squeezed).toBe(false);
     const squeezed = buildPromptTrace({ ...input, originalRequirements: 'much longer original' });

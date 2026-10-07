@@ -10,6 +10,7 @@
  */
 
 import express from 'express';
+import { bindHost } from '../core/net/bindHost';
 import path from 'path';
 
 import { registerPipelineRoutes } from './pipelineRoutes';
@@ -31,7 +32,7 @@ app.get('/', (_req, res) => {
   res.sendFile(path.join(__dirname, 'static', 'agent09.html'));
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, bindHost(), () => {
   console.log('');
   console.log('╔══════════════════════════════════════════════╗');
   console.log('║  🤖 ARIA Agent 09 UI Server                  ║');

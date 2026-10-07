@@ -15,7 +15,7 @@ Feature: Logout Feature – Nexo Desk — US-01 Logout from Nexo Desk Dashboard
     Given the authenticated user is on the Dashboard at https://admin.nexolvi.ai/
     Then the Dashboard page is displayed
     When the user clicks the profile button at the top-left corner
-    Then the user menu is displayed containing the user initial, the email address bikash.htc@gmail.com, a Profile button, and a Logout button as distinct visible elements
+    Then the user menu is displayed containing the user initial, the email address {{validEmail}}, a Profile button, and a Logout button as distinct visible elements
 
   @positive @ac-3 @ac-4 @ac-11 @ac-12 @ac-13 @br-2 @smoke @functional @ui @tc-log-003
   Scenario: [TC-LOGOUT-003] Clicking Logout in the user menu displays the native browser confirmation popup with correct text
@@ -66,7 +66,7 @@ Feature: Logout Feature – Nexo Desk — US-01 Logout from Nexo Desk Dashboard
     Then First part of the email - " bikash.htc" will be displayed.
 
   @edge @ac-1 @ac-8 @ui @tc-log-009
-  Scenario: [TC-LOGOUT-009] Profile button displays exactly the single uppercase character 'B' derived from bikash.htc@gmail.com
+  Scenario: [TC-LOGOUT-009] Profile button displays exactly the single uppercase character 'B' derived from {{validEmail}}
     Given the authenticated user is on the Dashboard at https://admin.nexolvi.ai/
     Then the Dashboard page is displayed
     When the user views the profile button at the top-left corner
@@ -77,4 +77,4 @@ Feature: Logout Feature – Nexo Desk — US-01 Logout from Nexo Desk Dashboard
     Given the authenticated user has clicked Cancel on the logout confirmation popup and is back on the Dashboard
     Then the Dashboard is displayed and the user is authenticated
     When the user clicks the profile button again
-    Then the user menu is displayed again containing the user initial, the email address bikash.htc@gmail.com, a Profile button, and a Logout button
+    Then the user menu is displayed again containing the user initial, the email address {{validEmail}}, a Profile button, and a Logout button

@@ -118,6 +118,9 @@ const VALID_K6_SCENARIOS = new Set(['load', 'stress', 'spike', 'soak']);
  * @description Multi-dimensional quality reviewer for the test case suite.
  */
 class TestCaseReviewerAgent {
+  private _annotations: any;
+  private _logger: any;
+
   constructor() {
     this._logger = new Logger(STAGE_ID);
     this._annotations = [];
@@ -131,7 +134,7 @@ class TestCaseReviewerAgent {
    * @param {Object} input.analyzedRequirements - Output of Agent 01
    * @returns {Promise<AgentResult>}
    */
-  async run(input) {
+  async run(input: any) {
     const startMs = Date.now();
     this._logger.stage('START', STAGE_ID);
     this._annotations = [];
@@ -233,8 +236,8 @@ class TestCaseReviewerAgent {
 
       // ── Phase 13: Approval Gate ────────────────────────────────────────
       const warnings = this._annotations
-        .filter((a) => a.severity === SEVERITY.MAJOR || a.severity === SEVERITY.BLOCKER)
-        .map((a) => `[${a.severity}][${a.dimension}] ${a.tcKey}: ${a.finding}`);
+        .filter((a: any) => a.severity === SEVERITY.MAJOR || a.severity === SEVERITY.BLOCKER)
+        .map((a: any) => `[${a.severity}][${a.dimension}] ${a.tcKey}: ${a.finding}`);
 
       const agentResult = this._buildAgentResult(output, warnings, durationMs);
 
@@ -405,7 +408,7 @@ class TestCaseReviewerAgent {
    * Removes duplicate test cases based on hash and name similarity.
    * @private
    */
-  _removeDuplicates(testCases) {
+  _removeDuplicates(testCases: any) {
     const seen = new Map();
     const seenNames = new Map();
     const unique = [];
@@ -453,7 +456,7 @@ class TestCaseReviewerAgent {
    * Runs all applicable review dimensions on a single test case.
    * @private
    */
-  _reviewSingleTC(tc, analysis) {
+  _reviewSingleTC(tc: any, analysis: any) {
     const reviewed = {
       ...tc, reviewStatus: 'PASSED', reviewNotes: [], rewrittenSteps: tc.rewrittenSteps || 0,
     };
@@ -470,7 +473,7 @@ class TestCaseReviewerAgent {
   /**
    * @private
    */
-  _reviewCompleteness(tc) {
+  _reviewCompleteness(tc: any) {
     // Name check
     if (!tc.name || tc.name.trim().length < 10) {
       this._addAnnotation(
@@ -524,7 +527,7 @@ class TestCaseReviewerAgent {
 
     // Expected result on every step
     if (tc.testSteps) {
-      tc.testSteps.forEach((step, idx) => {
+      tc.testSteps.forEach((step: any, idx: any) => {
         if (!step.expectedResult || step.expectedResult.trim().length < 5) {
           this._addAnnotation(
             tc.key,
@@ -572,10 +575,10 @@ class TestCaseReviewerAgent {
    * Scores and rewrites low-quality steps.
    * @private
    */
-  _reviewStepQuality(tc) {
+  _reviewStepQuality(tc: any) {
     if (!tc.testSteps) return;
 
-    tc.testSteps = tc.testSteps.map((step, idx) => {
+    tc.testSteps = tc.testSteps.map((step: any, idx: any) => {
       const score = this._scoreStep(step);
 
       if (score <= 2) {
@@ -610,7 +613,7 @@ class TestCaseReviewerAgent {
    * Scores a single step from 1–5.
    * @private
    */
-  _scoreStep(step) {
+  _scoreStep(step: any) {
     let score = 5;
 
     // Deduct for vague description
@@ -631,12 +634,12 @@ class TestCaseReviewerAgent {
   /**
    * @private
    */
-  _reviewDataPlaceholders(tc) {
+  _reviewDataPlaceholders(tc: any) {
     if (!tc.testSteps) return;
 
     // Flagged, never rewritten: "[Sign in]" may be a button's name and "<email>" a placeholder, and only a person can
     // tell which. A silent rewrite would turn a label into a {{placeholder}} Agent 04 then invents a value for.
-    tc.testSteps.forEach((step, idx) => {
+    tc.testSteps.forEach((step: any, idx: any) => {
       const allText = [step.description, step.testData, step.expectedResult].filter(Boolean).join(' ');
       for (const { re, label } of INVALID_PLACEHOLDER_PATTERNS) {
         re.lastIndex = 0;
@@ -717,7 +720,7 @@ class TestCaseReviewerAgent {
       // Score this feature
       const coverageScore = this._scoreCoverage(counts, mins, hasSmoke);
 
-      let status = COVERAGE_STATUS.ADEQUATE;
+      let status: string = COVERAGE_STATUS.ADEQUATE;
       if (coverageScore < 60) status = COVERAGE_STATUS.INSUFFICIENT;
       else if (coverageScore < 80) status = COVERAGE_STATUS.PARTIAL;
 
@@ -746,7 +749,7 @@ class TestCaseReviewerAgent {
    * Scores coverage for a feature (0–100).
    * @private
    */
-  _scoreCoverage(counts, mins, hasSmoke) {
+  _scoreCoverage(counts: any, mins: any, hasSmoke: any) {
     const posRatio = Math.min(counts.positive / Math.max(mins.positive, 1), 1);
     const negRatio = Math.min(counts.negative / Math.max(mins.negative, 1), 1);
     const edgeRatio = mins.edge > 0
@@ -772,7 +775,7 @@ class TestCaseReviewerAgent {
   /**
    * @private
    */
-  _reviewAPITC(tc) {
+  _reviewAPITC(tc: any) {
     const api = tc.apiDetails;
     if (!api) {
       this._addAnnotation(
@@ -829,7 +832,7 @@ class TestCaseReviewerAgent {
   /**
    * @private
    */
-  _reviewPerformanceTC(tc) {
+  _reviewPerformanceTC(tc: any) {
     const ref = tc.performanceRef;
     if (!ref) {
       this._addAnnotation(
@@ -874,7 +877,7 @@ class TestCaseReviewerAgent {
   /**
    * @private
    */
-  _reviewTraceability(tc, analysis) {
+  _reviewTraceability(tc: any, analysis: any) {
     const features = (analysis.features || []);
 
     if (!tc.featureId || !tc.userStoryId) {
@@ -889,7 +892,7 @@ class TestCaseReviewerAgent {
       return;
     }
 
-    const feature = features.find((f) => f.id === tc.featureId);
+    const feature = features.find((f: any) => f.id === tc.featureId);
     if (!feature && features.length > 0) {
       this._addAnnotation(
         tc.key,
@@ -959,38 +962,38 @@ class TestCaseReviewerAgent {
    * Calculates an overall quality score with dimension breakdown.
    * @private
    */
-  _calculateQualityScore(reviewedTCs, coverageMatrix) {
+  _calculateQualityScore(reviewedTCs: any, coverageMatrix: any) {
     const total = reviewedTCs.length || 1;
 
     // Completeness: % of TCs with no BLOCKER completeness findings
     const completenessBlockers = this._annotations.filter(
-      (a) => a.dimension === REVIEW_DIMENSION.COMPLETENESS && a.severity === SEVERITY.BLOCKER,
+      (a: any) => a.dimension === REVIEW_DIMENSION.COMPLETENESS && a.severity === SEVERITY.BLOCKER,
     ).length;
     const completeness = Math.max(0, 100 - (completenessBlockers / total) * 100);
 
     // Coverage: average of feature coverage scores. Without an analysis there is nothing to judge coverage against, so it
     // is left out of the overall score rather than assumed.
-    const coverageScores = coverageMatrix.features.map((f) => f.coverageScore);
+    const coverageScores = coverageMatrix.features.map((f: any) => f.coverageScore);
     const coverage = coverageScores.length > 0
-      ? Math.round(coverageScores.reduce((a, b) => a + b, 0) / coverageScores.length)
+      ? Math.round(coverageScores.reduce((a: any, b: any) => a + b, 0) / coverageScores.length)
       : null;
 
     // Step Quality: from the step findings themselves — a test case with a MAJOR step finding costs its full share,
     // one with only MINOR ones a quarter of it.
-    const stepFindings = this._annotations.filter((a) => a.dimension === REVIEW_DIMENSION.STEP_QUALITY);
-    const majorKeys = new Set(stepFindings.filter((a) => a.severity === SEVERITY.MAJOR).map((a) => a.tcKey));
-    const minorOnlyKeys = new Set(stepFindings.filter((a) => a.severity === SEVERITY.MINOR && !majorKeys.has(a.tcKey)).map((a) => a.tcKey));
+    const stepFindings = this._annotations.filter((a: any) => a.dimension === REVIEW_DIMENSION.STEP_QUALITY);
+    const majorKeys = new Set(stepFindings.filter((a: any) => a.severity === SEVERITY.MAJOR).map((a: any) => a.tcKey));
+    const minorOnlyKeys = new Set(stepFindings.filter((a: any) => a.severity === SEVERITY.MINOR && !majorKeys.has(a.tcKey)).map((a: any) => a.tcKey));
     const stepQuality = Math.max(0, 100 - (majorKeys.size / total) * 100 - (minorOnlyKeys.size / total) * 25);
 
     // Traceability: % TCs with valid traceability links
     const orphaned = this._annotations.filter(
-      (a) => a.dimension === REVIEW_DIMENSION.TRACEABILITY,
+      (a: any) => a.dimension === REVIEW_DIMENSION.TRACEABILITY,
     ).length;
     const traceability = Math.max(0, 100 - (orphaned / total) * 100);
 
     // Data quality: % TCs without data findings
     const dataFindings = this._annotations.filter(
-      (a) => a.dimension === REVIEW_DIMENSION.DATA,
+      (a: any) => a.dimension === REVIEW_DIMENSION.DATA,
     ).length;
     const dataQuality = Math.max(0, 100 - (dataFindings / total) * 50);
 
@@ -1050,10 +1053,10 @@ class TestCaseReviewerAgent {
    * they continue once their question is answered).
    * @private
    */
-  _makeReviewDecision(qualityScore, reviewedTCs, annotations) {
+  _makeReviewDecision(qualityScore: any, reviewedTCs: any, annotations: any) {
     if (qualityScore.grade === 'D' || qualityScore.grade === 'F') return 'REJECT';
-    if (!reviewedTCs.some((tc) => tc.reviewStatus !== REVIEW_STATUS.REJECTED && tc.reviewStatus !== REVIEW_STATUS.MANUAL)) return 'REJECT';
-    const hasBlocker = annotations.some((a) => a.severity === SEVERITY.BLOCKER);
+    if (!reviewedTCs.some((tc: any) => tc.reviewStatus !== REVIEW_STATUS.REJECTED && tc.reviewStatus !== REVIEW_STATUS.MANUAL)) return 'REJECT';
+    const hasBlocker = annotations.some((a: any) => a.severity === SEVERITY.BLOCKER);
     if (hasBlocker || qualityScore.grade === 'C') return 'APPROVE_WITH_WARNINGS';
     return 'APPROVE';
   }
@@ -1066,9 +1069,9 @@ class TestCaseReviewerAgent {
    * behaviour to reach a number, so a coverage shortfall is reported at this gate, not fed back as pressure.
    * @private
    */
-  async _persistImprovementRules(annotations, qualityScore) {
+  async _persistImprovementRules(annotations: any, qualityScore: any) {
     const missingSmoke = annotations.filter(
-      (a) => a.finding.includes('no Smoke-labelled'),
+      (a: any) => a.finding.includes('no Smoke-labelled'),
     ).length;
 
     if (missingSmoke > 1) {
@@ -1195,7 +1198,7 @@ class TestCaseReviewerAgent {
   /**
    * @private
    */
-  _buildAgentResult(output, warnings, durationMs) {
+  _buildAgentResult(output: any, warnings: any, durationMs: any) {
     return {
       agentId: STAGE_ID,
       stageNumber: '03',
@@ -1275,7 +1278,7 @@ class TestCaseReviewerAgent {
   /**
    * @private
    */
-  _addAnnotation(tcKey, dimension, severity, finding, action, suggestion) {
+  _addAnnotation(tcKey: any, dimension: any, severity: any, finding: any, action: any, suggestion: any) {
     this._annotations.push({
       tcKey, dimension, severity, finding, action, suggestion,
     });
@@ -1287,7 +1290,7 @@ class TestCaseReviewerAgent {
   /**
    * @private
    */
-  _saveToDisk(output) {
+  _saveToDisk(output: any) {
     const outDir = path.resolve(__dirname, '../../reports/json');
     const outPath = path.join(outDir, `test-case-review-${Date.now()}.json`);
     if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });

@@ -12,9 +12,10 @@ import Database from 'better-sqlite3';
 import * as path from 'path';
 import * as fs from 'fs';
 import { Logger } from '../logger/Logger';
+import { statePath } from './statePaths';
 
 const logger = new Logger('Database');
-const DB_PATH = path.resolve(__dirname, '../../.state/pipeline-state.db');
+const DB_PATH = statePath('pipeline-state.db');
 
 export class StateDatabase {
   private _db: Database.Database | null;

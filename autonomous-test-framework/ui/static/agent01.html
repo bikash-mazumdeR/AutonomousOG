@@ -1281,7 +1281,7 @@ function renderTraceTokens(t) {
     `Token counts are <b>not computed by ARIA</b>. They are read from the provider's response: ${providers.map(p => `<b>${escHtml(p)}</b> → <code>${escHtml(USAGE_FIELDS[p] || 'usage')}</code>`).join('; ')}. ` +
       'Input tokens include the system prompt, the user prompt and the provider\'s message framing.',
     'The token card sums every call billed to stage <code>01-requirement-analyzer</code> in this run. A story-structure correction round re-sends the whole conversation (system prompt + user prompt + the first answer), so it roughly doubles the input tokens.',
-    'Context-squeeze calls (only for requirements over 50,000 characters) are billed to <code>system-utility</code> and are <b>not</b> in the token card.',
+    'A requirement is never summarised. Embedded images are removed in code before analysis, and a text over the size limit is refused.',
     'Cost = input tokens / 1000 × input price + output tokens / 1000 × output price (USD per 1K tokens from <code>config/framework.config.ts → llm.pricing</code>); ₹ = USD × exchange rate. Cached input tokens (cache read / write) are reported separately and are not priced in this estimate.',
   ];
   if (calls.some(c => c.truncated)) notes.push('<b>A call hit its output limit</b> (see effective max tokens below) — its output was incomplete.');
@@ -1321,8 +1321,8 @@ function renderTraceInputs(t) {
   return `<div class="trace-section"><h3>Agent input, piece by piece</h3>
     <p class="trace-note">The LLM receives two messages: a <b>system</b> message (the skill file) and a <b>user</b> message (the agent's instructions with the memory and the requirement inserted). Expand the full user prompt to see exactly what was sent.</p>
     ${traceDetails('System prompt — ' + (i.skillPath || 'skill file'), chars(i.systemPrompt), i.systemPrompt)}
-    ${traceDetails('Requirement text as sent to the LLM', chars(i.requirementsSent) + (i.squeezed ? ' (summarised by the context squeezer)' : ''), i.requirementsSent)}
-    ${i.squeezed ? traceDetails('Original requirement text (before squeezing)', chars(i.originalRequirements), i.originalRequirements) : ''}
+    ${traceDetails('Requirement text as sent to the LLM', chars(i.requirementsSent) + (i.squeezed ? ' (embedded images removed; wording unchanged)' : ''), i.requirementsSent)}
+    ${i.squeezed ? traceDetails('Requirement document as uploaded (with embedded images)', chars(i.originalRequirements), i.originalRequirements) : ''}
     ${traceDetails('Memory: improvement rules', chars(i.improvementRules), i.improvementRules)}
     ${traceDetails('Memory: resolved clarifications (Agent 01 answers)', chars(i.resolvedClarifications), i.resolvedClarifications)}
     ${traceDetails('Full user prompt (exact text sent)', chars(i.userPrompt), i.userPrompt)}</div>`;

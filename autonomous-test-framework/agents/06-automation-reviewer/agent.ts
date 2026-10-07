@@ -35,6 +35,9 @@ const SKILL_PATH = path.resolve(__dirname, '../../skills/code-review.md');
 const LEARNINGS_PATH = path.resolve(__dirname, 'learnings/reviewer-learnings.md');
 
 /** @enum {string} */
+/** Decision of a review that must not let its scripts run. */
+const REJECT_DECISION = 'REJECT';
+
 const FILE_STATUS = Object.freeze({
   PASSED: 'PASSED',
   PATCHED: 'PATCHED',
@@ -71,6 +74,10 @@ const LLM_USAGE_NOTES = Object.freeze([
  * @description Performs 9-dimension static code analysis with auto-patching.
  */
 class AutomationReviewerAgent {
+  private _logger: any;
+  private _skill: any;
+  private _trace: any;
+
   constructor() {
     this._logger = new Logger(STAGE_ID);
     this._skill = this._loadSkill();
@@ -84,7 +91,7 @@ class AutomationReviewerAgent {
    * @param {Object} input.playwrightScripts - Output of Agent 05
    * @returns {Promise<AgentResult>}
    */
-  async run(input) {
+  async run(input: any) {
     const startMs = Date.now();
     this._logger.stage('START', STAGE_ID);
 
@@ -100,9 +107,9 @@ class AutomationReviewerAgent {
 
       const scripts = input.playwrightScripts;
       const allFiles = [
-        ...scripts.specFiles.map((f) => ({ path: f, type: FILE_TYPE.SPEC })),
-        ...scripts.pomFiles.map((f) => ({ path: f, type: FILE_TYPE.POM })),
-        ...scripts.k6Files.map((f) => ({ path: f, type: FILE_TYPE.K6 })),
+        ...scripts.specFiles.map((f: any) => ({ path: f, type: FILE_TYPE.SPEC })),
+        ...scripts.pomFiles.map((f: any) => ({ path: f, type: FILE_TYPE.POM })),
+        ...scripts.k6Files.map((f: any) => ({ path: f, type: FILE_TYPE.K6 })),
       ].filter((f) => fs.existsSync(f.path));
 
       this._logger.info('Code review starting', {
@@ -162,6 +169,8 @@ class AutomationReviewerAgent {
         fullOutput: output,
         warnings,
         usage,
+        // In auto-approve mode a review that decided REJECT stops the pipeline; at a manual gate the reviewer sees why
+        blockers: this._rejectReasons(output),
       });
 
       agentResult.approvalStatus = gateResult.status;
@@ -175,7 +184,7 @@ class AutomationReviewerAgent {
       );
 
       return agentResult;
-    } catch (error) {
+    } catch (error: any) {
       this._logger.error('Agent execution failed', { error: error.message });
       await this._savePromptTrace('FAILED', { error: error.message });
       await stateManager.markStageFailed(STAGE_ID, error);
@@ -189,7 +198,7 @@ class AutomationReviewerAgent {
    * Performs an AI-driven functional logic review.
    * @private
    */
-  async _performLogicReview(file) {
+  async _performLogicReview(file: any) {
     const source = fs.readFileSync(file.path, 'utf-8');
     const relativePath = path.relative(FRAMEWORK_ROOT, file.path);
     const group = this._trace.group(`logic ${relativePath}`, 'Logic review', relativePath, { 'Source characters': source.length });
@@ -239,7 +248,7 @@ Return ONLY the raw JSON array.
       const findings = JSON.parse(jsonStr);
       this._trace.attempt(group, { attempt: 1, summary: `${Array.isArray(findings) ? findings.length : 0} finding(s) returned`, errors: [] });
       return findings;
-    } catch (error) {
+    } catch (error: any) {
       this._logger.error('AI Logic Review failed', { file: file.fileName, error: error.message });
       this._trace.attempt(group, { attempt: 1, summary: 'no findings used — the review failed', errors: [error.message] });
       return [];
@@ -253,7 +262,7 @@ Return ONLY the raw JSON array.
    * @param {string[]} [expectedKeys] - Test case keys Agent 05 generated into this spec
    * @private
    */
-  async _reviewFile(file, brokenSelectors, expectedKeys?: string[]) {
+  async _reviewFile(file: any, brokenSelectors: any, expectedKeys?: string[]) {
     const source = fs.readFileSync(file.path, 'utf-8');
     const lines = source.split('\n');
     let current = source;
@@ -289,7 +298,7 @@ Return ONLY the raw JSON array.
           message: `Known broken selector detected: "${broken}"`,
           suggestion: 'This selector failed in a previous run. Use the healed replacement from memory.',
           patchable: false,
-          line: this._findLineByStr(current, broken),
+          line: this._findLineByStr(current, broken) ?? undefined,
         });
       }
     }
@@ -356,9 +365,9 @@ Return ONLY the raw JSON array.
    * Scores a single file review.
    * @private
    */
-  _scoreFile(findings) {
+  _scoreFile(findings: any) {
     const deduction = findings.reduce(
-      (sum, f) => sum + (SCORE_DEDUCTIONS[f.severity] || 0),
+      (sum: any, f: any) => sum + ((SCORE_DEDUCTIONS as Record<string, number>)[f.severity] || 0),
       0,
     );
     return Math.max(0, 100 - deduction);
@@ -368,16 +377,16 @@ Return ONLY the raw JSON array.
    * Calculates the overall code review score.
    * @private
    */
-  _calculateOverallScore(fileReviews) {
-    const scores = fileReviews.map((fr) => fr.qualityScore);
+  _calculateOverallScore(fileReviews: any) {
+    const scores = fileReviews.map((fr: any) => fr.qualityScore);
     const average = scores.length > 0
-      ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+      ? Math.round(scores.reduce((a: any, b: any) => a + b, 0) / scores.length)
       : 100;
 
-    const allFindings = fileReviews.flatMap((fr) => fr.findings);
-    const blockers = allFindings.filter((f) => f.severity === FINDING_SEVERITY.BLOCKER).length;
-    const majors = allFindings.filter((f) => f.severity === FINDING_SEVERITY.MAJOR).length;
-    const minors = allFindings.filter((f) => f.severity === FINDING_SEVERITY.MINOR).length;
+    const allFindings = fileReviews.flatMap((fr: any) => fr.findings);
+    const blockers = allFindings.filter((f: any) => f.severity === FINDING_SEVERITY.BLOCKER).length;
+    const majors = allFindings.filter((f: any) => f.severity === FINDING_SEVERITY.MAJOR).length;
+    const minors = allFindings.filter((f: any) => f.severity === FINDING_SEVERITY.MINOR).length;
 
     const grade = average >= 90 ? 'A'
       : average >= 75 ? 'B'
@@ -393,7 +402,7 @@ Return ONLY the raw JSON array.
    * Determines review decision.
    * @private
    */
-  _makeDecision(overallScore, fileReviews) {
+  _makeDecision(overallScore: any, fileReviews: any) {
     if (overallScore.blockers > 0) return 'REJECT';
     if (overallScore.grade === 'D' || overallScore.grade === 'F') return 'REJECT';
     if (overallScore.grade === 'C') return 'APPROVE_WITH_WARNINGS';
@@ -406,22 +415,22 @@ Return ONLY the raw JSON array.
    * Loads known broken selectors from memory.
    * @private
    */
-  async _loadBrokenSelectors(memoryContext) {
+  async _loadBrokenSelectors(memoryContext: any) {
     const memory = await memoryEngine.getFullMemory();
     const patterns = memory.globalLearnings?.selectorPatterns || {};
     return Object.values(patterns)
-      .filter((p) => p.brokenSelector)
-      .map((p) => p.brokenSelector);
+      .filter((p: any) => p.brokenSelector)
+      .map((p: any) => p.brokenSelector);
   }
 
   /**
    * Persists recurring code issues as improvement rules for Agent 05.
    * @private
    */
-  async _persistImprovementRules(fileReviews) {
-    const allFindings = fileReviews.flatMap((fr) => fr.findings);
+  async _persistImprovementRules(fileReviews: any) {
+    const allFindings = fileReviews.flatMap((fr: any) => fr.findings);
 
-    const ruleIdCounts = {};
+    const ruleIdCounts: Record<string, number> = {};
     for (const f of allFindings) {
       ruleIdCounts[f.ruleId] = (ruleIdCounts[f.ruleId] || 0) + 1;
     }
@@ -429,7 +438,7 @@ Return ONLY the raw JSON array.
     // Rules recurring 2+ times get written to memory
     for (const [ruleId, count] of Object.entries(ruleIdCounts)) {
       if (count >= 2) {
-        const finding = allFindings.find((f) => f.ruleId === ruleId);
+        const finding = allFindings.find((f: any) => f.ruleId === ruleId);
         await memoryEngine.addImprovementRule({
           id: `RULE-06-${ruleId}`,
           description: `Agent 05 recurring issue (×${count}): ${finding?.message}`,
@@ -451,37 +460,55 @@ Return ONLY the raw JSON array.
   /**
    * @private
    */
-  _buildOutput(fileReviews, overallScore, reviewDecision, scripts) {
-    const blockerList = fileReviews.flatMap((fr) => fr.findings
-      .filter((f) => f.severity === FINDING_SEVERITY.BLOCKER)
-      .map((f) => `[${fr.fileName}:${f.line || '?'}] ${f.message}`));
+  /**
+   * Why the review decided REJECT: its blocker findings, or its grade when no single finding blocks.
+   * @private
+   * @returns {string[]} Empty unless the decision is REJECT
+   */
+  _rejectReasons(output: any): string[] {
+    if (output.reviewDecision !== REJECT_DECISION) return [];
+    return output.blockers?.length > 0 ? output.blockers : [`The code review decided REJECT (grade ${output.overallScore?.grade ?? 'unknown'}).`];
+  }
+
+  /**
+   * @private
+   */
+  _buildOutput(fileReviews: any, overallScore: any, reviewDecision: any, scripts: any) {
+    const blocked = (type: string) => fileReviews.filter((fr: any) => fr.status === FILE_STATUS.BLOCKED && fr.fileType === type).map((fr: any) => fr.filePath);
+    const blockedPaths = new Set<string>([...blocked(FILE_TYPE.SPEC), ...blocked(FILE_TYPE.K6)]);
+    // A spec cannot be trusted over a page object the review blocked, and specs are not mapped to page objects here
+    const pomBlocked = blocked(FILE_TYPE.POM).length > 0;
+    const blockerList = fileReviews.flatMap((fr: any) => fr.findings
+      .filter((f: any) => f.severity === FINDING_SEVERITY.BLOCKER)
+      .map((f: any) => `[${fr.fileName}:${f.line || '?'}] ${f.message}`));
 
     return {
       reviewId: `code_review_${Date.now()}`,
       reviewedAt: new Date().toISOString(),
       reviewedBy: 'ARIA-Agent-06',
       totalFiles: fileReviews.length,
-      passedFiles: fileReviews.filter((fr) => fr.status === FILE_STATUS.PASSED).length,
-      patchedFiles: fileReviews.filter((fr) => fr.status === FILE_STATUS.PATCHED).length,
-      failedFiles: fileReviews.filter((fr) => fr.status === FILE_STATUS.BLOCKED).length,
-      totalFindings: fileReviews.reduce((s, fr) => s + fr.findings.length, 0),
+      passedFiles: fileReviews.filter((fr: any) => fr.status === FILE_STATUS.PASSED).length,
+      patchedFiles: fileReviews.filter((fr: any) => fr.status === FILE_STATUS.PATCHED).length,
+      failedFiles: fileReviews.filter((fr: any) => fr.status === FILE_STATUS.BLOCKED).length,
+      totalFindings: fileReviews.reduce((s: any, fr: any) => s + fr.findings.length, 0),
       fileReviews,
       overallScore,
       reviewDecision,
       blockers: blockerList,
       recommendations: this._buildRecommendations(overallScore, fileReviews),
 
-      // Carry forward scripts metadata for Agent 07
+      // What the Test Runner executes: a file the review blocked is not among them, and is listed so the run can say so
       approvedScripts: {
-        specFiles: scripts.specFiles,
-        k6Files: scripts.k6Files,
+        specFiles: pomBlocked ? [] : (scripts.specFiles || []).filter((file: string) => !blockedPaths.has(file)),
+        k6Files: (scripts.k6Files || []).filter((file: string) => !blockedPaths.has(file)),
         pomFiles: scripts.pomFiles,
+        blockedFiles: pomBlocked ? [...new Set([...(scripts.specFiles || []), ...blockedPaths, ...blocked(FILE_TYPE.POM)])] : [...blockedPaths],
       },
     };
   }
 
   /** @private */
-  _buildRecommendations(score, fileReviews) {
+  _buildRecommendations(score: any, fileReviews: any) {
     const recs = [];
 
     if (score.grade === 'A') recs.push('✅ Excellent code quality. Scripts are ready for execution.');
@@ -489,12 +516,12 @@ Return ONLY the raw JSON array.
     if (score.majors > 3) recs.push(`⚠️ ${score.majors} major issues found. Review patched files before approving.`);
 
     const k6Issues = fileReviews
-      .filter((fr) => fr.fileType === FILE_TYPE.K6 && fr.findings.length > 0);
+      .filter((fr: any) => fr.fileType === FILE_TYPE.K6 && fr.findings.length > 0);
     if (k6Issues.length > 0) {
       recs.push(`⚡ ${k6Issues.length} K6 script(s) have issues. Verify performance thresholds use __ENV.*`);
     }
 
-    const patchedCount = fileReviews.filter((fr) => fr.status === FILE_STATUS.PATCHED).length;
+    const patchedCount = fileReviews.filter((fr: any) => fr.status === FILE_STATUS.PATCHED).length;
     if (patchedCount > 0) {
       recs.push(`🔧 ${patchedCount} file(s) were auto-patched. Review patches before proceeding.`);
     }
@@ -503,7 +530,7 @@ Return ONLY the raw JSON array.
   }
 
   /** @private */
-  _buildApprovalSummary(output) {
+  _buildApprovalSummary(output: any) {
     return {
       'Review Decision': output.reviewDecision,
       'Overall Grade': `${output.overallScore.grade} (${output.overallScore.score}/100)`,
@@ -519,7 +546,7 @@ Return ONLY the raw JSON array.
   }
 
   /** @private */
-  _buildAgentResult(output, warnings, durationMs) {
+  _buildAgentResult(output: any, warnings: any, durationMs: any) {
     return {
       agentId: STAGE_ID,
       stageNumber: '06',
@@ -542,7 +569,7 @@ Return ONLY the raw JSON array.
   // ── Utility ───────────────────────────────────────────────────────────────
 
   /** @private */
-  _findLine(source, pattern) {
+  _findLine(source: any, pattern: any) {
     if (!pattern) return null;
     const lines = source.split('\n');
     for (let i = 0; i < lines.length; i++) {
@@ -552,7 +579,7 @@ Return ONLY the raw JSON array.
   }
 
   /** @private */
-  _findLineByStr(source, str) {
+  _findLineByStr(source: any, str: any) {
     const lines = source.split('\n');
     for (let i = 0; i < lines.length; i++) {
       if (lines[i].includes(str)) return i + 1;
@@ -561,7 +588,7 @@ Return ONLY the raw JSON array.
   }
 
   /** @private */
-  _saveToDisk(output) {
+  _saveToDisk(output: any) {
     const outDir = path.resolve(__dirname, '../../reports/json');
     const outPath = path.join(outDir, `code-review-${Date.now()}.json`);
     if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });

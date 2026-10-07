@@ -30,7 +30,7 @@ Feature: Profile Feature — US-01 View and Edit Profile Information
     Given the user is authenticated and on the Dashboard at "https://admin.nexolvi.ai/"
     Then the Dashboard header is displayed
     When the user clicks the profile button at the top-left corner
-    Then the user menu is displayed containing the user initial, the email 'bikash.htc@gmail.com', a 'Profile' option, and a 'Logout' option
+    Then the user menu is displayed containing the user initial, the email '{{validEmail}}', a 'Profile' option, and a 'Logout' option
     When the user clicks the 'Profile' option in the user menu
     Then the My Profile modal opens displaying the title 'My Profile' and the description 'View and edit your account information.'
     When the user views the fields in the My Profile modal

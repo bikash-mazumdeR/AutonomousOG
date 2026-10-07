@@ -12,6 +12,13 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import { chromium } from '@playwright/test';
 
 class PlaywrightMCPServer {
+  browser: any;
+  consoleLogs: any;
+  context: any;
+  networkLogs: any;
+  page: any;
+  server: any;
+
   constructor() {
     this.server = new Server(
       {
@@ -34,7 +41,7 @@ class PlaywrightMCPServer {
     this._setupToolHandlers();
 
     // Error handling
-    this.server.onerror = (error) => console.error('[MCP Error]', error);
+    this.server.onerror = (error: any) => console.error('[MCP Error]', error);
     process.on('SIGINT', async () => {
       await this._cleanup();
       process.exit(0);
@@ -47,11 +54,11 @@ class PlaywrightMCPServer {
       this.context = await this.browser.newContext();
       this.page = await this.context.newPage();
 
-      this.page.on('console', (msg) => {
+      this.page.on('console', (msg: any) => {
         this.consoleLogs.push(`[${msg.type()}] ${msg.text()}`);
       });
 
-      this.page.on('response', (response) => {
+      this.page.on('response', (response: any) => {
         this.networkLogs.push(`${response.request().method()} ${response.url()} - ${response.status()}`);
       });
     }
@@ -133,7 +140,7 @@ class PlaywrightMCPServer {
       ],
     }));
 
-    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    this.server.setRequestHandler(CallToolRequestSchema, async (request: any) => {
       await this._ensureBrowser();
       const { name, arguments: args } = request.params;
 
@@ -173,7 +180,7 @@ class PlaywrightMCPServer {
           default:
             throw new Error(`Unknown tool: ${name}`);
         }
-      } catch (error) {
+      } catch (error: any) {
         return {
           isError: true,
           content: [{ type: 'text', text: `Error executing ${name}: ${error.message}` }],

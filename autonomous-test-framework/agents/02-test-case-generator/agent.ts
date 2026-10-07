@@ -17,13 +17,17 @@ import pLimit from 'p-limit';
 import { stateManager, STAGE_STATUS, APPROVAL_STATUS } from '../../core/state-manager/StateManager';
 import { memoryEngine } from '../../core/project-memory/MemoryEngine';
 import { approvalGate } from '../../core/approval-gate/ApprovalGate';
+import { generationBlockers } from './generation/gateBlockers';
 import { Logger } from '../../core/logger/Logger';
 import { FRAMEWORK_CONFIG } from '../../config/framework.config';
 import { llmClient } from '../../core/llm/LLMClient';
-import { TestCase, TestCasesArtifact, GenerationMeta } from '../../core/types';
+import {
+  ApplicationDifference, ApplicationSurvey, SurveySummary, TestCase, TestCasesArtifact, GenerationMeta,
+} from '../../core/types';
 
 import {
-  STAGE_ID, STAGE_NAME, STAGE_NUMBER, NEXT_STAGE, SKILL_PATH, LEARNINGS_PATH, LLM_SETTINGS, SKIP_OPTIONS, TC_TYPE,
+  STAGE_ID, STAGE_NAME, STAGE_NUMBER, NEXT_STAGE, SKILL_PATH, LEARNINGS_PATH, LLM_SETTINGS, SKIP_OPTIONS, TC_TYPE, NO_SURVEY_OPTION,
+  SURVEY_PROMPT,
 } from './constants';
 import { normalizeAnalysis, NormalizedAnalysis, redactNormalizedAnalysis } from './analysis/normalizeAnalysis';
 import {
@@ -39,10 +43,13 @@ import { buildPromptTrace } from './generation/promptTrace';
 import { assertTestCasesGenerated } from './generation/emptyResultGuard';
 import { linkOpenAmbiguities } from './analysis/ambiguityLinks';
 import { LATEST_PROJECT_SQL } from '../../core/state-manager/projectResolver';
-import { loadAutProfile } from '../../core/aut/AutProfile';
+import { ResolvedAutProfile, loadAutProfile } from '../../core/aut/AutProfile';
 import { KnownSecret, profileSecrets } from '../../core/aut/knownSecrets';
+import { saveSurvey, summarizeSurvey, surveyFileFor } from '../../core/aut/applicationSurvey';
+import { attachDifferences, differenceWarnings, findApplicationDifferences } from './analysis/applicationDifferences';
 
 const PROMPT_TRACE_FILE = 'test-case-generation-prompt-trace.json';
+const SURVEY_ARTIFACT = 'applicationSurvey';
 
 /** Agent input. */
 export interface TestCaseGeneratorInput {
@@ -54,6 +61,8 @@ export interface TestCaseGeneratorInput {
 export interface GenerationEnvironment {
   credentialNames: string[];
   secrets: KnownSecret[];
+  /** The read-only survey of the running application, when the project enables one and it could be taken. */
+  survey?: ApplicationSurvey | null;
 }
 
 /** What one generation produced. */
@@ -65,6 +74,10 @@ export interface GenerationSummary {
   meta: GenerationMeta;
   /** Inputs changed since the previous generation; null when there is nothing to compare. */
   inputChanges: string[] | null;
+  /** Names the requirement quotes that the surveyed pages do not show as written; empty without a survey. */
+  applicationDifferences: ApplicationDifference[];
+  /** Present only when the generation used an application survey. */
+  surveySummary?: SurveySummary;
 }
 
 /** What the prompt trace records about a run, filled in as the run progresses. */
@@ -86,6 +99,16 @@ export function resolveExcludedTypeTags(opts: Record<string, unknown> = {}): Rea
   return new Set(Object.entries(SKIP_OPTIONS).filter(([flag]) => Boolean(opts[flag])).map(([, tag]) => tag));
 }
 
+/** What the gate summary says about the survey; nothing when the generation used none. */
+function surveySummaryLine(generation: GenerationSummary): Record<string, string> {
+  const { surveySummary, applicationDifferences } = generation;
+  if (!surveySummary) return {};
+  return {
+    'Application Survey': `${surveySummary.pages.length} page(s) and opened view(s) surveyed, ${applicationDifferences.length} difference(s) `
+      + `from the requirement, ${surveySummary.notOpened.length} listed control(s) not opened`,
+  };
+}
+
 function buildApprovalSummary(testCases: TestCase[], generation: GenerationSummary) {
   const { coverage, meta } = generation;
   const count = (type: string) => testCases.filter((tc) => tc.type === type).length;
@@ -102,6 +125,7 @@ function buildApprovalSummary(testCases: TestCase[], generation: GenerationSumma
     'Skipped Types': meta.excludedTypes.join(', ') || 'none',
     'Models Used': meta.modelsUsed.join(', ') || 'unknown',
     'Changed Since Last Run': formatInputChanges(generation.inputChanges),
+    ...surveySummaryLine(generation),
     Format: 'Gherkin BDD Feature Files',
   };
 }
@@ -141,7 +165,11 @@ export class TestCaseGeneratorAgent {
       await stateManager.markStageRunning(STAGE_ID);
       const previous = (await stateManager.getLatestArtifactForProject('testCases'))?.zephyrExport;
 
-      const generation = await this._generate(input, memoryContext, trace);
+      const surveyed = await this._surveyApplication(input);
+      const generation = await this._generate(input, memoryContext, trace, {
+        credentialNames: this._credentialNames(), secrets: this._knownSecrets(), survey: surveyed.survey,
+      });
+      generation.warnings.push(...surveyed.warnings);
       assertTestCasesGenerated(generation);
       generation.inputChanges = describeInputChanges(previous?.generationMeta, generation.meta);
       if (generation.inputChanges?.length === 0 && previous.totalTestCases !== generation.testCases.length) {
@@ -149,7 +177,13 @@ export class TestCaseGeneratorAgent {
           + `(${previous.totalTestCases} → ${generation.testCases.length}) — LLM output drift`);
       }
       const output: TestCasesArtifact = {
-        zephyrExport: { totalTestCases: generation.testCases.length, testCases: generation.testCases, generationMeta: generation.meta },
+        zephyrExport: {
+          totalTestCases: generation.testCases.length,
+          testCases: generation.testCases,
+          generationMeta: generation.meta,
+          ...(generation.surveySummary
+            ? { applicationDifferences: generation.applicationDifferences, surveySummary: generation.surveySummary } : {}),
+        },
       };
 
       const usage = llmClient.getStageUsage(STAGE_ID);
@@ -180,7 +214,7 @@ export class TestCaseGeneratorAgent {
     environment: GenerationEnvironment = { credentialNames: this._credentialNames(), secrets: this._knownSecrets() },
   ): Promise<GenerationSummary> {
     const normalized = normalizeAnalysis(input.analyzedRequirements);
-    const { secrets } = environment;
+    const { secrets, survey } = environment;
     const redacted = redactNormalizedAnalysis(normalized, secrets);
     if (redacted > 0) normalized.warnings.push(`Secrets: replaced secret values with placeholders in ${redacted} requirement text(s) before generation`);
     const excludedTypeTags = resolveExcludedTypeTags(input.opts);
@@ -191,11 +225,17 @@ export class TestCaseGeneratorAgent {
       memoryRules: memoryContext.improvementRules?.length || 0,
     });
 
-    const systemPrompt = filterByActiveTypes(this._skill, resolveActiveTypeTags(normalized.features, excludedTypeTags));
+    const activeMarkers = resolveActiveTypeTags(normalized.features, excludedTypeTags);
+    // The skill's survey rules are sent only with a survey, so a run without one gets the prompt it always got.
+    if (survey) activeMarkers.add(SURVEY_PROMPT.SKILL_MARKER);
+    const systemPrompt = filterByActiveTypes(this._skill, activeMarkers);
     trace.systemPrompt = systemPrompt;
     const outcomes = await this._generateStories(normalized, excludedTypeTags, memoryContext, systemPrompt, environment);
     const testCases = buildTestCases(outcomes);
     const ambiguityWarnings = linkOpenAmbiguities(testCases, normalized.features, normalized.openAmbiguities);
+    const surveySummary = survey ? summarizeSurvey(survey) : undefined;
+    const applicationDifferences = survey ? findApplicationDifferences(normalized.features, survey) : [];
+    attachDifferences(testCases, applicationDifferences);
     const meta = buildGenerationMeta({
       analyzedRequirements: input.analyzedRequirements,
       normalized,
@@ -204,12 +244,14 @@ export class TestCaseGeneratorAgent {
       memoryContext,
       outcomes,
       modelsUsed: llmClient.getStageModels(STAGE_ID),
+      surveyFingerprint: survey?.fingerprint,
     });
     const warnings = [
       ...normalized.warnings,
       ...outcomes.flatMap((outcome) => outcome.warnings),
       ...buildCoverageWarnings(normalized.features, testCases, excludedTypeTags),
       ...ambiguityWarnings,
+      ...(surveySummary ? differenceWarnings(applicationDifferences, surveySummary) : []),
     ];
     Object.assign(trace, { outcomes, warnings, testCaseCount: testCases.length });
     return {
@@ -219,6 +261,8 @@ export class TestCaseGeneratorAgent {
       warnings,
       clarifications: normalized.clarifications,
       coverage: computeRequirementCoverage(normalized.features, testCases),
+      applicationDifferences,
+      ...(surveySummary ? { surveySummary } : {}),
     };
   }
 
@@ -227,7 +271,7 @@ export class TestCaseGeneratorAgent {
     excludedTypeTags: ReadonlySet<string>,
     memoryContext: any,
     systemPrompt: string,
-    { credentialNames, secrets }: GenerationEnvironment,
+    { credentialNames, secrets, survey }: GenerationEnvironment,
   ): Promise<StoryGenerationOutcome[]> {
     const limit = pLimit(Math.max(1, FRAMEWORK_CONFIG.maxThreads));
     const jobs = normalized.features.flatMap((feature) => feature.userStories.map((story) => limit(async () => {
@@ -247,6 +291,7 @@ export class TestCaseGeneratorAgent {
         maxRetries: FRAMEWORK_CONFIG.selfReviewRetries,
         credentialNames,
         secrets,
+        survey,
       }, (messages) => {
         attempt += 1;
         return this._chat(messages, `${storyKey} #${attempt}`);
@@ -276,11 +321,44 @@ export class TestCaseGeneratorAgent {
    * gate. Used by the Agent 02 eval suite.
    * @param {any} analyzedRequirements - A stored Agent 01 analysis
    * @param {Record<string, unknown>} opts - Run options, e.g. { 'skip-edge': true }
-   * @param {GenerationEnvironment} environment - Credential names and secrets, as the project's AUT profile would give them
+   * @param {GenerationEnvironment} environment - Credential names and secrets, as the project's AUT profile would give them,
+   *   and optionally a frozen application survey — the eval never opens a browser
    * @returns {Promise<GenerationSummary>}
    */
   async generateForEval(analyzedRequirements: any, opts: Record<string, unknown>, environment: GenerationEnvironment): Promise<GenerationSummary> {
     return this._generate({ analyzedRequirements, opts }, { improvementRules: [], rejectionFeedback: [] }, { opts }, environment);
+  }
+
+  /**
+   * Surveys the running application, read-only, when the project's AUT profile enables it and the run does not pass
+   * --no-survey. The survey is kept as a pipeline artifact and as a file beside the project's generated tests. Never
+   * fails the stage: without a survey, generation proceeds from the requirement alone, with one warning when a survey
+   * was asked for and could not be taken.
+   */
+  private async _surveyApplication(input: TestCaseGeneratorInput): Promise<{ survey: ApplicationSurvey | null; warnings: string[] }> {
+    const none = { survey: null, warnings: [] };
+    if (input.opts?.[NO_SURVEY_OPTION]) return none;
+    const projectId = stateManager.getProjectId();
+    let profile: ResolvedAutProfile;
+    try {
+      profile = loadAutProfile(projectId);
+    } catch (_) {
+      return none;
+    }
+    if (!profile.discovery.survey?.enabled) return none;
+    try {
+      // Loaded here, not at the top: only a project that enables the survey needs the browser machinery.
+      const { runApplicationSurvey } = await import('../05-playwright-script-generator/survey/applicationSurvey');
+      const outcome = await runApplicationSurvey({ profile, analysis: input.analyzedRequirements, logger: this._logger });
+      if (outcome.survey) {
+        await stateManager.setPipelineArtifact(SURVEY_ARTIFACT, outcome.survey);
+        saveSurvey(surveyFileFor(projectId, input.analyzedRequirements), outcome.survey);
+      }
+      return outcome;
+    } catch (error: any) {
+      this._logger.warn('Application survey could not run', { error: error.message });
+      return { survey: null, warnings: [`Application survey skipped — ${error.message}. Test cases were generated from the requirement alone.`] };
+    }
   }
 
   /** Secret values the AUT profile names; none when the project has no profile yet. */
@@ -329,6 +407,7 @@ export class TestCaseGeneratorAgent {
       warnings: generation.warnings,
       clarifications: generation.clarifications,
       usage,
+      blockers: generationBlockers(testCases.length, generation.coverage.uncovered, generation.warnings),
     });
 
     agentResult.approvalStatus = gateResult.status;
@@ -467,7 +546,8 @@ if (require.main === module) {
     console.log(`\n✅ Agent 02 completed — ${result.output.zephyrExport.totalTestCases} test cases generated`);
     process.exit(result.approvalStatus === 'APPROVED' ? 0 : 1);
   })().catch((err) => {
-    console.error('Fatal error in Agent 02 CLI:', err);
+    // The message and stack only: an error object can carry the request it failed on, credentials included
+    console.error('Fatal error in Agent 02 CLI:', err?.stack || err?.message || String(err));
     process.exit(1);
   });
 }

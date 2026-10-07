@@ -146,6 +146,8 @@ class TestDataGeneratorAgent {
       fullOutput: manifest,
       warnings,
       clarifications,
+      // Test data with a value still missing is not complete: unseen, it must not reach script generation
+      blockers: manifest.unresolvedCount > 0 ? [`${manifest.unresolvedCount} placeholder(s) have no value yet; their questions are open.`] : [],
     });
 
     agentResult.approvalStatus = gateResult.status;

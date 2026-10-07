@@ -10,6 +10,7 @@
  */
 
 import * as readline from 'readline';
+import { bindHost } from '../net/bindHost';
 import * as http from 'http';
 import { stateManager, APPROVAL_STATUS } from '../state-manager/StateManager';
 import { memoryEngine } from '../project-memory/MemoryEngine';
@@ -18,11 +19,10 @@ import { FRAMEWORK_CONFIG } from '../../config/framework.config';
 import { ApprovalStatus } from '../types';
 import { llmClient } from '../llm/LLMClient';
 import { tokenPriceCalculator } from '../llm/TokenPriceCalculator';
+import { GATE_DECISION, parseGateDecision } from './gateDecision';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const APPROVE_KEYWORDS  = new Set(['APPROVED', 'APPROVE', 'PROCEED', 'GO', 'YES', 'LGTM', 'Y']);
-const REJECT_KEYWORDS   = ['REJECTED', 'REJECT', 'NO', 'DENY', 'N'];
 const SHOW_KEYWORDS     = new Set(['SHOW', 'SHOW OUTPUT', 'DETAILS', 'VIEW']);
 const HELP_KEYWORDS     = new Set(['HELP', '?', 'COMMANDS']);
 
@@ -242,7 +242,7 @@ export class ApprovalGate {
           }
         });
 
-        server.listen(port, () => {
+        server.listen(port, bindHost(), () => {
           this._logger.info(`Approval webhook listener active on port ${port}`);
           console.log(`  🌐 Webhook active: http://localhost:${port}/approve (POST { "stageId": "${stageId}", "comment": "..." })`);
         });
@@ -349,7 +349,9 @@ export class ApprovalGate {
           }
 
           // ── APPROVED ──────────────────────────────────────────────────
-          const isApproval = Array.from(APPROVE_KEYWORDS).some((kw) => upperInput === kw || upperInput.startsWith(kw + ' ') || upperInput.startsWith(kw + '-'));
+          // The keyword alone, or the keyword, a dash and a comment: a sentence that starts with "GO" is not an approval
+          const decided = parseGateDecision(input);
+          const isApproval = decided?.decision === GATE_DECISION.APPROVE;
 
           if (isApproval) {
             cleanup();
@@ -365,13 +367,13 @@ export class ApprovalGate {
           }
 
           // ── REJECTED ──────────────────────────────────────────────────
-          const isRejection = REJECT_KEYWORDS.some((kw) => upperInput.startsWith(kw));
+          const isRejection = decided?.decision === GATE_DECISION.REJECT;
 
           if (isRejection) {
             cleanup();
 
             // Extract rejection reason
-            const reason = input.replace(/^REJECTED?\s*[-—]?\s*/i, '').trim()
+            const reason = (decided?.comment || '')
               || (isCodeReviewReject ? 'Review rejected — Run Agent 05 to resolve code issues' : 'No reason provided');
 
             await stateManager.markStageRejected(stageId, reason);

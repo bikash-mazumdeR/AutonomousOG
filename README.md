@@ -76,9 +76,13 @@ Commands can be run either from the **root directory** or from within the **`aut
   npm run agent:09  # Report Generator (Email)
   npm run agent:11  # Retest Agent
   ```
-- **Reset Pipeline**: Reset SQLite state and start fresh.
+- **Reset Pipeline**: Open a new, empty run for one project. Nothing is deleted; earlier runs and other projects stay.
   ```bash
-  npm run pipeline:reset
+  npm run pipeline:reset -- --project=<id>
+  ```
+  Deleting all state and reports of every project is a separate, explicit command (the database is backed up first):
+  ```bash
+  npm run pipeline:reset -- --purge --yes
   ```
 - **Validate Framework**: Check system health, connectivity, and configuration.
   ```bash

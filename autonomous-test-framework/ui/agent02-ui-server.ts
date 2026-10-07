@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import { bindHost } from '../core/net/bindHost';
 import { spawn, ChildProcess } from 'child_process';
 import { stateManager } from '../core/state-manager/StateManager';
 import { registerPipelineRoutes } from './pipelineRoutes';
@@ -66,6 +67,9 @@ app.get('/api/agent02/state', async (req: Request, res: Response) => {
       stage,
       requirements,
       testCases,
+      // What the application survey found for this generation; absent when no survey ran.
+      applicationDifferences: testCases?.zephyrExport?.applicationDifferences || [],
+      surveySummary: testCases?.zephyrExport?.surveySummary || null,
       isOutOfDate,
       projectName: (stateManager as any)._projectId,
       running: !!activeProcess
@@ -117,6 +121,8 @@ app.post('/api/agent02/run', async (req: Request, res: Response) => {
   const skipEdge = req.body?.skipEdge ? '--skip-edge' : '';
   const skipApi = req.body?.skipApi ? '--skip-api' : '';
   const skipPerf = req.body?.skipPerf ? '--skip-perf' : '';
+  // The application survey runs when the project's AUT profile enables it; `survey: false` turns it off for this run.
+  const noSurvey = req.body?.survey === false ? '--no-survey' : '';
 
   try {
     await stateManager.initialize(projectName);
@@ -135,6 +141,7 @@ app.post('/api/agent02/run', async (req: Request, res: Response) => {
   if (skipEdge) args.push(skipEdge);
   if (skipApi) args.push(skipApi);
   if (skipPerf) args.push(skipPerf);
+  if (noSurvey) args.push(noSurvey);
 
   logger.info('Spawning Agent 02', { project: projectName, args: args.join(' ') });
   activeProcess = spawn(process.execPath, args, {
@@ -544,7 +551,7 @@ app.put('/api/agent02/testcase', updateTestCaseHandler);
 app.post('/api/agent02/testcase', updateTestCaseHandler);
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
+app.listen(PORT, bindHost(), () => {
   console.log(`\n╔══════════════════════════════════════════════╗`);
   console.log(`║  🤖 ARIA Agent 02 UI                         ║`);
   console.log(`║  http://localhost:${PORT}                        ║`);

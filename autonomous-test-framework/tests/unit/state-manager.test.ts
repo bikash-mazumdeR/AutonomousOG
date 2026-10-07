@@ -37,4 +37,24 @@ describe('StateManager', () => {
     expect(current.runId).toBe(freshState.runId);
     expect(current.stages['01-requirement-analyzer'].status).toBe('PENDING');
   });
+
+  it('takes the approval back when a stage runs again: new output is not approved because the old one was', async () => {
+    const stage = '05-playwright-script-generator';
+    const approvalOf = async () => (await stateManager.getFullState()).stages[stage].approval;
+    await stateManager.initialize(testProject);
+    await stateManager.markStageRunning(stage);
+    await stateManager.markStageCompleted(stage, { run: 1 });
+    await stateManager.markStageApproved(stage, 'looks right');
+    expect(await approvalOf()).toBe('APPROVED');
+    // The orchestrator records usage with a second completion after the gate: that must not undo the approval
+    await stateManager.markStageCompleted(stage, { run: 1 }, { totalTokens: 10 });
+    expect(await approvalOf()).toBe('APPROVED');
+
+    await stateManager.markStageRunning(stage);
+    expect(await approvalOf()).toBe('PENDING');
+    await stateManager.markStageCompleted(stage, { run: 2 });
+    const state = await stateManager.getFullState();
+    expect(state.stages[stage]).toEqual(expect.objectContaining({ approval: 'PENDING', status: 'COMPLETED', output: { run: 2 } }));
+    expect(state.stages[stage].approvedAt).toBeFalsy();
+  });
 });

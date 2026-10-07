@@ -11,6 +11,7 @@
  */
 
 import express, { Request, Response } from 'express';
+import { bindHost } from '../core/net/bindHost';
 import multer from 'multer';
 import { spawn, ChildProcess } from 'child_process';
 import * as path from 'path';
@@ -21,6 +22,7 @@ import { ClarificationStore } from '../core/clarifications/ClarificationStore';
 import { stateManager } from '../core/state-manager/StateManager';
 import { registerPipelineRoutes } from './pipelineRoutes';
 import { registerPromptTraceRoutes } from './promptTraceRoutes';
+import { onlyArgument, unapprovedOnlyKeys } from './agentServerKit';
 import { memoryEngine } from '../core/project-memory/MemoryEngine';
 import { llmClient } from '../core/llm/LLMClient';
 import { Logger } from '../core/logger/Logger';
@@ -30,7 +32,7 @@ import { syncFixturesFileFromTestData } from '../core/state-manager/FixtureSync'
 import { loadCurrentTestData } from '../core/state-manager/TestDataFreshness';
 import { projectPaths, readActiveProjectSlug } from '../core/aut/projectPaths';
 import { computeRequirementFingerprint, uploadFileNameFor } from '../core/requirements/requirementFingerprint';
-import { registerAgent03ReviewRoutes } from './agent03ReviewRoutes';
+import { registerAgent03ReviewRoutes, suggestAnswersFromSurvey } from './agent03ReviewRoutes';
 import { registerAgent04DataRoutes } from './agent04DataRoutes';
 import { registerAgent06Routes } from './agent06Routes';
 import { registerAgent07Routes } from './agent07Routes';
@@ -614,6 +616,9 @@ app.get('/api/agent02/state', async (req: Request, res: Response) => {
       stage,
       requirements,
       testCases,
+      // What the application survey found for this generation; absent when no survey ran.
+      applicationDifferences: testCases?.zephyrExport?.applicationDifferences || [],
+      surveySummary: testCases?.zephyrExport?.surveySummary || null,
       isOutOfDate,
       projectName: (stateManager as any)._projectId,
       running: !!activeAgent02Process
@@ -664,6 +669,8 @@ app.post('/api/agent02/run', async (req: Request, res: Response) => {
   const skipEdge = req.body?.skipEdge ? '--skip-edge' : '';
   const skipApi = req.body?.skipApi ? '--skip-api' : '';
   const skipPerf = req.body?.skipPerf ? '--skip-perf' : '';
+  // The application survey runs when the project's AUT profile enables it; `survey: false` turns it off for this run.
+  const noSurvey = req.body?.survey === false ? '--no-survey' : '';
 
   try {
     await stateManager.initialize(projectName);
@@ -682,6 +689,7 @@ app.post('/api/agent02/run', async (req: Request, res: Response) => {
   if (skipEdge) args.push(skipEdge);
   if (skipApi) args.push(skipApi);
   if (skipPerf) args.push(skipPerf);
+  if (noSurvey) args.push(noSurvey);
 
   logger.info('Spawning Agent 02', { project: projectName, args: args.join(' ') });
   activeAgent02Process = spawn(process.execPath, args, {
@@ -981,6 +989,8 @@ app.get('/api/agent03/state', async (_req: Request, res: Response) => {
       reviewedTestCases.informationalInsights = informationalInsights;
       reviewedTestCases.unselectedTestCases = informationalInsights.unselectedTestCases;
     }
+    // What the read-only application survey can say about the open questions; the reviewer decides what to do with it
+    await suggestAnswersFromSurvey(reviewedTestCases, requirements);
 
     res.json({
       stage,
@@ -1119,13 +1129,13 @@ app.post('/api/agent03/chat', async (req: Request, res: Response) => {
       { role: 'user' as const, content: message }
     ];
 
-    const reply = await llmClient.chat(messages, {
-      model: process.env.LITELLM_MODEL || 'gemini/gemini-2.5-flash',
+    const response = await llmClient.chat('03-test-case-reviewer', {
+      messages,
       temperature: 0.2,
-      maxTokens: 1000
+      max_tokens: 1000,
     });
 
-    res.json({ reply });
+    res.json({ reply: response.text });
   } catch (err: any) {
     logger.error('Agent 03 chat failed', { error: err.message });
     res.status(500).json({ error: err.message });
@@ -1327,13 +1337,13 @@ app.post('/api/agent04/chat', async (req: Request, res: Response) => {
       { role: 'user' as const, content: message }
     ];
 
-    const reply = await llmClient.chat(messages, {
-      model: process.env.LITELLM_MODEL || 'gemini/gemini-2.5-flash',
+    const response = await llmClient.chat('04-test-data-generator', {
+      messages,
       temperature: 0.2,
-      maxTokens: 1000
+      max_tokens: 1000,
     });
 
-    res.json({ reply });
+    res.json({ reply: response.text });
   } catch (err: any) {
     logger.error('Agent 04 chat failed', { error: err.message });
     res.status(500).json({ error: err.message });
@@ -1444,6 +1454,13 @@ app.get('/api/agent05/state', async (_req: Request, res: Response) => {
 
 // ── POST /api/agent05/run ───────────────────────────────────────────────────
 app.post('/api/agent05/run', async (req: Request, res: Response) => {
+  // { only: ["TC-004", "TC-023"] } regenerates those test cases and reuses the generated code of the others
+  const only = onlyArgument(req.body?.only);
+  if (only.error) {
+    res.status(400).json({ error: only.error });
+    return;
+  }
+
   if (activeProcess05) {
     logger.info('Killing existing Agent 05 process to start a new run');
     activeProcess05.removeAllListeners('close');
@@ -1464,13 +1481,19 @@ app.post('/api/agent05/run', async (req: Request, res: Response) => {
   try {
     await stateManager.initialize(projectName);
     await memoryEngine.initialize(projectName);
+    const unapproved = await unapprovedOnlyKeys(only.keys);
+    if (unapproved.length > 0) {
+      res.status(400).json({ error: `"only" names test case(s) that are not approved for automation: ${unapproved.join(', ')}` });
+      return;
+    }
     await stateManager.markStageRunning('05-playwright-script-generator');
   } catch (_) { /* non-fatal */ }
 
   const args = [
     '-r', 'ts-node/register',
     path.join(FRAMEWORK_DIR, 'agents', '05-playwright-script-generator', 'agent.ts'),
-    `--project=${projectName}`
+    `--project=${projectName}`,
+    ...(only.arg ? [only.arg] : []),
   ];
 
   logger.info('Spawning Agent 05', { project: projectName, args: args.join(' ') });
@@ -1626,13 +1649,13 @@ app.post('/api/agent05/chat', async (req: Request, res: Response) => {
       { role: 'user' as const, content: message }
     ];
 
-    const reply = await llmClient.chat(messages, {
-      model: process.env.LITELLM_MODEL || 'gemini/gemini-2.5-flash',
+    const response = await llmClient.chat('05-playwright-script-generator', {
+      messages,
       temperature: 0.2,
-      maxTokens: 1000
+      max_tokens: 1000,
     });
 
-    res.json({ reply });
+    res.json({ reply: response.text });
   } catch (err: any) {
     logger.error('Agent 05 chat failed', { error: err.message });
     res.status(500).json({ error: err.message });
@@ -1640,7 +1663,7 @@ app.post('/api/agent05/chat', async (req: Request, res: Response) => {
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
+app.listen(PORT, bindHost(), () => {
   console.log(`\n╔══════════════════════════════════════════════╗`);
   console.log(`║  🤖 ARIA Agent UI Server                     ║`);
   console.log(`║  http://localhost:${PORT}                        ║`);
@@ -1652,7 +1675,7 @@ app.listen(PORT, () => {
 const ALT_PORT = parseInt(process.env.AGENT02_UI_PORT || '3001', 10);
 if (ALT_PORT !== PORT) {
   try {
-    const altServer = app.listen(ALT_PORT, () => {
+    const altServer = app.listen(ALT_PORT, bindHost(), () => {
       logger.info(`Agent UI also listening on secondary port ${ALT_PORT} (http://localhost:${ALT_PORT}/agent02.html)`);
     });
     altServer.on('error', (err: any) => {
@@ -1664,7 +1687,7 @@ if (ALT_PORT !== PORT) {
 const AGENT03_PORT = parseInt(process.env.AGENT03_UI_PORT || '3002', 10);
 if (AGENT03_PORT !== PORT && AGENT03_PORT !== ALT_PORT) {
   try {
-    const port03Server = app.listen(AGENT03_PORT, () => {
+    const port03Server = app.listen(AGENT03_PORT, bindHost(), () => {
       logger.info(`Agent UI also listening on Agent 03 port ${AGENT03_PORT} (http://localhost:${AGENT03_PORT}/agent03.html)`);
     });
     port03Server.on('error', (err: any) => {
@@ -1676,7 +1699,7 @@ if (AGENT03_PORT !== PORT && AGENT03_PORT !== ALT_PORT) {
 const AGENT04_PORT = parseInt(process.env.AGENT04_UI_PORT || '3003', 10);
 if (AGENT04_PORT !== PORT && AGENT04_PORT !== ALT_PORT && AGENT04_PORT !== AGENT03_PORT) {
   try {
-    const port04Server = app.listen(AGENT04_PORT, () => {
+    const port04Server = app.listen(AGENT04_PORT, bindHost(), () => {
       logger.info(`Agent UI also listening on Agent 04 port ${AGENT04_PORT} (http://localhost:${AGENT04_PORT}/agent04.html)`);
     });
     port04Server.on('error', (err: any) => {
@@ -1688,7 +1711,7 @@ if (AGENT04_PORT !== PORT && AGENT04_PORT !== ALT_PORT && AGENT04_PORT !== AGENT
 const AGENT05_PORT = parseInt(process.env.AGENT05_UI_PORT || '3004', 10);
 if (AGENT05_PORT !== PORT && AGENT05_PORT !== ALT_PORT && AGENT05_PORT !== AGENT03_PORT && AGENT05_PORT !== AGENT04_PORT) {
   try {
-    const port05Server = app.listen(AGENT05_PORT, () => {
+    const port05Server = app.listen(AGENT05_PORT, bindHost(), () => {
       logger.info(`Agent UI also listening on Agent 05 port ${AGENT05_PORT} (http://localhost:${AGENT05_PORT}/agent05.html)`);
     });
     port05Server.on('error', (err: any) => {
@@ -1706,7 +1729,7 @@ function bindAlternatePort(port: number, label: string): void {
   const taken = [PORT, ALT_PORT, AGENT03_PORT, AGENT04_PORT, AGENT05_PORT];
   if (taken.includes(port)) return;
   try {
-    const server = app.listen(port, () => {
+    const server = app.listen(port, bindHost(), () => {
       logger.info(`Agent UI also listening on port ${port} (http://localhost:${port}/${label})`);
     });
     server.on('error', (err: any) => {

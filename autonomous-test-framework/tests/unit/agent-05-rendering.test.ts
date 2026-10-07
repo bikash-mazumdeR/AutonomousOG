@@ -14,7 +14,9 @@ import {
   importPath, renderK6Script, renderTags, renderUiSpec, slaMilliseconds,
 } from '../../agents/05-playwright-script-generator/rendering/specRenderer';
 import { analyzeWithAST, FILE_TYPE, FINDING_SEVERITY } from '../../core/automation-reviewer/ReviewRules';
+import { withFixtureFiles } from '../helpers/fixtureFiles';
 import { renderFinalSpec } from '../../agents/05-playwright-script-generator/sub-agents/ui-script-generator';
+import { readSpecBodies } from '../../agents/05-playwright-script-generator/rendering/specReader';
 
 const map: PageMap = {
   version: 1,
@@ -71,7 +73,7 @@ describe('Agent 05 rendering', () => {
 
   it('renders deterministic, traceable UI specs', () => {
     const params = {
-      projectSlug: 'sample', featureId: 'F-01', sourceReviewId: 'review-1', pageObject: 'F01Page', pomImport: '../pages/F01Page', fixtureImport: '../fixtures/test-data.json', envImport: '../../../helpers/env', tests: [{ tc, body: 'await featurePage.openStart();\nawait expect(featurePage.welcomeHeading).toBeVisible();' }],
+      projectSlug: 'sample', featureId: 'F-01', sourceReviewId: 'review-1', pageObject: 'F01Page', pomImport: '../pages/F01Page', fixtureImport: '../fixtures/test-data.json', envImport: '../../../helpers/env', storageImport: '../../../helpers/storage', tests: [{ tc, body: 'await featurePage.openStart();\nawait expect(featurePage.welcomeHeading).toBeVisible();' }],
     };
     const first = renderUiSpec(params);
     expect(renderUiSpec(params)).toBe(first);
@@ -90,6 +92,9 @@ describe('Agent 05 rendering', () => {
     });
     expect(slaMilliseconds(tc.performance?.slaText)).toBe(1500);
     expect(script).toContain('const P95_THRESHOLD_MS = 1500;');
+    // Latency alone cannot fail a script whose requests fail quickly: every check and every request must hold too
+    expect(script).toContain("checks: ['rate==1'],");
+    expect(script).toContain("http_req_failed: ['rate<0.01'],");
     expect(script).toContain("executor: 'ramping-vus'");
     expect(script).toContain("const BASE_URL = requireEnv(\"AUT_BASE_URL\")");
     expect(script).not.toMatch(/localhost|\|\| 'perf_/);
@@ -263,6 +268,7 @@ describe('Agent 05 shared setup hoisting', () => {
       pomImport: '../pages/F01Page',
       fixtureImport: '../fixtures/test-data.json',
       envImport: '../../../helpers/env',
+      storageImport: '../../../helpers/storage',
       hook: hoisted.hook,
       tests: tests.map((test, idx) => ({ tc: test.tc, body: hoisted.bodies[idx] })),
     });
@@ -303,6 +309,25 @@ describe('Agent 05 shared signed-in session', () => {
   const caseOf = (tcKey: string): AutomationTestCase => ({ ...tc, tcKey, title: `Case ${tcKey}` });
   const signedIn = (tcKey: string) => ({ tc: caseOf(tcKey), body: 'await featurePage.openDashboard();\nawait expect(featurePage.dashboardHeading).toBeVisible();' });
   const signedOut = (tcKey: string) => ({ tc: caseOf(tcKey), body: 'await featurePage.openLogin();\nawait expect(featurePage.signInButton).toBeVisible();' });
+
+  it('resolves fixture file paths in a spec that uploads a file, whatever directory the run starts from', () => {
+    const upload = { tc: caseOf('TC-050'), body: 'await featurePage.openLogin();\nawait featurePage.fileInput.setInputFiles(data.importFile);\nawait expect(featurePage.signInButton).toBeVisible();' };
+    const withHelper = renderUiSpec({ ...base, fixtureFilesImport: '../../../helpers/fixtureFiles', tests: [upload] });
+    expect(withHelper).toContain("import { withFixtureFiles } from '../../../helpers/fixtureFiles';");
+    expect(withHelper).toContain('    await use(withFixtureFiles(fixtureData));');
+    // A spec that uploads nothing reads the fixture data as it is.
+    const plain = renderUiSpec({ ...base, fixtureFilesImport: '../../../helpers/fixtureFiles', tests: [signedOut('TC-051')] });
+    expect(plain).not.toContain('withFixtureFiles');
+    expect(plain).toContain('    await use(fixtureData);');
+  });
+
+  it('makes a fixture value that names a file under the framework root absolute and leaves every other value alone', () => {
+    const data = { file: 'tests/helpers/env.ts', missing: 'tests/helpers/no-such-file.csv', text: 'Showing 1/2', count: 3 };
+    const resolved = withFixtureFiles(data);
+    expect(path.isAbsolute(resolved.file)).toBe(true);
+    expect(fs.existsSync(resolved.file)).toBe(true);
+    expect(resolved).toMatchObject({ missing: data.missing, text: data.text, count: 3 });
+  });
 
   it('resumes a still signed-in page instead of filling the form again, and says which methods sign in', () => {
     const { code, contract, sessionEntryMethods } = renderPom(sessionMap, pomOptions);
@@ -371,5 +396,105 @@ describe('Agent 05 isolated-session label', () => {
     expect(session).toContain('sessionTest("[TC-001] Case TC-001"');
     expect(session).toContain('sessionTest("[TC-003] Case TC-003"');
     expect(session).not.toContain('[TC-002]');
+  });
+});
+
+describe('Agent 05 reading test bodies back from a rendered spec', () => {
+  const base = {
+    projectSlug: 'sample', featureId: 'F-05', sourceReviewId: 'review-5', pageObject: 'SessionPage', pomImport: '../pages/SessionPage', fixtureImport: '../fixtures/test-data.json', envImport: '../../../helpers/env', storageImport: '../../../helpers/storage',
+  };
+  const entries = ['signIn', 'openDashboard'];
+  const heading = 'await expect(featurePage.dashboardHeading).toBeVisible();';
+  const multiLine = "await expect(featurePage.dashboardHeading).toHaveText(\n  'Dashboard',\n  { ignoreCase: true },\n);";
+  const test = (tcKey: string, statements: string[], labels: string[] = []) => ({ tc: { ...tc, tcKey, title: `Case ${tcKey}`, labels }, body: statements.join('\n') });
+  type SpecTests = Array<ReturnType<typeof test>>;
+
+  /** Renders, reads the bodies back and renders again from them: the second file must be the first. */
+  const roundTrip = (tests: SpecTests) => {
+    const first = renderFinalSpec(base, tests, entries).content;
+    const bodies = readSpecBodies(first);
+    const second = renderFinalSpec(base, tests.map((t) => ({ tc: t.tc, body: bodies.get(t.tc.tcKey) as string })), entries).content;
+    return { first, second, bodies };
+  };
+  const statementsOf = (body: string | undefined) => String(body).replace(/\s+/g, ' ');
+
+  it('returns each plain test body by its TC Key annotation', () => {
+    const tests = [
+      test('TC-001', ['await featurePage.openLogin();', '// the form is shown', 'await expect(featurePage.signInButton).toBeVisible();']),
+      test('TC-002', ['await featurePage.openHelp();', '', multiLine]),
+    ];
+    const { first, second, bodies } = roundTrip(tests);
+    expect(first).not.toContain('beforeEach');
+    expect([...bodies.keys()]).toEqual(['TC-001', 'TC-002']);
+    expect(bodies.get('TC-001')).toBe(tests[0].body);
+    expect(bodies.get('TC-002')).toBe(tests[1].body);
+    expect(second).toBe(first);
+  });
+
+  it('puts a hoisted prefix back in front of every test it was taken from', () => {
+    const tests = [
+      test('TC-001', ['await featurePage.openLogin();', 'await featurePage.emailInput.fill(data.email);', 'await expect(featurePage.signInButton).toBeVisible();']),
+      test('TC-002', ['await featurePage.openLogin();', 'await featurePage.emailInput.fill(data.email);', multiLine]),
+    ];
+    const { first, second, bodies } = roundTrip(tests);
+    expect(first).toContain('  test.beforeEach(async ({ page, featurePage, data }) => {\n    await featurePage.openLogin();\n    await featurePage.emailInput.fill(data.email);\n  });');
+    tests.forEach((t) => expect(statementsOf(bodies.get(t.tc.tcKey))).toBe(statementsOf(t.body)));
+    expect(second).toBe(first);
+  });
+
+  it('reads the tests of a session group, and never takes the hooks that open and close the shared page for a body', () => {
+    const tests = [
+      test('TC-001', ['await featurePage.openLogin();', 'await expect(featurePage.signInButton).toBeVisible();']),
+      test('TC-002', ['await featurePage.signIn();', heading]),
+      test('TC-003', ['await featurePage.openDashboard();', multiLine]),
+    ];
+    const { first, second, bodies } = roundTrip(tests);
+    expect(first).toContain('sessionTest("[TC-002] Case TC-002"');
+    expect(first).not.toContain('sessionTest.beforeEach');
+    tests.forEach((t) => expect(bodies.get(t.tc.tcKey)).toBe(t.body));
+    expect([...bodies.values()].join('\n')).not.toMatch(/sessionPage|newPage/);
+    expect(second).toBe(first);
+  });
+
+  it('puts the hoisted sign-in of the session block back in front of each session test', () => {
+    const tests = [
+      test('TC-001', ['await featurePage.openLogin();', 'await expect(featurePage.signInButton).toBeVisible();']),
+      test('TC-002', ['await featurePage.signIn();', 'await featurePage.openMenu();', heading]),
+      test('TC-003', ['await featurePage.signIn();', 'await featurePage.openMenu();', multiLine]),
+      test('TC-004', ['await featurePage.openLogin();', 'await expect(featurePage.emailInput).toBeVisible();']),
+    ];
+    const { first, second, bodies } = roundTrip(tests);
+    expect(first).toContain('  sessionTest.beforeEach(async ({ page, featurePage, data }) => {\n    await featurePage.signIn();\n    await featurePage.openMenu();\n  });');
+    expect(first).toContain('  test.beforeEach(async ({ page, featurePage, data }) => {\n    await featurePage.openLogin();\n  });');
+    tests.forEach((t) => expect(statementsOf(bodies.get(t.tc.tcKey))).toBe(statementsOf(t.body)));
+    expect(second).toBe(first);
+  });
+
+  it('reads a test kept outside the session group by its label with the fresh-page tests', () => {
+    const tests = [
+      test('TC-001', ['await featurePage.signIn();', heading]),
+      test('TC-002', ['await featurePage.signIn();', heading], ['Isolated Session']),
+      test('TC-003', ['await featurePage.signIn();', 'await featurePage.openMenu();', heading]),
+    ];
+    const { first, second, bodies } = roundTrip(tests);
+    expect(first.split('sessionTest.describe(')[0]).toContain('test("[TC-002] Case TC-002"');
+    tests.forEach((t) => expect(statementsOf(bodies.get(t.tc.tcKey))).toBe(statementsOf(t.body)));
+    expect(second).toBe(first);
+  });
+
+  it('reads the same bodies from a spec that was itself rendered from read bodies', () => {
+    const tests = [
+      test('TC-002', ['await featurePage.signIn();', 'await featurePage.openMenu();', heading]),
+      test('TC-003', ['await featurePage.signIn();', 'await featurePage.openMenu();', multiLine]),
+    ];
+    const { second, bodies } = roundTrip(tests);
+    expect(readSpecBodies(second)).toEqual(bodies);
+  });
+
+  it('falls back to the key in the title, reads Windows line endings and returns nothing for a file it cannot parse', () => {
+    const untagged = "test.describe('F-05', () => {\r\n  test.beforeEach(async ({ featurePage }) => {\r\n    await featurePage.openLogin();\r\n  });\r\n\r\n"
+      + "  test('[TC-009] untagged', async ({ featurePage }) => {\r\n    await expect(featurePage.signInButton).toBeVisible();\r\n  });\r\n\r\n  test('no key', async () => {});\r\n});\r\n";
+    expect([...readSpecBodies(untagged).entries()]).toEqual([['TC-009', 'await featurePage.openLogin();\nawait expect(featurePage.signInButton).toBeVisible();']]);
+    expect(readSpecBodies('test.describe("F-05", () => {').size).toBe(0);
   });
 });

@@ -31,7 +31,7 @@ async function showMemory() {
 
   console.log(chalk.white.bold('\n3. Known Bugs:'));
   if (memory.globalLearnings.knownBugs.length === 0) console.log(chalk.gray('   No bugs tracked yet.'));
-  memory.globalLearnings.knownBugs.slice(0, 3).forEach((bug) => {
+  memory.globalLearnings.knownBugs.slice(0, 3).forEach((bug: any) => {
     console.log(`   - [${bug.severity}] ${bug.title} (${bug.jiraKey || 'No Jira'})`);
   });
 

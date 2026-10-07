@@ -1,7 +1,9 @@
 import express, { Request, Response } from 'express';
+import { bindHost } from '../core/net/bindHost';
 import { spawn, ChildProcess } from 'child_process';
 import { stateManager } from '../core/state-manager/StateManager';
 import { registerPipelineRoutes } from './pipelineRoutes';
+import { onlyArgument, unapprovedOnlyKeys } from './agentServerKit';
 import { registerPromptTraceRoutes } from './promptTraceRoutes';
 import { llmClient } from '../core/llm/LLMClient';
 import { memoryEngine } from '../core/project-memory/MemoryEngine';
@@ -122,6 +124,13 @@ app.get('/api/agent05/state', async (_req: Request, res: Response) => {
 
 // ── POST /api/agent05/run ─────────────────────────────────────────────────────
 app.post('/api/agent05/run', async (req: Request, res: Response) => {
+  // { only: ["TC-004", "TC-023"] } regenerates those test cases and reuses the generated code of the others
+  const only = onlyArgument(req.body?.only);
+  if (only.error) {
+    res.status(400).json({ error: only.error });
+    return;
+  }
+
   if (activeProcess) {
     logger.info('Killing existing Agent 05 process to start a new run');
     activeProcess.removeAllListeners('close');
@@ -142,13 +151,19 @@ app.post('/api/agent05/run', async (req: Request, res: Response) => {
   try {
     await stateManager.initialize(projectName);
     await memoryEngine.initialize(projectName);
+    const unapproved = await unapprovedOnlyKeys(only.keys);
+    if (unapproved.length > 0) {
+      res.status(400).json({ error: `"only" names test case(s) that are not approved for automation: ${unapproved.join(', ')}` });
+      return;
+    }
     await stateManager.markStageRunning('05-playwright-script-generator');
   } catch (_) { /* non-fatal */ }
 
   const args = [
     '-r', 'ts-node/register',
     path.join(FRAMEWORK_DIR, 'agents', '05-playwright-script-generator', 'agent.ts'),
-    `--project=${projectName}`
+    `--project=${projectName}`,
+    ...(only.arg ? [only.arg] : []),
   ];
 
   logger.info('Spawning Agent 05', { project: projectName, args: args.join(' ') });
@@ -419,7 +434,7 @@ app.post('/api/agent05/chat', async (req: Request, res: Response) => {
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
+app.listen(PORT, bindHost(), () => {
   console.log(`\n╔══════════════════════════════════════════════╗`);
   console.log(`║  🤖 ARIA Agent 05 UI Server                  ║`);
   console.log(`║  http://localhost:${PORT}                        ║`);

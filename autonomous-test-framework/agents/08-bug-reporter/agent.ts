@@ -67,6 +67,9 @@ const LABEL_PATTERNS = [
 ];
 
 export class BugReporterAgent {
+  private _createMailer: any;
+  private _mailer: any;
+
   private _logger: Logger;
   private _skill: string;
 

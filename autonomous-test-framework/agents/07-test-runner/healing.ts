@@ -156,6 +156,20 @@ export function settleVerification(applied: HealProposal[], verifyTests: any[]):
 
 const passRate = (passed: number, total: number) => (total > 0 ? Math.round((passed / total) * 100) : 0);
 
+const RUN_PASSED = 'PASSED';
+const RUN_FAILED = 'FAILED';
+
+/**
+ * The run verdict once the number of failed tests has changed: only FAILED and PASSED follow that number. A run that
+ * errored, ran nothing or carries no verdict keeps what it has.
+ */
+function verdictFor(results: any, failed: number): Record<string, unknown> {
+  if (results.runStatus !== RUN_PASSED && results.runStatus !== RUN_FAILED) return {};
+  return failed > 0
+    ? { runStatus: RUN_FAILED, runStatusReasons: [`${failed} test(s) failed.`] }
+    : { runStatus: RUN_PASSED, runStatusReasons: [] };
+}
+
 function healedTestEntry(heal: HealProposal, frameworkRoot: string): Record<string, unknown> {
   return {
     tcKey: heal.tcKey,
@@ -170,8 +184,9 @@ function healedTestEntry(heal: HealProposal, frameworkRoot: string): Record<stri
 }
 
 /**
- * The run's results with its heals in: a healed and verified test counts as passed and leaves `failedTests`, which
- * is what the Bug Reporter files from. The failures as they first happened stay in `initialFailures`.
+ * The run's results with its heals recorded but not yet counted. A heal changes reviewed code after the last review,
+ * so until a person approves it the test stays what it was: failed, in `failedTests`, out of the pass rate. It is
+ * only marked `healPending`. `withApprovedHeals` is what counts it as passed.
  * @param {any} results - Execution results as parsed from the main run
  * @param {HealProposal[]} proposals - Every test healing looked at
  * @param {string} frameworkRoot - Root that reported spec paths are made relative to
@@ -180,33 +195,83 @@ function healedTestEntry(heal: HealProposal, frameworkRoot: string): Record<stri
 export function withHealing(results: any, proposals: HealProposal[], frameworkRoot: string): any {
   const verified = proposals.filter((heal) => heal.status === HEAL_STATUS.VERIFIED);
   const isHealed = (test: any) => FAILING_STATUSES.has(test.status) && verified.some((heal) => sameTest(test, heal));
-  const tests = (results.tests || []).map((test: any) => (isHealed(test)
-    ? {
-      ...test, status: PASSED, healed: true, originalStatus: test.status, originalError: test.error, error: null,
-    }
-    : test));
-  const healedCount = tests.filter((test: any) => test.healed).length;
+  const mark = (test: any) => (isHealed(test) ? { ...test, healPending: true } : test);
+  const tests = (results.tests || []).map(mark);
   const { summary } = results;
   return {
     ...results,
     tests,
-    failedTests: (results.failedTests || []).filter((test: any) => !isHealed(test)),
+    failedTests: (results.failedTests || []).map(mark),
     initialFailures: results.failedTests || [],
     healedTests: verified.map((heal) => healedTestEntry(heal, frameworkRoot)),
     healing: {
       enabled: true,
       attempted: proposals.length,
       verified: verified.length,
+      approved: false,
       reverted: false,
       outcomes: proposals.map((heal) => ({
         tcKey: heal.tcKey, title: heal.title, status: heal.status, reason: heal.reason, strategyUsed: heal.strategyUsed,
       })),
     },
+    summary: { ...summary, healed: 0, healedPendingApproval: tests.filter((test: any) => test.healPending).length },
+  };
+}
+
+/**
+ * The heals a stored run kept, in the form the engine reverts them. Read from the results, so it works when the
+ * process that made the heals is gone. A spec path outside the framework is never touched.
+ * @param {any} results - Execution results
+ * @param {string} frameworkRoot
+ * @returns {HealProposal[]}
+ */
+export function healsRecordedIn(results: any, frameworkRoot: string): HealProposal[] {
+  return (results?.healedTests || [])
+    .map((healed: any) => ({ healed, specFile: path.resolve(frameworkRoot, String(healed.specFile || '')) }))
+    .filter(({ healed, specFile }: any) => healed.diff && specFile.startsWith(frameworkRoot + path.sep))
+    .map(({ healed, specFile }: any) => ({
+      tcKey: healed.tcKey, title: healed.title, specFile, projects: healed.projects || [], status: HEAL_STATUS.VERIFIED, errorMessage: String(healed.originalError || ''), diff: healed.diff,
+    }));
+}
+
+/**
+ * Test case keys of the heals that are written and verified but not yet approved by a person.
+ * @param {any} results - Execution results
+ * @returns {string[]}
+ */
+export function pendingHeals(results: any): string[] {
+  return (results?.tests || []).filter((test: any) => test.healPending).map((test: any) => test.tcKey);
+}
+
+/**
+ * The results once a person has approved the run with its heals: a healed test counts as passed and leaves
+ * `failedTests`, which is what the Bug Reporter files from. The failures as they first happened stay in `initialFailures`.
+ * @param {any} results - Results produced by withHealing
+ * @returns {any} New results object
+ */
+export function withApprovedHeals(results: any): any {
+  if (!results?.healing || pendingHeals(results).length === 0) return results;
+  const tests = results.tests.map((test: any) => {
+    if (!test.healPending) return test;
+    const { healPending, ...rest } = test;
+    return {
+      ...rest, status: PASSED, healed: true, originalStatus: test.status, originalError: test.error, error: null,
+    };
+  });
+  const healedCount = tests.filter((test: any) => test.healed).length;
+  const { summary } = results;
+  return {
+    ...results,
+    ...verdictFor(results, summary.failed - healedCount),
+    tests,
+    failedTests: (results.failedTests || []).filter((test: any) => !test.healPending),
+    healing: { ...results.healing, approved: true },
     summary: {
       ...summary,
       passed: summary.passed + healedCount,
       failed: summary.failed - healedCount,
       healed: healedCount,
+      healedPendingApproval: 0,
       failedBeforeHealing: summary.failed,
       initialPassRate: summary.passRate,
       passRate: passRate(summary.passed + healedCount, summary.total),
@@ -222,17 +287,22 @@ export function withHealing(results: any, proposals: HealProposal[], frameworkRo
 export function withoutHeals(results: any): any {
   if (!results?.healing || !results.initialFailures) return results;
   const tests = (results.tests || []).map((test: any) => {
+    if (test.healPending) {
+      const { healPending, ...pending } = test;
+      return pending;
+    }
     if (!test.healed) return test;
     const {
       healed, originalStatus, originalError, ...rest
     } = test;
     return { ...rest, status: originalStatus, error: originalError };
   });
-  const { summary } = results;
+  const { healedPendingApproval, ...summary } = results.summary;
   const failed = summary.failedBeforeHealing ?? summary.failed;
   const passed = summary.passed - (summary.healed || 0);
   return {
     ...results,
+    ...verdictFor(results, failed),
     tests,
     failedTests: results.initialFailures,
     healedTests: [],

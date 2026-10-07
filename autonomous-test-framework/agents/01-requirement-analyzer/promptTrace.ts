@@ -14,7 +14,7 @@ import { LLMCallTrace } from '../../core/llm/LLMClient';
 import { costBreakdownUSD, effectiveMaxTokens, sumCallUsage } from '../../core/llm/callTraceMath';
 
 export const PROMPT_TRACE_VERSION = 1;
-/** Stage id the squeezer bills its calls to; they are not part of the stage's token card. */
+/** Stage id utility calls are billed to; they are not part of the stage's token card. */
 export const UTILITY_STAGE_ID = 'system-utility';
 /** Rough characters-per-token ratio, used only when no provider count exists (e.g. the analysis was reused). */
 const CHARS_PER_TOKEN_HEURISTIC = 4;
@@ -76,7 +76,7 @@ export function composeInput(input: PromptTraceInput, firstCall?: LLMCallTrace):
 
 /** What a call was for, in the order the agent makes them. */
 function callPurpose(call: LLMCallTrace, stageCallIndex: number): string {
-  if (call.stageId === UTILITY_STAGE_ID) return 'Context squeeze — summarises an oversized requirement before analysis';
+  if (call.stageId === UTILITY_STAGE_ID) return 'Utility call — billed outside the stage';
   return stageCallIndex === 0 ? 'Initial requirement analysis' : `Story-structure correction round ${stageCallIndex}`;
 }
 

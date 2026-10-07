@@ -53,7 +53,7 @@ const contract: PageContract = {
 };
 
 const harness = (body: string) => renderUiSpec({
-  projectSlug: 'sample', featureId: 'F-01', sourceReviewId: 'r1', pageObject: 'F01Page', pomImport: '../pages/F01Page', fixtureImport: '../fixtures/test-data.json', envImport: '../../../helpers/env', tests: [{ tc, body }],
+  projectSlug: 'sample', featureId: 'F-01', sourceReviewId: 'r1', pageObject: 'F01Page', pomImport: '../pages/F01Page', fixtureImport: '../fixtures/test-data.json', envImport: '../../../helpers/env', storageImport: '../../../helpers/storage', tests: [{ tc, body }],
 });
 
 const validBody = [
@@ -151,6 +151,8 @@ describe('Agent 05 integrity validator', () => {
     // Absence proves nothing, and a member matching another text does not stand in for this one.
     expect(run(presence('errorBanner', true), withMember({ matchesText: 'Access code is required' })).join('\n')).toContain('quotes "Access code is required"');
     expect(run(presence('errorBanner'), withMember({ matchesText: 'Access code' })).join('\n')).toContain('quotes "Access code is required"');
+    // A member located by the text its element contains proves that text when it is visible.
+    expect(run(presence('errorBanner'), withMember({ containsText: 'Access code is required' }))).toEqual([]);
     // The account identifier: the quoted value is the variable's value, proven through the env member, never written down.
     const secrets = [{ name: 'SAMPLE_CODE_MESSAGE', value: 'Access code is required' }];
     expect(run(presence('errorBanner'), withMember({ envVar: 'SAMPLE_CODE_MESSAGE' }), { secrets })).toEqual([]);
@@ -303,6 +305,7 @@ describe('Agent 05 verified flows and discovery-verified values', () => {
       pomImport: '../pages/F01Page',
       fixtureImport: '../fixtures/test-data.json',
       envImport: '../../../helpers/env',
+      storageImport: '../../../helpers/storage',
       tests: [{ tc: urlTc, body: entry.body as string }],
     }),
   });
@@ -322,6 +325,36 @@ describe('Agent 05 verified flows and discovery-verified values', () => {
     expect(validateGeneratedTest(entry, urlCtx(entry, { 2: { state: 'accountSettings', urlPath: '/dashboard.html' } })).join('\n')).toContain('does not appear');
     const text = urlEntry("await expect(featurePage.errorBanner).toHaveText('/dashboard.html');");
     expect(validateGeneratedTest(text, urlCtx(text, dashboard)).join('\n')).toContain('does not appear');
+  });
+
+  describe('a step that only says the user stays on the page', () => {
+    const UNCHANGED = /only assertion.*URL.*unchanged/i;
+    const stayed = { 1: { state: 'start', urlPath: '/' }, 2: { state: 'start', urlPath: '/' } };
+    const staysCase = (expected: string[], assertions: string[]) => {
+      const stayTc: AutomationTestCase = { ...tc, steps: [tc.steps[0], { ...tc.steps[1], expected }] };
+      const entry: GeneratedTest = {
+        tcKey: 'TC-001',
+        status: 'GENERATED',
+        body: [
+          'await featurePage.openStart();', 'await expect(featurePage.signInForm).toBeVisible();',
+          'await featurePage.pinInput.fill(data.validPin);', 'await featurePage.submitButton.click();', ...assertions,
+        ].join('\n'),
+        stepAssertions: [{ stepIndex: 1, assertions: ['await expect(featurePage.signInForm).toBeVisible();'] }, { stepIndex: 2, assertions }],
+      };
+      return validateGeneratedTest(entry, { ...urlCtx(entry, stayed), tc: stayTc }).join('\n');
+    };
+
+    it('rejects the unchanged URL as the only check: it is already true before the application answers', () => {
+      expect(staysCase(['The user remains on the sign-in page'], ["await expect(page).toHaveURL('/');"])).toMatch(UNCHANGED);
+    });
+
+    it('accepts it beside an assertion on what the application shows in response', () => {
+      const errors = staysCase(
+        ['The error banner is displayed', 'The user remains on the sign-in page'],
+        ['await expect(featurePage.errorBanner).toBeVisible();', "await expect(page).toHaveURL('/');"],
+      );
+      expect(errors).not.toMatch(UNCHANGED);
+    });
   });
 
   it('allows a timeout only when the step states it', () => {

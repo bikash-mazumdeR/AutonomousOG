@@ -513,8 +513,8 @@ npm run pipeline:dashboard
 # 7. Monitor pipeline status in real-time
 npm run pipeline:status:watch
 
-# 8. Reset pipeline for a new run
-npm run pipeline:reset
+# 8. Open a new run for a project (deletes nothing; --purge --yes wipes all state after a backup)
+npm run pipeline:reset -- --project=MyProject
 ```
 
 ### Docker Execution

@@ -16,13 +16,14 @@ import { Mutex } from '../thread-manager/Mutex';
 import { vectorStore } from './VectorStore';
 import { allProjectSecrets, redactValue } from '../aut/knownSecrets';
 import { FRAMEWORK_CONFIG } from '../../config/framework.config';
+import { memoryFilePath } from '../state-manager/statePaths';
 import {
   ASSERTION_RELAX_STRATEGY, HEALING_RECORD_TYPE, HealingMatch, VerifiedHealing, healingErrorText, healingRecordId,
 } from './healingMemory';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const MEMORY_FILE_PATH = path.resolve(__dirname, 'memory.json');
+const MEMORY_FILE_PATH = memoryFilePath();
 const LOCK_TIMEOUT_MS = 5000;
 const MAX_CYCLES_IN_MEMORY = 50;
 const MAX_PATTERNS_PER_CATEGORY = 200;

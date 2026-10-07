@@ -49,6 +49,7 @@
     "test:k6": "k6 run tests/k6/load-test.js",
     "lint": "eslint . --ext .ts --fix",
     "lint:check": "eslint . --ext .ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "framework:validate": "node -r ts-node/register cli/validate.ts",
     "framework:memory": "node -r ts-node/register cli/memory.ts",
     "memory:reset-vectors": "node -r ts-node/register cli/reset-vectors.ts",
@@ -111,14 +112,16 @@
       "airbnb-base"
     ],
     "plugins": [
-      "jsdoc"
+      "jsdoc",
+      "@typescript-eslint"
     ],
     "env": {
       "node": true,
       "es2022": true
     },
     "parserOptions": {
-      "ecmaVersion": 2022
+      "ecmaVersion": 2022,
+      "sourceType": "module"
     },
     "rules": {
       "no-console": "off",
@@ -131,7 +134,110 @@
       ],
       "no-underscore-dangle": "off",
       "no-restricted-syntax": "off",
-      "jsdoc/require-jsdoc": "warn"
-    }
+      "jsdoc/require-jsdoc": "warn",
+      "no-undef": "off",
+      "no-unused-vars": "off",
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        {
+          "argsIgnorePattern": "^_"
+        }
+      ],
+      "no-shadow": "off",
+      "@typescript-eslint/no-shadow": "warn",
+      "no-use-before-define": "off",
+      "no-useless-constructor": "off",
+      "no-empty-function": "off",
+      "lines-between-class-members": "off",
+      "import/extensions": [
+        "warn",
+        "ignorePackages",
+        {
+          "js": "never",
+          "ts": "never"
+        }
+      ],
+      "import/prefer-default-export": "off",
+      "linebreak-style": "off",
+      "arrow-body-style": "warn",
+      "arrow-parens": "warn",
+      "class-methods-use-this": "warn",
+      "comma-dangle": "warn",
+      "comma-spacing": "warn",
+      "consistent-return": "warn",
+      "curly": "warn",
+      "default-param-last": "warn",
+      "dot-notation": "warn",
+      "function-call-argument-newline": "warn",
+      "function-paren-newline": "warn",
+      "global-require": "warn",
+      "implicit-arrow-linebreak": "warn",
+      "import/first": "warn",
+      "import/newline-after-import": "warn",
+      "import/no-dynamic-require": "warn",
+      "import/no-extraneous-dependencies": "warn",
+      "import/no-import-module-exports": "warn",
+      "import/no-unresolved": "warn",
+      "import/order": "warn",
+      "indent": "warn",
+      "key-spacing": "warn",
+      "lines-around-directive": "warn",
+      "max-classes-per-file": "warn",
+      "newline-per-chained-call": "warn",
+      "no-continue": "warn",
+      "no-control-regex": "warn",
+      "no-else-return": "warn",
+      "no-empty": "warn",
+      "no-irregular-whitespace": "warn",
+      "no-loop-func": "warn",
+      "no-misleading-character-class": "warn",
+      "no-mixed-operators": "warn",
+      "no-multiple-empty-lines": "warn",
+      "no-multi-spaces": "warn",
+      "no-nested-ternary": "warn",
+      "no-new": "warn",
+      "no-param-reassign": "warn",
+      "no-plusplus": "warn",
+      "no-promise-executor-return": "warn",
+      "no-return-await": "warn",
+      "no-template-curly-in-string": "warn",
+      "no-throw-literal": "warn",
+      "no-trailing-spaces": "warn",
+      "no-useless-escape": "warn",
+      "object-curly-newline": "warn",
+      "object-property-newline": "warn",
+      "object-shorthand": "warn",
+      "operator-linebreak": "warn",
+      "padded-blocks": "warn",
+      "prefer-const": "warn",
+      "prefer-destructuring": "warn",
+      "prefer-template": "warn",
+      "quote-props": "warn",
+      "quotes": "warn",
+      "radix": "warn",
+      "strict": "off",
+      "unicode-bom": "warn"
+    },
+    "parser": "@typescript-eslint/parser",
+    "settings": {
+      "import/resolver": {
+        "node": {
+          "extensions": [
+            ".js",
+            ".ts",
+            ".json"
+          ]
+        }
+      }
+    },
+    "ignorePatterns": [
+      "node_modules/",
+      "dist/",
+      "reports/",
+      "test-results/",
+      ".state/",
+      "tests/projects/",
+      "evals/**/cases/"
+    ]
   }
 }

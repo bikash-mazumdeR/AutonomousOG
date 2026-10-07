@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-  buildVerifyArgs, failuresFromResults, healingEnabled, settleVerification, toFinalFailure, toHealingPatches, withHealing, withoutHeals,
+  buildVerifyArgs, failuresFromResults, healingEnabled, settleVerification, toFinalFailure, toHealingPatches, healsRecordedIn, pendingHeals, withApprovedHeals, withHealing, withoutHeals,
 } from '../../agents/07-test-runner/healing';
 import { HEAL_STATUS } from '../../core/auto-healer/constants';
 import { HealProposal } from '../../core/auto-healer/types';
@@ -146,8 +146,27 @@ describe('Test Runner healing — the results', () => {
   });
   const proposals = () => [heal('TC-001', HEAL_STATUS.VERIFIED), heal('TC-002', HEAL_STATUS.VERIFY_FAILED, { reason: 'still failed' })];
 
-  it('counts a verified heal as passed, keeps it out of the failures, and keeps the original failures for audit', () => {
-    const results = withHealing(raw(), proposals(), ROOT);
+  it('keeps a verified heal among the failures until a person has approved it', () => {
+    const original = raw();
+    const results = withHealing(original, proposals(), ROOT);
+
+    // Nothing a later stage counts or files from has changed yet
+    expect(results.summary).toEqual(expect.objectContaining({
+      total: 4, passed: 1, failed: 3, healed: 0, healedPendingApproval: 1, passRate: 25,
+    }));
+    expect(results.failedTests).toHaveLength(3);
+    expect(results.failedTests[0]).toEqual(expect.objectContaining({ tcKey: 'TC-001', status: 'failed', healPending: true }));
+    expect(results.failedTests[2].healPending).toBeUndefined();
+    expect(results.tests[0]).toEqual(expect.objectContaining({ status: 'failed', healPending: true, error: { message: 'boom', stack: '' } }));
+    expect(results.healing).toEqual(expect.objectContaining({ attempted: 2, verified: 1, approved: false, reverted: false }));
+    expect(results.healedTests).toHaveLength(1);
+    expect(pendingHeals(results)).toEqual(['TC-001']);
+    expect(pendingHeals(original)).toEqual([]);
+  });
+
+  it('counts an approved heal as passed, keeps it out of the failures, and keeps the original failures for audit', () => {
+    const results = withApprovedHeals(withHealing(raw(), proposals(), ROOT));
+    expect(pendingHeals(results)).toEqual([]);
 
     expect(results.summary).toEqual(expect.objectContaining({
       total: 4, passed: 2, failed: 2, healed: 1, failedBeforeHealing: 3, initialPassRate: 25, passRate: 50,
@@ -161,13 +180,16 @@ describe('Test Runner healing — the results', () => {
     expect(results.healedTests).toEqual([expect.objectContaining({
       tcKey: 'TC-001', specFile: 'tests/projects/app/specs/Profile.spec.ts', originalError: 'locator.click: Timeout', diff: { before: 'a', after: 'b' },
     })]);
-    expect(results.healing).toEqual(expect.objectContaining({ attempted: 2, verified: 1, reverted: false }));
+    expect(results.healing).toEqual(expect.objectContaining({ attempted: 2, verified: 1, approved: true, reverted: false }));
     expect(results.healing.outcomes[1]).toEqual(expect.objectContaining({ tcKey: 'TC-002', status: HEAL_STATUS.VERIFY_FAILED, reason: 'still failed' }));
   });
 
-  it('gives back the results as the suite produced them once the heals are put back', () => {
+  it.each([
+    ['before approval', (results: any) => results],
+    ['after approval', (results: any) => withApprovedHeals(results)],
+  ])('gives back the results as the suite produced them once the heals are put back, %s', (_when, stage) => {
     const original = raw();
-    const reverted = withoutHeals(withHealing(original, proposals(), ROOT));
+    const reverted = withoutHeals(stage(withHealing(original, proposals(), ROOT)));
 
     expect(reverted.summary).toEqual(expect.objectContaining({
       total: 4, passed: 1, failed: 3, healed: 0, passRate: 25,
@@ -177,6 +199,34 @@ describe('Test Runner healing — the results', () => {
     expect(reverted.healedTests).toEqual([]);
     expect(reverted.healing).toEqual(expect.objectContaining({ reverted: true, verified: 0 }));
     expect(withoutHeals(original)).toBe(original);
+  });
+
+  it('lets the run verdict follow an approved heal, and go back when the heal is put back', () => {
+    const onlyHealable = {
+      ...raw(), runStatus: 'FAILED', runStatusReasons: ['1 test(s) failed.'],
+      summary: {
+        total: 2, passed: 1, failed: 1, skipped: 0, passRate: 50,
+      },
+      tests: [test('TC-001', 'failed'), test('TC-003', 'passed')],
+      failedTests: [test('TC-001', 'failed')],
+    };
+    const pending = withHealing(onlyHealable, [heal('TC-001', HEAL_STATUS.VERIFIED)], ROOT);
+    expect(pending.runStatus).toBe('FAILED');
+    const approved = withApprovedHeals(pending);
+    expect([approved.runStatus, approved.runStatusReasons]).toEqual(['PASSED', []]);
+    expect(withoutHeals(approved)).toEqual(expect.objectContaining({ runStatus: 'FAILED', runStatusReasons: ['1 test(s) failed.'] }));
+    // A run that errored stays errored whatever was healed
+    expect(withApprovedHeals(withHealing({ ...onlyHealable, runStatus: 'ERRORED' }, [heal('TC-001', HEAL_STATUS.VERIFIED)], ROOT)).runStatus).toBe('ERRORED');
+  });
+
+  it('finds the heals a stored run kept, so another process can put them back, and never reaches outside the framework', () => {
+    const stored = withHealing(raw(), proposals(), ROOT);
+    const [recorded] = healsRecordedIn(stored, ROOT);
+    expect(healsRecordedIn(stored, ROOT)).toHaveLength(1);
+    expect(recorded).toEqual(expect.objectContaining({ tcKey: 'TC-001', specFile: SPEC, status: HEAL_STATUS.VERIFIED, diff: { before: 'a', after: 'b' } }));
+    const outside = { healedTests: [{ tcKey: 'TC-009', specFile: '../../elsewhere/x.spec.ts', diff: { before: 'a', after: 'b' } }, { tcKey: 'TC-010', specFile: 'tests/x.spec.ts' }] };
+    expect(healsRecordedIn(outside, ROOT)).toEqual([]);
+    expect(healsRecordedIn(null, ROOT)).toEqual([]);
   });
 
   it('writes the healing record in the shape the Re-Test console reads', () => {

@@ -25,8 +25,10 @@ export const HEAL_STATUS = Object.freeze({
   VERIFY_FAILED: 'VERIFY_FAILED',
   /** The replacement asserts less than the original; never written. */
   WEAKENS_ASSERTION: 'WEAKENS_ASSERTION',
-  /** The replacement asserts something else — another matcher or expected value; never written. */
+  /** The replacement asserts something else — another subject, matcher or expected value, or an assertion that may not run; never written. */
   CHANGES_ASSERTION: 'CHANGES_ASSERTION',
+  /** The replacement brings in something the review rules forbid in a test (forced click, direct locator, sleep…); never written. */
+  BREAKS_RULE: 'BREAKS_RULE',
   /** No strategy produced a change. */
   NO_FIX: 'NO_FIX',
   /** Nothing in a test body can fix this failure (environment error, no test case key, failure outside the body). */

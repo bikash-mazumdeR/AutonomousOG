@@ -2,6 +2,7 @@
 
 require('ts-node').register({ transpileOnly: true });
 import express from 'express';
+import { bindHost } from '../core/net/bindHost';
 import fileUpload from 'express-fileupload';
 import fs from 'fs';
 import path from 'path';
@@ -10,7 +11,27 @@ import { stateManager } from '../core/state-manager/StateManager';
 import { FRAMEWORK_CONFIG, PIPELINE_STAGES } from '../config/framework.config';
 
 const app = express();
-const PORT = process.env.ARIA_DASHBOARD_PORT || 3000;
+const PORT = parseInt(process.env.ARIA_DASHBOARD_PORT || '3000', 10);
+
+/** A Jira issue key and nothing else: the value is passed to a child process. */
+const JIRA_KEY = /^[A-Z][A-Z0-9]+-[0-9]+$/;
+/** Requirement formats the Requirement Analyzer can read; anything else would be analysed as bytes. */
+const REQUIREMENT_EXTENSIONS = ['.md', '.txt'];
+/** Characters kept in an uploaded file's name. */
+const UNSAFE_NAME_CHARS = /[^A-Za-z0-9._ -]/g;
+
+/**
+ * Starts the orchestrator on a requirement. No shell is involved, so nothing in the argument is read as a command.
+ * @param {string[]} args - Orchestrator arguments
+ */
+function startOrchestrator(args: string[]) {
+  return spawn(process.execPath, ['-r', 'ts-node/register', 'orchestrator.ts', ...args], {
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    shell: false,
+    windowsHide: false,
+  });
+}
 
 app.use(express.json());
 app.use((req, res, next) => {
@@ -32,10 +53,10 @@ app.post('/api/analyze-jira-story', async (req, res) => {
         }
 
         // Extract issue key (e.g., SD-123) from URL or accept direct key
-        const keyMatch = jiraUrl.match(/([A-Z][A-Z0-9]+-[0-9]+)/i);
-        const issueKey = keyMatch ? keyMatch[1].toUpperCase() : jiraUrl.trim().toUpperCase();
+        const keyMatch = String(jiraUrl).match(/([A-Z][A-Z0-9]+-[0-9]+)/i);
+        const issueKey = keyMatch ? keyMatch[1].toUpperCase() : '';
 
-        if (!issueKey.includes('-')) {
+        if (!JIRA_KEY.test(issueKey)) {
             return res.status(400).json({ error: 'Invalid Jira Story URL or Key format.' });
         }
 
@@ -44,12 +65,7 @@ app.post('/api/analyze-jira-story', async (req, res) => {
         const logFile = path.join(process.cwd(), '.logs', `orchestrator_jira_${issueKey}_${Date.now()}.log`);
         const logStream = fs.createWriteStream(logFile, { flags: 'a' });
 
-        const child = spawn('node', ['-r', 'ts-node/register', 'orchestrator.ts', `--requirements="${issueKey}"`, '--format=jira', '--new-run'], {
-            detached: true,
-            stdio: ['ignore', 'pipe', 'pipe'],
-            shell: process.platform === 'win32',
-            windowsHide: false 
-        });
+        const child = startOrchestrator([`--requirements=${issueKey}`, '--format=jira', '--new-run']);
 
         child.stdout?.pipe(logStream);
         child.stderr?.pipe(logStream);
@@ -70,11 +86,13 @@ app.post('/api/upload-requirements', async (req, res) => {
         const reqFile = req.files.requirementFile as fileUpload.UploadedFile;
         const ext = path.extname(reqFile.name).toLowerCase();
         
-        if (!['.pdf', '.doc', '.docx', '.md', '.xlsx', '.xls'].includes(ext)) {
-            return res.status(400).json({ error: 'Unsupported file type. Supported: .pdf, .doc, .md, .xlsx' });
+        if (!REQUIREMENT_EXTENSIONS.includes(ext)) {
+            return res.status(400).json({ error: `Unsupported file type. Supported: ${REQUIREMENT_EXTENSIONS.join(', ')}` });
         }
 
-        const uploadPath = path.join(process.cwd(), 'requirements', reqFile.name);
+        // The name is the client's: only its last segment and plain characters are used for the path on disk
+        const safeName = path.basename(reqFile.name).replace(UNSAFE_NAME_CHARS, '_');
+        const uploadPath = path.join(process.cwd(), 'requirements', safeName);
         await reqFile.mv(uploadPath);
 
         // Trigger Orchestrator in background
@@ -83,12 +101,7 @@ app.post('/api/upload-requirements', async (req, res) => {
         const logFile = path.join(process.cwd(), '.logs', `orchestrator_debug_${Date.now()}.log`);
         const logStream = fs.createWriteStream(logFile, { flags: 'a' });
 
-        const child = spawn('node', ['-r', 'ts-node/register', 'orchestrator.ts', `--requirements="${uploadPath}"`, '--new-run'], {
-            detached: true,
-            stdio: ['ignore', 'pipe', 'pipe'],
-            shell: process.platform === 'win32',
-            windowsHide: false 
-        });
+        const child = startOrchestrator([`--requirements=${uploadPath}`, '--new-run']);
 
         child.stdout?.pipe(logStream);
         child.stderr?.pipe(logStream);
@@ -519,7 +532,7 @@ app.get('/', (req, res) => {
   `);
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, bindHost(), () => {
   console.log(`\n🚀 ARIA Web Dashboard active: http://localhost:${PORT}`);
 });
 

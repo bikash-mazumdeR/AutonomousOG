@@ -12,6 +12,7 @@ import {
   ENVIRONMENT_ERROR, HEAL_LIMITS, HEAL_STATUS, HealStatus,
 } from './constants';
 import { changesAssertions } from './assertionGuard';
+import { rulesBrokenByHeal } from './integrityCheck';
 import { proposeWithLLM } from './llmHealer';
 import { proposeByRules } from './strategies';
 import { locateTestBody, replaceTestBody } from './testBlock';
@@ -32,7 +33,8 @@ const REASON = Object.freeze({
   NO_CHANGE: 'No strategy produced a change to the test body.',
   NOT_PARSED: 'The proposed body does not parse in place.',
   WEAKENS: 'The proposed body asserts less than the original.',
-  CHANGES: 'The proposed body changes what the test asserts (a matcher or an expected value).',
+  CHANGES: 'The proposed body changes what the test asserts: an assertion was added, removed, moved, re-pointed, wrapped or given another matcher or expected value.',
+  RULE: 'The proposed body breaks a rule every generated test must pass:',
   CAP: 'More tests failed than one run heals.',
   BUDGET: 'Analysis was still running when the wait for it ended.',
 });
@@ -127,10 +129,13 @@ export class HealingSession {
     const candidate: HealCandidate | null = proposeByRules(body.text, failure.error.message, this._deps.memory.knownSelectors)
       ?? await this._limiter(() => proposeWithLLM(failure, source, body.text, this._deps));
     if (!candidate || candidate.after === body.text) return this._conclude(proposal, HEAL_STATUS.NO_FIX, REASON.NO_CHANGE);
-    if (replaceTestBody(source, tcKey, candidate.after) === null) return this._conclude(proposal, HEAL_STATUS.NO_FIX, REASON.NOT_PARSED);
+    const healedSource = replaceTestBody(source, tcKey, candidate.after);
+    if (healedSource === null) return this._conclude(proposal, HEAL_STATUS.NO_FIX, REASON.NOT_PARSED);
     const diff = { before: body.text, after: candidate.after };
     if (weakensAssertions({ strategyUsed: candidate.strategyUsed, diff })) return this._conclude(proposal, HEAL_STATUS.WEAKENS_ASSERTION, REASON.WEAKENS);
     if (changesAssertions(diff.before, diff.after)) return this._conclude(proposal, HEAL_STATUS.CHANGES_ASSERTION, REASON.CHANGES);
+    const broken = rulesBrokenByHeal(source, healedSource);
+    if (broken.length > 0) return this._conclude(proposal, HEAL_STATUS.BREAKS_RULE, `${REASON.RULE} ${broken.join('; ')}`);
     if (this._closed) return undefined;
     Object.assign(proposal, {
       status: HEAL_STATUS.PROPOSED, reason: undefined, diff, strategyUsed: candidate.strategyUsed, description: candidate.description, selectorFixed: candidate.selectorFixed,

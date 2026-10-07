@@ -14,6 +14,9 @@ import { approvalGate } from '../../core/approval-gate/ApprovalGate';
 import { Logger } from '../../core/logger/Logger';
 import { FRAMEWORK_CONFIG } from '../../config/framework.config';
 import { TestRunnerAgent, RUN_MODE } from '../07-test-runner/agent';
+import {
+  buildRetestDelta, finalPassRate as finalRate, RETEST_OUTCOME, RetestTarget, retestTargets,
+} from './retestDelta';
 import { jiraClient } from '../../mcp/jira/jira-mcp-client';
 import { LATEST_PROJECT_SQL } from '../../core/state-manager/projectResolver';
 
@@ -21,9 +24,11 @@ const STAGE_ID = '11-retest-agent';
 const STAGE_NAME = 'Re-Test Failed Cases';
 
 class RetestAgent {
+  private _logger: any;
+
   constructor() { this._logger = new Logger(STAGE_ID); }
 
-  async run(input) {
+  async run(input: any) {
     const startMs = Date.now();
     this._logger.stage('START', STAGE_ID);
 
@@ -35,8 +40,9 @@ class RetestAgent {
 
       // Healing and its verification happen in the Test Runner stage, so what is left to re-run here is what is
       // still failing; a healed test already passed its re-run and is only reported.
-      const failedKeys = (executionResults.failedTests || []).map((t) => t.tcKey).filter(Boolean);
-      const healedKeys = (executionResults.healedTests || []).map((t) => t.tcKey).filter(Boolean);
+      const targets = retestTargets(executionResults.failedTests || []);
+      const failedKeys = [...new Set(targets.map((target) => target.tcKey))];
+      const healedKeys = (executionResults.healedTests || []).map((t: any) => t.tcKey).filter(Boolean);
       const targetKeys = failedKeys;
 
       this._logger.info('Re-test starting', {
@@ -47,19 +53,19 @@ class RetestAgent {
 
       if (targetKeys.length === 0) {
         this._logger.info('No tests to re-run — pipeline complete');
-        return await this._completeEmpty(startMs);
+        return await this._completeEmpty(startMs, executionResults);
       }
 
       // ── Re-run only the target TCs ────────────────────────────────────
       // Tests only: no second Test Runner stage, gate or results artifact, and nothing is healed again
       const retestResults = await new TestRunnerAgent().executeTests({
-        reviewedScripts: reviewedScripts?.approvedScripts || reviewedScripts,
+        reviewedScripts: this._scriptsOf(reviewedScripts?.approvedScripts || reviewedScripts, targets),
         mode: RUN_MODE.FAILED,
         targetTCKeys: targetKeys,
       });
 
-      const delta = this._buildDelta(executionResults, retestResults, targetKeys);
-      const finalPassRate = this._calcFinalPassRate(executionResults, retestResults);
+      const delta = buildRetestDelta(targets, retestResults);
+      const finalPassRate = finalRate(executionResults, delta);
 
       // ── Update Jira status for verified fixes ──────────────────────────
       await this._updateJiraStatus(delta);
@@ -72,7 +78,7 @@ class RetestAgent {
         bugsFound: retestResults.summary?.failed || 0,
         autoHeals: delta.newPasses,
         stages: { '11-retest-agent': 'COMPLETED' },
-        keyLearnings: delta.details.filter((d) => d.healed).map((d) => `Healed: ${d.tcKey}`),
+        keyLearnings: delta.details.filter((d) => d.healed).map((d) => `Passes on re-run: ${d.tcKey} (${d.specFile})`),
       });
 
       const output = {
@@ -85,8 +91,8 @@ class RetestAgent {
         delta,
         finalPassRate,
         message: delta.newPasses > 0
-          ? `🎉 ${delta.newPasses} test(s) now passing after auto-heal!`
-          : 'No additional tests healed in retest.',
+          ? `${delta.newPasses} of ${delta.totalRetested} failed test(s) pass on re-run.`
+          : 'No failed test passes on re-run.',
       };
 
       await stateManager.setPipelineArtifact('retestResults', output);
@@ -100,9 +106,11 @@ class RetestAgent {
         durationMs,
       });
 
-      const warnings = delta.details
-        .filter((d) => !d.healed)
-        .map((d) => `[STILL FAILING] ${d.tcKey} — manual investigation required`);
+      const warnings = [
+        ...delta.details.filter((d) => d.after === RETEST_OUTCOME.FAILED).map((d) => `[STILL FAILING] ${d.tcKey} (${d.specFile}) — manual investigation required`),
+        ...delta.details.filter((d) => d.after === RETEST_OUTCOME.NOT_RUN).map((d) => `[NOT RUN] ${d.tcKey} (${d.specFile}) — the re-run has no result for it; it is not counted as passing`),
+        ...delta.details.filter((d) => d.flaky).map((d) => `[FLAKY] ${d.tcKey} (${d.specFile}) — passed only after a retry`),
+      ];
 
       const agentResult = this._buildAgentResult(output, warnings, durationMs);
 
@@ -114,6 +122,7 @@ class RetestAgent {
           'Tests Re-Run': targetKeys.length,
           'Now Passing (New)': delta.newPasses,
           'Still Failing': delta.stillFailing,
+          'Not Run': delta.notRun,
           Improvement: `+${delta.improvement}%`,
           'Final Overall Pass Rate': `${finalPassRate}%`,
           'Healed In Test Run': healedKeys.length,
@@ -125,46 +134,28 @@ class RetestAgent {
       agentResult.approvalStatus = gateResult.status;
       agentResult.approvalComment = gateResult.comment;
       return agentResult;
-    } catch (error) {
+    } catch (error: any) {
       this._logger.error('Agent 11 failed', { error: error.message });
       await stateManager.markStageFailed(STAGE_ID, error);
       throw error;
     }
   }
 
-  _buildDelta(original, retest, targetKeys) {
-    const origFailed = new Set((original.failedTests || []).map((t) => t.tcKey));
-    const retestFailed = new Set((retest.failedTests || []).map((t) => t.tcKey));
-
-    const newPasses = targetKeys.filter((k) => origFailed.has(k) && !retestFailed.has(k)).length;
-    const stillFailing = targetKeys.filter((k) => retestFailed.has(k)).length;
-    const improvement = targetKeys.length > 0
-      ? Math.round((newPasses / targetKeys.length) * 100) : 0;
-
-    return {
-      totalRetested: targetKeys.length,
-      newPasses,
-      stillFailing,
-      improvement,
-      details: targetKeys.map((k) => ({
-        tcKey: k,
-        before: 'FAILED',
-        after: retestFailed.has(k) ? 'FAILED' : 'PASSED',
-        healed: !retestFailed.has(k),
-      })),
-    };
+  /**
+   * The reviewed scripts narrowed to the spec files that hold a test to re-run, so the same key in another spec is
+   * not run again. Without a list of reviewed spec files the scripts are passed on as they are.
+   * @private
+   */
+  _scriptsOf(scripts: any, targets: RetestTarget[]) {
+    if (!Array.isArray(scripts?.specFiles)) return scripts;
+    const wanted = new Set(targets.map((target) => target.specFile));
+    return { ...scripts, specFiles: scripts.specFiles.filter((file: string) => wanted.has(path.basename(String(file)))) };
   }
 
-  _calcFinalPassRate(original, retest) {
-    const total = original.summary?.total || 0;
-    const wasPassed = original.summary?.passed || 0;
-    const wasFailed = original.summary?.failed || 0;
-    const nowPassed = Math.min(retest.summary?.passed || 0, wasFailed);
-    return total > 0 ? Math.round(((wasPassed + nowPassed) / total) * 100) : 0;
-  }
-
-  async _updateJiraStatus(delta) {
+  async _updateJiraStatus(delta: any) {
     for (const detail of delta.details) {
+      // A test with no result in the re-run says nothing about its bug: neither verified nor re-opened
+      if (detail.after === RETEST_OUTCOME.NOT_RUN) continue;
       try {
         const knownBug = await memoryEngine.findKnownBugByTcKey(detail.tcKey);
         if (knownBug && knownBug.jiraKey) {
@@ -218,13 +209,13 @@ class RetestAgent {
             });
           }
         }
-      } catch (err) {
+      } catch (err: any) {
         this._logger.warn('Failed to update Jira status for bug', { tcKey: detail.tcKey, error: err.message });
       }
     }
   }
 
-  async _completeEmpty(startMs) {
+  async _completeEmpty(startMs: any, executionResults: any = {}) {
     const output = {
       retestId: `retest_${Date.now()}`,
       retestAt: new Date().toISOString(),
@@ -233,7 +224,8 @@ class RetestAgent {
       delta: {
         totalRetested: 0, newPasses: 0, stillFailing: 0, improvement: 0, details: [],
       },
-      finalPassRate: 100,
+      // The original run's own rate: a run with nothing to re-run is not thereby a run in which everything passed
+      finalPassRate: executionResults.summary?.passRate ?? 0,
       message: 'No failed tests — nothing to re-run.',
     };
     await stateManager.setPipelineArtifact('retestResults', output);
@@ -241,7 +233,7 @@ class RetestAgent {
     return this._buildAgentResult(output, [], Date.now() - startMs);
   }
 
-  _buildAgentResult(output, warnings, durationMs) {
+  _buildAgentResult(output: any, warnings: any, durationMs: any) {
     return {
       agentId: STAGE_ID,
       stageNumber: '11',

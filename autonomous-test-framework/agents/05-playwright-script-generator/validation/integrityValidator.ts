@@ -19,7 +19,7 @@ import {
 } from '../../../core/automation-reviewer/IntegrityRules';
 import { AutomationTestCase } from '../contracts/automationTestCase';
 import { MISSING_KINDS, MissingItem } from '../../../core/readiness/readinessTypes';
-import { FlowArg, FlowUsage, PreconditionAction } from '../discovery/flowExtractor';
+import { FlowArg, FlowUsage, PreconditionAction, StepNavigation } from '../discovery/flowExtractor';
 import { MEMBER_KIND, PageContract } from '../rendering/pomRenderer';
 import {
   DATA_FIXTURE, ENV_FUNCTION, GOTO_OPERATION, GenerationMode, K6_ENV_FUNCTION, MIN_STATE_WORD_LENGTH, PAGE_FIXTURE,
@@ -54,6 +54,8 @@ export interface ValidationContext {
   verifiedStates?: Record<number, { state: string; urlPath: string; overlay?: string }>;
   /** UI: the actions discovery performed to establish the precondition; the body must perform exactly these before step 1. */
   preconditionActions?: PreconditionAction[];
+  /** UI: the addresses discovery requested to perform the steps; the body must call each navigation method. */
+  navigations?: StepNavigation[];
   /** Credential environment variables and their values; a body may never contain one of the values as a literal. */
   secrets?: Array<{ name: string; value: string }>;
   /** UI: local-storage keys the AUT profile declares, the only keys a storage helper may read. */
@@ -162,6 +164,10 @@ function needsContextClaimErrors(item: MissingItem, idx: number, ctx: Validation
   if (ctx.mode === 'UI' && item.kind === 'AUTH' && (ctx.contract?.members || []).some((member) => member.name === SIGN_IN_METHOD)) {
     errors.push(`missing[${idx}]: the page contract lists ${PAGE_FIXTURE}.${SIGN_IN_METHOD}(), which performs the verified sign-in; call it instead of reporting AUTH.`);
   }
+  // A name is only useful for looking the element up when it is the test case's own wording, not a paraphrase
+  const written = [ctx.tc.title, ctx.tc.precondition, ...ctx.tc.steps.flatMap((step) => [step.action, step.testData, ...step.expected])].join('\n');
+  (item.names || []).filter((name) => !written.includes(name))
+    .forEach((name) => errors.push(`missing[${idx}].names: "${snippet(name)}" is not written in ${ctx.tc.tcKey}. Give each name exactly as a step writes it, or leave "names" out.`));
   const steps = new Set(ctx.tc.steps.map((step) => step.index));
   [...String(item.detail || '').matchAll(STEP_REFERENCE)].map((match) => Number(match[1]))
     .filter((index) => index !== PRECONDITION_STEP_INDEX && !steps.has(index))
@@ -272,12 +278,16 @@ export function quotedTexts(expected: string): string[] {
   return [...new Set(texts)];
 }
 
-/** A positive presence assertion on a page-object member: `expect(<fixture>.<member>).toBeVisible()`. */
-const VISIBLE_MEMBER = /expect\(\s*\w+\.(\w+)\s*\)\s*\.toBeVisible\(/g;
+/**
+ * A positive presence or state assertion on a page-object member: `expect(<fixture>.<member>).toBeVisible()`, or
+ * `toBeDisabled()` and the like — each passes only when the member's locator resolves, so each proves its text is shown.
+ */
+const VISIBLE_MEMBER = /expect\(\s*\w+\.(\w+)\s*\)\s*\.(?:toBeVisible|toBeDisabled|toBeEnabled|toBeChecked|toBeEditable|toBeFocused)\(/g;
 
 /**
  * The texts a step's mapped assertions prove by presence: a member asserted visible whose locator matches a text
- * exactly (a role's name, a text locator), or whose locator reads the account identifier from its variable.
+ * exactly (a role's name, a text locator) or as part of its element's text, or whose locator reads the account
+ * identifier from its variable.
  * @param {string} mappedCode
  * @param {ValidationContext} ctx
  * @returns {Set<string>}
@@ -289,6 +299,7 @@ function textsProvenByPresence(mappedCode: string, ctx: ValidationContext): Set<
   for (const match of mappedCode.matchAll(VISIBLE_MEMBER)) {
     const member = members.get(match[1]);
     if (member?.matchesText) proven.add(member.matchesText);
+    if (member?.containsText) proven.add(member.containsText);
     const value = member?.envVar ? secretValues.get(member.envVar) : undefined;
     if (value) proven.add(value);
   }
@@ -301,7 +312,28 @@ function quotedTextErrors(step: AutomationTestCase['steps'][number], mappedCode:
     .filter((text) => !proven.has(text))
     .filter((text) => !mappedCode.includes(text) && !hexToRgbVariants(text).some((variant) => mappedCode.includes(variant)))
     .map((text) => `Step ${step.index}: the expected result quotes "${snippet(text)}" but no assertion mapped to the step checks that text `
-      + '(toHaveText / toContainText / toHaveValue / toHaveAttribute, or toBeVisible on a contract member whose matchesText or envVar is that text).');
+      + '(toHaveText / toContainText / toHaveValue / toHaveAttribute, or toBeVisible / toBeDisabled / toBeEnabled / toBeChecked on a contract member whose matchesText, containsText or envVar is that text).');
+}
+
+const URL_ASSERTION = /\.toHaveURL\s*\(/;
+const NEGATED_ASSERTION = /\.not\s*\./;
+
+/**
+ * A step whose every assertion is that the address is the one the page already had before the step. Such a check is
+ * true the moment it runs, before the application has answered at all, so it passes whether or not the application
+ * later does what the step forbids. Beside an assertion on what the application shows in response it is fine.
+ * @param {number} stepIndex
+ * @param {string[]} assertions - The assertions mapped to the step
+ * @param {ValidationContext} ctx
+ * @returns {string[]}
+ */
+function unchangedUrlOnlyErrors(stepIndex: number, assertions: string[], ctx: ValidationContext): string[] {
+  const [before, after] = [ctx.verifiedStates?.[stepIndex - 1], ctx.verifiedStates?.[stepIndex]];
+  if (assertions.length === 0 || !before || !after || before.urlPath !== after.urlPath) return [];
+  if (!assertions.every((assertion) => URL_ASSERTION.test(assertion) && !NEGATED_ASSERTION.test(assertion))) return [];
+  return [`Step ${stepIndex}: its only assertion is that the URL is unchanged ("${after.urlPath}"), which is already true before the application `
+    + 'answers, so the test cannot fail. Assert first what the application shows in response to the step; if the test case names nothing '
+    + 'to observe, return NEEDS_CONTEXT with kind STATE.'];
 }
 
 function checkStepMapping(gen: GeneratedTest, statements: AssertionStatement[], ctx: ValidationContext): string[] {
@@ -343,6 +375,7 @@ function checkStepMapping(gen: GeneratedTest, statements: AssertionStatement[], 
       errors.push(`Step ${step.index} has ${step.expected.length} expected result(s) ("${snippet(step.expected.join('; '))}") but ${count} mapped assertion(s).`);
     }
     errors.push(...quotedTextErrors(step, own.flatMap((e) => e.assertions || []).join('\n'), ctx));
+    errors.push(...unchangedUrlOnlyErrors(step.index, own.flatMap((e) => e.assertions || []), ctx));
   }
   statements.filter((s) => !mapped.has(s.norm)).forEach((s) => errors.push(`Assertion is not mapped to any step: ${snippet(s.code)}`));
   return errors;
@@ -709,6 +742,23 @@ function preconditionErrors(ast: any, statements: AssertionStatement[], ctx: Val
   return endsBeforeAssertions ? [] : [`${expected} The body asserts before they are complete.`];
 }
 
+/**
+ * A step discovery performed by requesting an address must be performed that way: the body calls the navigation
+ * method itself, or a verified flow that does. Reaching the page some other way — a menu click, or not at all — is
+ * not what was verified, and the assertions that follow would run on whatever page the test happens to be on.
+ */
+function navigationErrors(body: string, ctx: ValidationContext): string[] {
+  if (ctx.mode !== 'UI') return [];
+  const calls = (member: string) => new RegExp(`\\.${member}\\s*\\(`).test(body);
+  const flowMembers = new Map((ctx.contract?.members || []).map((member) => [member.name, member.actions || []]));
+  const viaFlow = (member: string) => (ctx.flows || []).some((flow) => calls(flow.member)
+    && (flowMembers.get(flow.member) || []).some((action) => action.member === member));
+  return (ctx.navigations || [])
+    .filter((navigation) => !calls(navigation.member) && !viaFlow(navigation.member))
+    .map((navigation) => `Step ${navigation.stepIndex}: discovery performed this step by requesting an address — call `
+      + `await <fixture>.${navigation.member}() for it. Do not replace it with a click and do not leave it out.`);
+}
+
 const LOOP_TYPES: ReadonlySet<string> = new Set(['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement']);
 const NESTED_FUNCTION_TYPES: ReadonlySet<string> = new Set(['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration']);
 
@@ -857,6 +907,7 @@ function validateEntry(gen: GeneratedTest, ctx: ValidationContext): string[] {
     ...flowCallErrors(ast, ctx),
     ...inlineFlowErrors(ast, ctx),
     ...preconditionErrors(ast, facts.statements, ctx),
+    ...navigationErrors(gen.body || '', ctx),
     ...controlFlowErrors(ast, ctx),
     ...storageKeyErrors(ast, ctx),
     ...secretLiteralErrors(ast, ctx),

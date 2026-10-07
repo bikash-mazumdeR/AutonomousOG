@@ -12,6 +12,7 @@ import * as lancedb from 'vectordb';
 import * as path from 'path';
 import * as fs from 'fs';
 import { FRAMEWORK_CONFIG } from '../../config/framework.config';
+import { STATE_DIR_ENV, statePath } from '../state-manager/statePaths';
 import { llmClient } from '../llm/LLMClient';
 import { Logger } from '../logger/Logger';
 
@@ -29,7 +30,10 @@ export class VectorStore {
   constructor() {
     this._db = null;
     this._table = null;
-    this._dbPath = path.resolve((FRAMEWORK_CONFIG as any).vectorDbPath || './.state/lancedb');
+    // A redirected state directory (tests, a second installation) takes the vector store with it
+    this._dbPath = process.env[STATE_DIR_ENV]
+      ? statePath('lancedb')
+      : path.resolve((FRAMEWORK_CONFIG as any).vectorDbPath || './.state/lancedb');
     this._initialized = false;
   }
 

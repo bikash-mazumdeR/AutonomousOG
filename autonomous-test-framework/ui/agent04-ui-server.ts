@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import { bindHost } from '../core/net/bindHost';
 import { spawn, ChildProcess } from 'child_process';
 import { stateManager } from '../core/state-manager/StateManager';
 import { registerPipelineRoutes } from './pipelineRoutes';
@@ -311,13 +312,13 @@ app.post('/api/agent04/chat', async (req: Request, res: Response) => {
       { role: 'user' as const, content: message }
     ];
 
-    const reply = await llmClient.chat(messages, {
-      model: process.env.LITELLM_MODEL || 'gemini/gemini-2.5-flash',
+    const response = await llmClient.chat('04-test-data-generator', {
+      messages,
       temperature: 0.2,
-      maxTokens: 1000
+      max_tokens: 1000,
     });
 
-    res.json({ reply });
+    res.json({ reply: response.text });
   } catch (err: any) {
     logger.error('Agent 04 chat failed', { error: err.message });
     res.status(500).json({ error: err.message });
@@ -328,7 +329,7 @@ app.post('/api/agent04/chat', async (req: Request, res: Response) => {
 registerAgent04DataRoutes(app, logger, fixturesPath);
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
+app.listen(PORT, bindHost(), () => {
   console.log(`\n╔══════════════════════════════════════════════╗`);
   console.log(`║  🤖 ARIA Agent 04 UI Server                  ║`);
   console.log(`║  http://localhost:${PORT}                        ║`);

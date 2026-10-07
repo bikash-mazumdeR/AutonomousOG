@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import { bindHost } from '../core/net/bindHost';
 import { spawn, ChildProcess } from 'child_process';
 import { stateManager } from '../core/state-manager/StateManager';
 import { registerPipelineRoutes } from './pipelineRoutes';
@@ -9,7 +10,7 @@ import { Logger } from '../core/logger/Logger';
 import path from 'path';
 import * as http from 'http';
 import { isTestCaseSelected } from '../core/types';
-import { registerAgent03ReviewRoutes } from './agent03ReviewRoutes';
+import { registerAgent03ReviewRoutes, suggestAnswersFromSurvey } from './agent03ReviewRoutes';
 import { LATEST_PROJECT_SQL } from '../core/state-manager/projectResolver';
 
 const app = express();
@@ -136,6 +137,8 @@ app.get('/api/agent03/state', async (_req: Request, res: Response) => {
       reviewedTestCases.informationalInsights = informationalInsights;
       reviewedTestCases.unselectedTestCases = informationalInsights.unselectedTestCases;
     }
+    // What the read-only application survey can say about the open questions; the reviewer decides what to do with it
+    await suggestAnswersFromSurvey(reviewedTestCases, requirements);
 
     res.json({
       stage,
@@ -350,13 +353,13 @@ app.post('/api/agent03/chat', async (req: Request, res: Response) => {
       { role: 'user' as const, content: message }
     ];
 
-    const reply = await llmClient.chat(messages, {
-      model: process.env.LITELLM_MODEL || 'gemini/gemini-2.5-flash',
+    const response = await llmClient.chat('03-test-case-reviewer', {
+      messages,
       temperature: 0.2,
-      maxTokens: 1000
+      max_tokens: 1000,
     });
 
-    res.json({ reply });
+    res.json({ reply: response.text });
   } catch (err: any) {
     logger.error('Agent 03 chat failed', { error: err.message });
     res.status(500).json({ error: err.message });
@@ -367,7 +370,7 @@ app.post('/api/agent03/chat', async (req: Request, res: Response) => {
 registerAgent03ReviewRoutes(app, logger);
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
+app.listen(PORT, bindHost(), () => {
   console.log(`\n╔══════════════════════════════════════════════╗`);
   console.log(`║  🤖 ARIA Agent 03 UI Server                  ║`);
   console.log(`║  http://localhost:${PORT}                        ║`);

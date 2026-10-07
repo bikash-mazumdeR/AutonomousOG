@@ -14,8 +14,10 @@ import { tokenPriceCalculator } from './TokenPriceCalculator';
 import axios from 'axios';
 import * as fs from 'fs';
 import * as path from 'path';
+import { statePath } from '../state-manager/statePaths';
+import { sanitizeTransportError } from './transportError';
 
-const DEFAULT_FALLBACK_PINS_PATH = path.resolve(__dirname, '../../.state/llm-fallback-pins.json');
+const DEFAULT_FALLBACK_PINS_PATH = statePath('llm-fallback-pins.json');
 const DEFAULT_FALLBACK_PIN_TTL_MS = 30 * 60 * 1000;
 
 /** A fallback model that worked for a stage, persisted so later runs skip exhausted candidates. */
@@ -448,7 +450,16 @@ export class LLMClient {
       }
     }
 
-    return pRetry(operation, {
+    // The request never travels with a failure: its headers and URL hold the provider's key, and callers log errors
+    const withoutRequest = async (): Promise<T> => {
+      try {
+        return await operation();
+      } catch (error) {
+        throw sanitizeTransportError(error);
+      }
+    };
+
+    return pRetry(withoutRequest, {
       retries: 2,  // Only 2 retries per model — fallback chain handles the rest
       factor: 2,
       minTimeout: 1000,

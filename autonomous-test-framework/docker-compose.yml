@@ -11,6 +11,9 @@ services:
       - ARIA_DASHBOARD_PORT=${ARIA_DASHBOARD_PORT:-3000}
       - AUT_BASE_URL=${AUT_BASE_URL:-https://www.saucedemo.com/}
       - AUT_ENVIRONMENT=${AUT_ENVIRONMENT:-staging}
+      # Servers answer the local machine only unless told otherwise; inside a container the published ports need this.
+      # None of them authenticates a caller: publish these ports to a trusted network only.
+      - ARIA_BIND_HOST=0.0.0.0
     volumes:
       - ./reports:/app/reports
       - ./.state:/app/.state

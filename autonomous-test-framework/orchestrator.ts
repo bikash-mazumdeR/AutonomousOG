@@ -23,10 +23,16 @@ import { Logger } from './core/logger/Logger';
 import { FRAMEWORK_CONFIG, PIPELINE_STAGES } from './config/framework.config';
 import { AgentResult } from './core/types';
 import { llmClient } from './core/llm/LLMClient';
+import {
+  decideAfterStage, PIPELINE_OUTCOME, pipelineVerdict, PipelineVerdict, STAGE_ACTION,
+} from './core/pipeline/pipelineVerdict';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const logger = new Logger('Orchestrator');
+
+/** Times a rejected code review may send the pipeline back to the script generator before the pipeline stops. */
+const MAX_REVIEW_REROUTES = 2;
 
 const ARIA_BANNER = chalk.cyan(`
 ╔════════════════════════════════════════════════════════════════════════╗
@@ -63,9 +69,9 @@ class Orchestrator {
   /**
    * Starts the full ARIA pipeline from Stage 01 (or a specified starting stage).
    * @param {any} [options]
-   * @returns {Promise<void>}
+   * @returns {Promise<PipelineVerdict>} How the pipeline ended; its exitCode is 0 only when every test passed
    */
-  async start(options: any = {}) {
+  async start(options: any = {}): Promise<PipelineVerdict> {
     this._startedAt = Date.now();
     console.log(ARIA_BANNER);
 
@@ -100,7 +106,10 @@ class Orchestrator {
       throw new Error(`Unknown start stage: "${startFromStage}"`);
     }
 
-    const isNewRun = Boolean(options.newRun) || (!options.resume && startIndex === 0);
+    // Runs are per requirement and the Requirement Analyzer opens them: a new requirement gets a run of its own, the
+    // same requirement stays in its run. Opening an empty run here as well made a second start of the same requirement
+    // skip every stage after the first. A fresh run is therefore started only when asked for.
+    const isNewRun = Boolean(options.newRun);
 
     // ── Initialize core services ───────────────────────────────────────
     if (isNewRun) {
@@ -119,6 +128,7 @@ class Orchestrator {
 
     // ── Run pipeline stages ──────────────────────────────
     let previousResult: any = null;
+    let reviewReroutes = 0;
 
     for (let i = startIndex; i < PIPELINE_STAGES.length; i++) {
       const stageDef: any = PIPELINE_STAGES[i];
@@ -142,17 +152,10 @@ class Orchestrator {
           this._executeStage(s, options, i + idx, previousResult)
         ));
 
-        // Handle results (if any stage rejects, we halt)
-        const rejection = results.find(r => r && r.approvalStatus === APPROVAL_STATUS.REJECTED);
-        if (rejection) {
-          const rejectingStage = groupStages[results.indexOf(rejection)];
-          logger.warn('Pipeline halted — stage in parallel group rejected', {
-            stageId: rejectingStage.id,
-            reason:  rejection.approvalComment,
-          });
-          this._printPipelineHaltBanner(rejectingStage, rejection.approvalComment);
-          return;
-        }
+        // The group goes on only when every stage in it does
+        const decisions = results.map((result, idx) => decideAfterStage(groupStages[idx], result));
+        const halted = decisions.findIndex((decision) => decision.action === STAGE_ACTION.HALT);
+        if (halted !== -1) return this._halt(groupStages[halted], decisions[halted].reason as string);
 
         // Use the last stage's result as the previousResult for the next group/stage
         previousResult = results[results.length - 1];
@@ -172,7 +175,8 @@ class Orchestrator {
             Boolean(previousResult.approvalComment && previousResult.approvalComment.includes('Run Agent 05'))
           );
 
-          if (isRunAgent05Request) {
+          if (isRunAgent05Request && reviewReroutes < MAX_REVIEW_REROUTES) {
+            reviewReroutes += 1;
             const agent05Index = PIPELINE_STAGES.findIndex((s) => s.id === '05-playwright-script-generator');
             if (agent05Index !== -1) {
               logger.info(`\n${chalk.cyan('🔄 Re-routing pipeline back to Stage 05 (Playwright Script Generator) to resolve review issues...')}`);
@@ -195,20 +199,31 @@ class Orchestrator {
             }
           }
 
-          logger.warn('Pipeline halted — stage rejected by human', {
-            stageId: stageDef.id,
-            reason:  previousResult.approvalComment,
-          });
-          this._printPipelineHaltBanner(stageDef, previousResult.approvalComment);
-          return;
         }
+
+        // The next stage starts only on an approval: a rejection, a stage that ended unapproved and a critical stage
+        // that did not run all stop the pipeline here
+        const decision = decideAfterStage(stageDef, previousResult);
+        if (decision.action === STAGE_ACTION.HALT) return this._halt(stageDef, decision.reason as string);
       }
     }
 
     // ── Pipeline completed ────────────────────────────────────────
     const durationSec = Math.round((Date.now() - (this._startedAt || Date.now())) / 1000);
     await this._recordCompletedCycle(durationSec);
-    await this._printCompletionBanner(durationSec);
+    const verdict = pipelineVerdict(null, (await stateManager.getFullState()).pipeline.executionResults as any);
+    await this._printCompletionBanner(durationSec, verdict);
+    return verdict;
+  }
+
+  /**
+   * Stops the pipeline at a stage and says why.
+   * @private
+   */
+  _halt(stageDef: any, reason: string): PipelineVerdict {
+    logger.warn('Pipeline halted', { stageId: stageDef.id, reason });
+    this._printPipelineHaltBanner(stageDef, reason);
+    return pipelineVerdict(reason, null);
   }
 
   /**
@@ -491,16 +506,17 @@ class Orchestrator {
   }
 
   /** @private */
-  async _printCompletionBanner(durationSec: number) {
+  async _printCompletionBanner(durationSec: number, verdict: PipelineVerdict) {
     const mins = Math.floor(durationSec / 60);
     const secs = durationSec % 60;
-    let statusText = `  ✅ All ${PIPELINE_STAGES.length} stages executed successfully`;
+    const succeeded = verdict.outcome === PIPELINE_OUTCOME.SUCCEEDED;
+    let statusText = `  ${succeeded ? '✅' : '❌'} ${verdict.reason}`;
     try {
       const state = await stateManager.getFullState();
       const completedStages = Object.values(state.stages).filter((s: any) => s.status === STAGE_STATUS.COMPLETED).length;
       const skippedStages = Object.values(state.stages).filter((s: any) => s.status === STAGE_STATUS.SKIPPED).length;
       if (skippedStages > 0) {
-        statusText = `  ⚠️  Completed ${completedStages}/${PIPELINE_STAGES.length} stages (${skippedStages} skipped due to unmet preconditions)`;
+        statusText += `\n  ⚠️  Completed ${completedStages}/${PIPELINE_STAGES.length} stages (${skippedStages} skipped due to unmet preconditions)`;
       }
     } catch {
       // ignore
@@ -508,7 +524,7 @@ class Orchestrator {
 
     console.log(`
 ╔══════════════════════════════════════════════════════════════════════╗
-║              🎉  ARIA PIPELINE COMPLETE  🎉                          ║
+║                    ARIA PIPELINE FINISHED                            ║
 ╚══════════════════════════════════════════════════════════════════════╝
 
 ${statusText}
@@ -552,6 +568,9 @@ if (require.main === module) {
     format:           opts.format       || 'text',
     resume:           Boolean(opts.resume),
     newRun:           Boolean(opts['new-run'] || opts.newRun),
+  }).then((verdict) => {
+    // The exit code carries the verdict: zero only when every stage was approved and every test passed
+    process.exit(verdict.exitCode);
   }).catch((err) => {
     logger.fatal('Orchestrator crashed', { error: err.message, stack: err.stack });
     process.exit(1);

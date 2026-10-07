@@ -26,7 +26,7 @@ import { createNdjsonTailer } from '../core/reporters/progressTail';
 import { revertHeals } from '../core/auto-healer/applyHeals';
 import { HEAL_STATUS } from '../core/auto-healer/constants';
 import { HealProposal } from '../core/auto-healer/types';
-import { toHealingPatches, withoutHeals } from '../agents/07-test-runner/healing';
+import { toHealingPatches, withoutHeals, healsRecordedIn } from '../agents/07-test-runner/healing';
 import { FRAMEWORK_CONFIG } from '../config/framework.config';
 import {
   FRAMEWORK_DIR, LogStream, createAgentRunner, createLogStream, ensureStateReady, isInside,
@@ -99,19 +99,8 @@ export function readProgressSnapshot(): any[] {
   }
 }
 
-/**
- * The heals a stored run kept, as the engine reverts them. A spec path outside the framework is never touched.
- * @param {any} results - executionResults artifact
- * @returns {HealProposal[]}
- */
-function healedProposals(results: any): HealProposal[] {
-  return (results?.healedTests || [])
-    .map((healed: any) => ({ healed, specFile: path.resolve(FRAMEWORK_ROOT, String(healed.specFile || '')) }))
-    .filter(({ healed, specFile }: any) => healed.diff && specFile.startsWith(FRAMEWORK_ROOT + path.sep))
-    .map(({ healed, specFile }: any) => ({
-      tcKey: healed.tcKey, title: healed.title, specFile, projects: healed.projects || [], status: HEAL_STATUS.VERIFIED, errorMessage: String(healed.originalError || ''), diff: healed.diff,
-    }));
-}
+/** The heals a stored run kept, as the engine reverts them. */
+const healedProposals = (results: any): HealProposal[] => healsRecordedIn(results, FRAMEWORK_ROOT);
 
 /**
  * Compact artifact summary for the chat prompt.

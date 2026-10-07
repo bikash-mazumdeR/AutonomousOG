@@ -14,10 +14,11 @@ import * as path from 'path';
 import { FRAMEWORK_CONFIG } from '../../config/framework.config';
 import { Logger } from '../logger/Logger';
 import { TokenUsage } from '../types';
+import { statePath } from '../state-manager/statePaths';
 
 const logger = new Logger('TokenPriceCalculator');
 
-const RATE_CACHE_PATH = path.resolve(__dirname, '../../.state/fx-rate-cache.json');
+const RATE_CACHE_PATH = statePath('fx-rate-cache.json');
 
 interface RateCache {
   usdToInr: number;
