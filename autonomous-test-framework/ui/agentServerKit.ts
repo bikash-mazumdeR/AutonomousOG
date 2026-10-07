@@ -29,10 +29,45 @@ import path from 'path';
 import { stateManager } from '../core/state-manager/StateManager';
 import { memoryEngine } from '../core/project-memory/MemoryEngine';
 import { Logger } from '../core/logger/Logger';
+import { isAutomationApproved } from '../core/types';
 import { resolveProjectId as resolveProjectIdShared } from '../core/state-manager/projectResolver';
 
 /** Framework root (the parent of ui/). */
 export const FRAMEWORK_DIR = path.resolve(__dirname, '..');
+
+const TEST_CASE_KEY = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * The `--only=` argument for an agent run that regenerates only the named test cases, from a request body's `only`
+ * (a list of keys or a comma-separated string). Every key is checked before it reaches a command line.
+ * @param {unknown} only
+ * @returns {{ keys: string[], arg?: string, error?: string }} `arg` is absent when no key was given; `error` names the keys refused
+ */
+export function onlyArgument(only: unknown): { keys: string[]; arg?: string; error?: string } {
+  if (only === undefined || only === null || only === '') return { keys: [] };
+  if (!Array.isArray(only) && typeof only !== 'string') return { keys: [], error: '"only" must be a list of test case keys or a comma-separated string.' };
+  const keys = [...new Set((Array.isArray(only) ? only : only.split(',')).map((key) => String(key).trim()).filter(Boolean))];
+  const invalid = keys.filter((key) => !TEST_CASE_KEY.test(key));
+  if (invalid.length > 0) return { keys: [], error: `"only" holds invalid test case key(s): ${invalid.join(', ')}` };
+  return keys.length > 0 ? { keys, arg: `--only=${keys.join(',')}` } : { keys };
+}
+
+/**
+ * The keys a scoped run would refuse because they are not approved test cases of the initialised project. Asked before
+ * the stage is marked as running: the agent refuses them without touching the stage, which would leave it running.
+ * @param {string[]} keys
+ * @returns {Promise<string[]>} Empty when every key is approved, or when the reviewed test cases cannot be read
+ */
+export async function unapprovedOnlyKeys(keys: string[]): Promise<string[]> {
+  if (keys.length === 0) return [];
+  try {
+    const reviewed: any = await stateManager.getPipelineArtifact('reviewedTestCases');
+    const approved = new Set((reviewed?.reviewedZephyrExport?.testCases || []).filter(isAutomationApproved).map((tc: any) => String(tc.key)));
+    return keys.filter((key) => !approved.has(key));
+  } catch {
+    return [];
+  }
+}
 
 /** Events replayed to a client that connects part-way through a run. */
 const RING_BUFFER_LIMIT = 2000;

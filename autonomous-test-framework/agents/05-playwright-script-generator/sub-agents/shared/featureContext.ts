@@ -14,6 +14,7 @@ import { MissingItem, READINESS_PHASE, ReadinessContext } from '../../../../core
 import { READINESS_RULE } from '../../../../core/readiness/readinessConstants';
 import { TestOutcome } from '../../generation/testBodyGenerator';
 import { TraceRecorder } from '../../../../core/llm/stagePromptTrace';
+import { AutomationTestCaseResult } from '../../../../core/types';
 
 /** Everything a sub-agent needs to generate one feature. */
 export interface FeatureGenerationContext {
@@ -39,6 +40,20 @@ export interface FeatureGenerationContext {
   logger: any;
   /** Records LLM work units and validation attempts for the prompt trace (optional). */
   trace?: TraceRecorder;
+  /** Set on a run that regenerates only the named test cases (--only) and reuses the generated code of the others. */
+  scoped?: ScopedRegeneration;
+}
+
+/** What a scoped run needs to decide which generated tests it carries over. */
+export interface ScopedRegeneration {
+  /** Keys of the test cases to regenerate. */
+  only: string[];
+  /** The previous run's result per test case. */
+  previousResults: Map<string, AutomationTestCaseResult>;
+  /** Fingerprints the previous run recorded in the manifest, by test case key. */
+  previousFingerprints: Map<string, string>;
+  /** This run's fingerprint per test case. */
+  fingerprints: Map<string, string>;
 }
 
 /** A file to write. */
@@ -55,6 +70,8 @@ export interface FeatureGenerationResult {
   pageMapFile?: string;
   /** Absolute file path containing each GENERATED test. */
   fileByTcKey: Map<string, string>;
+  /** Scoped run: one warning per test case that was not named and still had to be regenerated. */
+  reuseWarnings?: string[];
 }
 
 /**

@@ -84,6 +84,82 @@ export interface PerformanceRef {
   targetEndpoint: string;
 }
 
+/** A control the application survey saw, by the role and accessible name a user would know it by. */
+export interface SurveyControl {
+  role: string;
+  name: string;
+}
+
+/** A form field the application survey saw: its name and what kind of input it is ("email", "combobox"). */
+export interface SurveyField {
+  name: string;
+  kind: string;
+}
+
+/** One page, or one dialog or menu opened on a page, as the application survey captured it. */
+export interface SurveyPage {
+  urlPath: string;
+  /** The dialog or menu open in this capture. */
+  overlay?: { role: string; name?: string };
+  /** Name of the control whose click produced this capture; absent for a page opened by its address. */
+  openedBy?: string;
+  headings: string[];
+  controls: SurveyControl[];
+  fields: SurveyField[];
+  /** Page copy with no role of its own; content of repeated records is left out. */
+  texts: string[];
+}
+
+/**
+ * What a read-only survey of the running application showed: the pages it opened and the controls the AUT profile
+ * allowed it to open. Holds no secret value and no account identifier.
+ */
+export interface ApplicationSurvey {
+  capturedAt: string;
+  baseOrigin: string;
+  pages: SurveyPage[];
+  /** Controls the profile lists in discovery.survey.open that were not opened on any surveyed page. */
+  notOpened: string[];
+  /** Hash of the survey's content, timestamps excluded. */
+  fingerprint: string;
+}
+
+/** @enum {string} How a name the requirement quotes relates to what the surveyed pages show. */
+export const APPLICATION_DIFFERENCE_STATUS = Object.freeze({
+  /** Nothing on the surveyed pages carries the name or anything close to it. */
+  NOT_FOUND: 'NOT_FOUND',
+  /** The same name, written with different capitals. */
+  DIFFERENT_CASE: 'DIFFERENT_CASE',
+  /** Not shown, but something with overlapping words is. */
+  CLOSEST: 'CLOSEST',
+} as const);
+export type ApplicationDifferenceStatus = typeof APPLICATION_DIFFERENCE_STATUS[keyof typeof APPLICATION_DIFFERENCE_STATUS];
+
+/** A name a requirement quotes that the surveyed pages do not show as written. Reported to the human, never absorbed. */
+export interface ApplicationDifference {
+  featureId: string;
+  userStoryId: string;
+  /** Story-local id of the criterion or rule that quotes the name, e.g. "AC-2". */
+  criterionRef: string;
+  criterionText: string;
+  /** The quoted name, as the requirement writes it. */
+  requirementText: string;
+  status: ApplicationDifferenceStatus;
+  /** What the surveyed pages show instead (DIFFERENT_CASE and CLOSEST). */
+  closest?: string;
+  /** Where the closest match was seen, e.g. `button on /items` or `field in dialog "Add item" on /items`. */
+  page?: string;
+}
+
+/** What the stage 02 gate and review page say about the survey behind a generation. */
+export interface SurveySummary {
+  capturedAt: string;
+  /** Every page and opened dialog or menu the survey captured, as a label. */
+  pages: string[];
+  notOpened: string[];
+  fingerprint: string;
+}
+
 /** Test case as produced by Agent 02 and enriched by Agents 03/04. */
 export interface TestCase {
   key: string;
@@ -108,6 +184,8 @@ export interface TestCase {
    * clarification is open, since the behaviour it tests is still undecided.
    */
   openQuestions?: Array<{ ambiguityId: string; question: string; clarificationId?: string }>;
+  /** Names a criterion this test case covers quotes that the application survey did not find as written. */
+  applicationDifferences?: ApplicationDifference[];
   [key: string]: any;
 }
 
@@ -122,6 +200,8 @@ export interface GenerationMeta {
   storyCount: number;
   modelsUsed: string[];
   attemptsByStory: Record<string, number>;
+  /** Fingerprint of the application survey the generation used; absent when it used none. */
+  surveyFingerprint?: string;
 }
 
 /** Pipeline artifact persisted by Agent 02 under the "testCases" key. */
@@ -130,6 +210,9 @@ export interface TestCasesArtifact {
     totalTestCases: number;
     testCases: TestCase[];
     generationMeta?: GenerationMeta;
+    /** Requirement names the application survey did not find as written; absent when no survey ran. */
+    applicationDifferences?: ApplicationDifference[];
+    surveySummary?: SurveySummary;
   };
 }
 
@@ -344,6 +427,8 @@ export interface AutomationTestCaseResult {
     kind: string; detail: string; ruleId?: string; stepIndex?: number; subject?: string; owningStage?: string; clarificationId?: string;
   }>;
   reason?: string;
+  /** The test's code was carried over from the previous run and validated again, not regenerated (scoped run). */
+  reused?: boolean;
 }
 
 /** Pipeline artifact persisted by Agent 05 under the "playwrightScripts" key. */
@@ -372,6 +457,8 @@ export interface PipelineArtifacts {
   agent01PromptTrace?: Record<string, any> | null;
   /** Agent 02's per-story prompts, validation attempts, call-by-call token usage and cost derivation (diagnostic). */
   agent02PromptTrace?: Record<string, any> | null;
+  /** Agent 02's read-only survey of the running application, when the project enables one. */
+  applicationSurvey?: ApplicationSurvey | null;
   /** Agents 03-06: LLM calls made on the latest run (or why none were), token usage and cost derivation (diagnostic). */
   agent03PromptTrace?: Record<string, any> | null;
   agent04PromptTrace?: Record<string, any> | null;

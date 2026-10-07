@@ -2,7 +2,7 @@
   "version": "1.0.0",
   "projectId": "ARIA Project",
   "createdAt": "2026-09-16T12:21:03.645Z",
-  "updatedAt": "2026-10-05T10:23:55.546Z",
+  "updatedAt": "2026-10-06T18:48:18.964Z",
   "cycles": [
     {
       "id": "cycle_1791195529989",
@@ -619,6 +619,230 @@
         "comment": "Approved by the user: 34 of 36 passed; TC-004 and TC-014 fail on the known second-save defect; no heals kept.",
         "content": "Pass: 34, Fail: 2",
         "timestamp": "2026-10-05T10:23:55.546Z"
+      },
+      {
+        "id": "fb_1791291092095",
+        "stageId": "01-requirement-analyzer",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "",
+        "timestamp": "2026-10-06T12:51:32.095Z"
+      },
+      {
+        "id": "fb_1791291092131",
+        "stageId": "01-requirement-analyzer",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "Features: 1, Stories: 1",
+        "timestamp": "2026-10-06T12:51:32.131Z"
+      },
+      {
+        "id": "fb_1791291254490",
+        "stageId": "02-test-case-generator",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "",
+        "timestamp": "2026-10-06T12:54:14.490Z"
+      },
+      {
+        "id": "fb_1791291254551",
+        "stageId": "02-test-case-generator",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "TCs: 29",
+        "timestamp": "2026-10-06T12:54:14.551Z"
+      },
+      {
+        "id": "fb_1791293802702",
+        "stageId": "03-test-case-reviewer",
+        "status": "APPROVED",
+        "comment": "Approved Agent 03 review",
+        "content": "",
+        "timestamp": "2026-10-06T13:36:42.702Z"
+      },
+      {
+        "id": "fb_1791293802734",
+        "stageId": "03-test-case-reviewer",
+        "status": "APPROVED",
+        "comment": "Approved Agent 03 review",
+        "content": "Grade: A, Score: 98",
+        "timestamp": "2026-10-06T13:36:42.734Z"
+      },
+      {
+        "id": "fb_1791293840198",
+        "stageId": "04-test-data-generator",
+        "status": "APPROVED",
+        "comment": "Approved test data synthesis and centralized fixtures.",
+        "content": "",
+        "timestamp": "2026-10-06T13:37:20.198Z"
+      },
+      {
+        "id": "fb_1791293840226",
+        "stageId": "04-test-data-generator",
+        "status": "APPROVED",
+        "comment": "Approved test data synthesis and centralized fixtures.",
+        "content": "Resolved: 7, Unresolved: 1, Pending clarifications: 1",
+        "timestamp": "2026-10-06T13:37:20.226Z"
+      },
+      {
+        "id": "fb_1791293850406",
+        "stageId": "05-playwright-script-generator",
+        "status": "APPROVED",
+        "comment": "Approved Playwright automation test scripts and Page Object Models.",
+        "content": "",
+        "timestamp": "2026-10-06T13:37:30.406Z"
+      },
+      {
+        "id": "fb_1791295061654",
+        "stageId": "01-requirement-analyzer",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "",
+        "timestamp": "2026-10-06T13:57:41.655Z"
+      },
+      {
+        "id": "fb_1791295061713",
+        "stageId": "01-requirement-analyzer",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "Features: 1, Stories: 1",
+        "timestamp": "2026-10-06T13:57:41.713Z"
+      },
+      {
+        "id": "fb_1791295490584",
+        "stageId": "02-test-case-generator",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "",
+        "timestamp": "2026-10-06T14:04:50.585Z"
+      },
+      {
+        "id": "fb_1791295490651",
+        "stageId": "02-test-case-generator",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "TCs: 24",
+        "timestamp": "2026-10-06T14:04:50.651Z"
+      },
+      {
+        "id": "fb_1791295958991",
+        "stageId": "03-test-case-reviewer",
+        "status": "APPROVED",
+        "comment": "Approved Agent 03 review",
+        "content": "",
+        "timestamp": "2026-10-06T14:12:38.992Z"
+      },
+      {
+        "id": "fb_1791295959014",
+        "stageId": "03-test-case-reviewer",
+        "status": "APPROVED",
+        "comment": "Approved Agent 03 review",
+        "content": "Grade: A, Score: 98",
+        "timestamp": "2026-10-06T14:12:39.014Z"
+      },
+      {
+        "id": "fb_1791295972103",
+        "stageId": "04-test-data-generator",
+        "status": "APPROVED",
+        "comment": "Approved test data synthesis and centralized fixtures.",
+        "content": "",
+        "timestamp": "2026-10-06T14:12:52.103Z"
+      },
+      {
+        "id": "fb_1791295972115",
+        "stageId": "04-test-data-generator",
+        "status": "APPROVED",
+        "comment": "Approved test data synthesis and centralized fixtures.",
+        "content": "Resolved: 36, Unresolved: 0, Pending clarifications: 0",
+        "timestamp": "2026-10-06T14:12:52.115Z"
+      },
+      {
+        "id": "fb_1791302231919",
+        "stageId": "04-test-data-generator",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat after the Leads test-case rework",
+        "content": "",
+        "timestamp": "2026-10-06T15:57:11.919Z"
+      },
+      {
+        "id": "fb_1791304766795",
+        "stageId": "05-playwright-script-generator",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat: 20 of 22 Leads test cases generated; TC-004 and TC-023 parked.",
+        "content": "",
+        "timestamp": "2026-10-06T16:39:26.795Z"
+      },
+      {
+        "id": "fb_1791304766801",
+        "stageId": "05-playwright-script-generator",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat: 20 of 22 Leads test cases generated; TC-004 and TC-023 parked.",
+        "content": "Generated: 20, Needs context: 2, Blocked: 0",
+        "timestamp": "2026-10-06T16:39:26.801Z"
+      },
+      {
+        "id": "fb_1791308209718",
+        "stageId": "05-playwright-script-generator",
+        "status": "REJECTED",
+        "comment": "Scoped run withdrawn by Claude Code: the regenerated TC-023 omits the navigation to the Leads page. Regenerating TC-004 and TC-023.",
+        "content": "",
+        "timestamp": "2026-10-06T17:36:49.718Z"
+      },
+      {
+        "id": "fb_1791308214092",
+        "stageId": "05-playwright-script-generator",
+        "status": "REJECTED",
+        "comment": "Scoped run withdrawn by Claude Code: the regenerated TC-023 omits the navigation to the Leads page. Regenerating TC-004 and TC-023.",
+        "content": "Generated: 22, Needs context: 0, Blocked: 0",
+        "timestamp": "2026-10-06T17:36:54.092Z"
+      },
+      {
+        "id": "fb_1791308619760",
+        "stageId": "05-playwright-script-generator",
+        "status": "REJECTED",
+        "comment": "Scoped run withdrawn by Claude Code: TC-023 reached the Leads page by a click discovery never verified. Regenerating with the navigation rule.",
+        "content": "",
+        "timestamp": "2026-10-06T17:43:39.760Z"
+      },
+      {
+        "id": "fb_1791308622143",
+        "stageId": "05-playwright-script-generator",
+        "status": "REJECTED",
+        "comment": "Scoped run withdrawn by Claude Code: TC-023 reached the Leads page by a click discovery never verified. Regenerating with the navigation rule.",
+        "content": "Generated: 22, Needs context: 0, Blocked: 0",
+        "timestamp": "2026-10-06T17:43:42.143Z"
+      },
+      {
+        "id": "fb_1791308921156",
+        "stageId": "05-playwright-script-generator",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat: 22 of 22 Leads test cases generated (scoped regeneration of TC-004 and TC-023; 6 reused tests regenerated by the navigation rule).",
+        "content": "",
+        "timestamp": "2026-10-06T17:48:41.156Z"
+      },
+      {
+        "id": "fb_1791308921180",
+        "stageId": "05-playwright-script-generator",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat: 22 of 22 Leads test cases generated (scoped regeneration of TC-004 and TC-023; 6 reused tests regenerated by the navigation rule).",
+        "content": "Generated: 22, Needs context: 0, Blocked: 0",
+        "timestamp": "2026-10-06T17:48:41.180Z"
+      },
+      {
+        "id": "fb_1791312498946",
+        "stageId": "05-playwright-script-generator",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat: Leads spec re-rendered so fixture file paths resolve from any run directory (scoped run for TC-017, 21 tests reused).",
+        "content": "",
+        "timestamp": "2026-10-06T18:48:18.946Z"
+      },
+      {
+        "id": "fb_1791312498964",
+        "stageId": "05-playwright-script-generator",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat: Leads spec re-rendered so fixture file paths resolve from any run directory (scoped run for TC-017, 21 tests reused).",
+        "content": "Generated: 22, Needs context: 0, Blocked: 0",
+        "timestamp": "2026-10-06T18:48:18.964Z"
       }
     ],
     "performanceBaselines": {},
@@ -1021,6 +1245,181 @@
         "answer": "If Name field is left empty then \"Name is required\" is the error message which appears below the Name text box field.\nIf Email field is left empty then \"Email is required\" is the error message which appears below the Email text box field.\nIf Phone contains non-numeric characters then \"Enter a valid phone number\" is the error message which appears below the Phone text box filed",
         "stageId": "01-requirement-analyzer",
         "resolvedAt": "2026-09-22T16:24:59.656Z"
+      },
+      {
+        "id": "clq_1791290881638",
+        "question": "What is the exact behavior of the Download icon — does it export all leads, the current filtered set, or something else? And does the History icon navigate to the Import History page?",
+        "answer": "Exports the leads matching the current filters to CSV",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.638Z"
+      },
+      {
+        "id": "clq_1791290881654",
+        "question": "What are the exact visible labels or tooltip texts of the 2 icon-only quick action buttons on each lead card?",
+        "answer": "Open Whatsapp and Open the lead to add a task",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.654Z"
+      },
+      {
+        "id": "clq_1791290881665",
+        "question": "When a duplicate lead is detected during Add Lead, does the system hard-block the save (user cannot create the lead) or is it non-blocking (user can still proceed after reviewing the duplicate)? What is the exact visible text or message shown when a duplicate is detected?",
+        "answer": "is it non-blocking. Current system allows duplicate.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.665Z"
+      },
+      {
+        "id": "clq_1791290881678",
+        "question": "What are the observable user-facing behaviors for CSV Import Steps 3 (Validate) and Step 4 (Confirm) — specifically what is displayed, what actions are available, and what constitutes a successful completion of each step?",
+        "answer": "For a valid non existing list of leads in the CSV, at Step 3 the uploaded Leads data is visible in table format and in Step 4 on clicking on Confirm the leads data get upload and the lead cards are displayed in the dashboard screen. \n\nFor a valid existing list of leads in the CSV, user gets error message that this CSV already exists.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.678Z"
+      },
+      {
+        "id": "clq_1791290881688",
+        "question": "What is the observable user-facing behavior when the Add Task bulk action is triggered from the bulk action bar — e.g., does a modal open, what fields does it contain, and what is the success state?",
+        "answer": "A modal open which has a agent drop down list and a list of all the Leads with a checkbox option to select the leads for Buld action, and at the bottom with have two cta buttons - Cancel, Assign N Leads.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.688Z"
+      },
+      {
+        "id": "clq_1791290881697",
+        "question": "What are the available options in the Product type dropdown in the Add Lead side panel?",
+        "answer": "Multiple labels such as Home Loan, Personal Loan, Business Loan etc.. \n\nGet the list of all the product type using Playwright.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.697Z"
+      },
+      {
+        "id": "clq_1791290881708",
+        "question": "What are the available status filter options in the Import History view (e.g., All, Completed, Failed, In Progress)?",
+        "answer": "All, New, Contacted, Qualified, Site Visit Scheduled, Site Visited, etc.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.708Z"
+      },
+      {
+        "id": "clq_1791290881719",
+        "question": "What is the exact visible text of the success toast message displayed after a new lead is successfully created via the Add Lead side panel?",
+        "answer": "Lead Added\nName lead added successfully.\n\nGet the exact message from the dom.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.719Z"
+      },
+      {
+        "id": "clq_1791290881737",
+        "question": "What are the exact visible action labels available in the 'More actions (...)' menu on the Lead Detail workspace header?",
+        "answer": "Edit Lead info, Share lead, Delete lead",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.737Z"
+      },
+      {
+        "id": "clq_1791290881760",
+        "question": "What is the full URL of the Leads List page in the NexoCRM application (e.g., https://app.nexocrm.com/leads)?",
+        "answer": "https://admin.nexolvi.ai/nexocall/leads",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.760Z"
+      },
+      {
+        "id": "clq_1791290881783",
+        "question": "What are the valid test account credentials (email and password) and the environment URL to be used for NexoCRM Leads module tests?",
+        "answer": "Use the same ValidEmail and ValidPassword used for login.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.783Z"
+      },
+      {
+        "id": "clq_1791290881803",
+        "question": "Does the bulk assign success toast display the exact count of assigned leads in place of N (e.g., 'Assigned 5 leads'), and is 'leads' always plural regardless of count?",
+        "answer": "Assigned N leads, where N is number of leads selected.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.803Z"
+      },
+      {
+        "id": "clq_1791290881824",
+        "question": "Is the Step 2 submit button label dynamically set to the exact row count from the uploaded CSV (e.g., 'Import 150 leads')? Is the word 'leads' always used regardless of count?",
+        "answer": "Yes",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.824Z"
+      },
+      {
+        "id": "clq_1791290881845",
+        "question": "What are all the available options in the Team filter group?",
+        "answer": "Delhi Sales, Mumbai Sales, Premium Accounts",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T12:48:01.845Z"
+      },
+      {
+        "id": "clq_1791295055165",
+        "question": "Is the search a substring/partial match or exact match? Is it case-insensitive? Please provide at least one concrete test value for each searchable field (name, city, phone, email) and the expected number of results.",
+        "answer": "substring/partial match.  Enter name as \"Abhishek\" and the expected number of results is 2.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T13:57:35.165Z"
+      },
+      {
+        "id": "clq_1791295055182",
+        "question": "What is the exact static portion of the success toast text for Add Lead — is it 'Lead Added' as the title and '[Lead Name] added successfully.' as the body, or a different format? Please confirm the exact template string.",
+        "answer": "Yes.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T13:57:35.182Z"
+      },
+      {
+        "id": "clq_1791295055203",
+        "question": "What is the full URL of the Import History page (e.g., https://admin.nexolvi.ai/nexocall/import-history)?",
+        "answer": "https://admin.nexolvi.ai/nexocall/leads/imports",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T13:57:35.203Z"
+      },
+      {
+        "id": "clq_1791295055228",
+        "question": "Which specific stage should be used as the target in the Bulk Stage Change test scenario (e.g., 'Contacted')? Please confirm a valid stage value available in the test environment.",
+        "answer": "New",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T13:57:35.228Z"
+      },
+      {
+        "id": "clq_1791295055252",
+        "question": "In the Import History view, what is the exact visible label of the bulk assign action, and does it open the same 'Assign [N] leads' modal as the Leads List bulk assign, or a different interface?",
+        "answer": "Bulk assign",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T13:57:35.252Z"
+      },
+      {
+        "id": "clq_1791295055263",
+        "question": "What is the exact visible label of the button in Step 4 of the CSV Import Wizard (e.g., 'Confirm', 'Import', 'Confirm Import')? Is a success toast or notification displayed after clicking it, and if so what is the exact text?",
+        "answer": "Import. Yes on successfully importing a success toast message will appear.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T13:57:35.263Z"
+      },
+      {
+        "id": "clq_1791295055273",
+        "question": "What is the exact visible error message text displayed when a CSV containing already-existing leads is uploaded (e.g., 'This CSV already exists.' or another string)? Where is it displayed (toast, inline, modal)?",
+        "answer": "This CSV already exists.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T13:57:35.273Z"
+      },
+      {
+        "id": "clq_1791295055283",
+        "question": "What is the URL pattern for the Lead Detail page (e.g., https://admin.nexolvi.ai/nexocall/leads/{leadId})?",
+        "answer": "https://admin.nexolvi.ai/nexocall/leads/{leadId})",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T13:57:35.283Z"
+      },
+      {
+        "id": "clq_1791295055294",
+        "question": "What is the observable user-facing behavior when 'Delete lead' is selected from the More actions menu — is there a confirmation dialog, and if so what is its exact text and button labels? What does 'Share lead' do (e.g., opens a modal, copies a link)?",
+        "answer": "a confirmation dialog will appear",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T13:57:35.294Z"
+      },
+      {
+        "id": "clq_1791295055305",
+        "question": "Is the Product type dropdown always fully populated regardless of the selected Project, or does the available list depend on the selected Project or vertical? If dependent, which Project value should be selected to see the full list?",
+        "answer": "No as is it not a mandatory field.",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T13:57:35.305Z"
+      },
+      {
+        "id": "clq_1791295055316",
+        "question": "What are all the available Project filter options in the test environment, or at minimum one concrete Project value that can be used in a filter test?",
+        "answer": "dlf new project",
+        "stageId": "01-requirement-analyzer",
+        "resolvedAt": "2026-10-06T13:57:35.316Z"
       }
     ],
     "stableTestIds": [],
@@ -1032,10 +1431,12 @@
       "description": "Synthetic test data values from this run for reuse",
       "appliesTo": "04-test-data-generator",
       "action": "REUSE_DATA_PATTERNS",
-      "data": {},
-      "addedAt": "2026-09-24T09:09:47.306Z",
+      "data": {
+        "invalidEmail": "notanemail.nodomain"
+      },
+      "addedAt": "2026-10-06T15:52:40.108Z",
       "activeCount": 0,
-      "updatedAt": "2026-09-24T09:09:47.312Z"
+      "updatedAt": "2026-10-06T15:52:40.109Z"
     },
     {
       "id": "RULE-06-LOGIC-AI",

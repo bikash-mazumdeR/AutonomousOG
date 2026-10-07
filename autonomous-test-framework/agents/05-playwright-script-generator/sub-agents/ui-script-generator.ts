@@ -5,11 +5,12 @@
  * verified flows) → validated test bodies → deterministic spec rendering with shared leading steps in beforeEach.
  */
 
+import * as fs from 'fs';
 import * as path from 'path';
 import { AutomationTestCase } from '../contracts/automationTestCase';
 import { DiscoveryResult, discoverFeature } from '../discovery/discoverFeature';
 import {
-  FlowUsage, PreconditionAction, applicableFlows, preconditionActionsFor, verifiedStatesFor,
+  FlowUsage, PreconditionAction, StepNavigation, applicableFlows, preconditionActionsFor, stepNavigationsFor, verifiedStatesFor,
 } from '../discovery/flowExtractor';
 import {
   MEMBER_KIND, PomRenderResult, pageObjectClassName, renderPom,
@@ -17,9 +18,18 @@ import {
 import { UiSpecParams, importPath, renderUiSpec } from '../rendering/specRenderer';
 import { hoistCommonPrefix, leadingMethodCall } from '../rendering/hookHoister';
 import { ISOLATED_SESSION_LABEL, PAGE_FIXTURE, SESSION_MIN_TESTS } from '../constants';
-import { generateTestBodies, TestOutcome } from '../generation/testBodyGenerator';
+import {
+  BodyGenerationRequest, generateTestBodies, TestOutcome, validationContextFor,
+} from '../generation/testBodyGenerator';
+import { ReuseSource, keysToCrawl, partitionForReuse } from '../generation/testReuse';
+import { discoveryProvenance, validateGeneratedTest } from '../validation/integrityValidator';
+import { readSpecBodies } from '../rendering/specReader';
+import { loadPageMap, PageMap } from '../discovery/pageMap';
+import { toRelative } from '../output/manifest';
 import { analyzeWithAST, FILE_TYPE, FINDING_SEVERITY } from '../../../core/automation-reviewer/ReviewRules';
-import { FRAMEWORK_BASE_PAGE, FRAMEWORK_ENV_HELPER, FRAMEWORK_STORAGE_HELPER } from '../../../core/aut/projectPaths';
+import {
+  FRAMEWORK_BASE_PAGE, FRAMEWORK_ENV_HELPER, FRAMEWORK_FIXTURE_FILES_HELPER, FRAMEWORK_ROOT, FRAMEWORK_STORAGE_HELPER,
+} from '../../../core/aut/projectPaths';
 import { auditWording, mergeAuditFindings } from '../generation/wordingAudit';
 import { loadDiscoveryPrompt, loadGenerationPrompt, loadWordingAuditPrompt } from './shared/generation-utils';
 import {
@@ -33,6 +43,7 @@ export interface DiscoveryBindings {
   flowsByTcKey: Map<string, FlowUsage[]>;
   verifiedStatesByTcKey: Map<string, Record<number, { state: string; urlPath: string }>>;
   preconditionActionsByTcKey: Map<string, PreconditionAction[]>;
+  navigationsByTcKey: Map<string, StepNavigation[]>;
 }
 
 /**
@@ -73,6 +84,7 @@ export function discoveryBindings(
     flowsByTcKey: new Map(testCases.map((tc) => [tc.tcKey, applicableFlows(tc, traces.get(tc.tcKey), discovery.pageMap, flowMembers)])),
     verifiedStatesByTcKey: new Map(testCases.map((tc) => [tc.tcKey, verifiedStatesFor(traces.get(tc.tcKey), discovery.pageMap)])),
     preconditionActionsByTcKey,
+    navigationsByTcKey: new Map(testCases.map((tc) => [tc.tcKey, stepNavigationsFor(traces.get(tc.tcKey), pom.navigationByState)])),
   };
 }
 
@@ -140,6 +152,72 @@ export function renderFinalSpec(base: SpecBase, tests: SpecTest[], sessionEntryM
   return renderGroups(base, ungrouped, false);
 }
 
+/**
+ * The file a feature's discovery page map is kept in.
+ * @param {Pick<FeatureGenerationContext, 'paths' | 'featureKey'>} ctx
+ * @returns {string}
+ */
+export function pageMapFileFor(ctx: Pick<FeatureGenerationContext, 'paths' | 'featureKey'>): string {
+  return path.join(ctx.paths.pageMapsDir, `${fileStem(ctx.featureKey)}.json`);
+}
+
+/** Keys the page map holds a trace for, or undefined when discovery does not execute steps and so records none. */
+function tracedKeys(map: PageMap | null, ctx: FeatureGenerationContext): Set<string> | undefined {
+  return ctx.profile.discovery.executeTestSteps ? new Set((map?.traces || []).map((trace) => trace.tcKey)) : undefined;
+}
+
+/**
+ * What the previous run left for this feature's spec: the test bodies in the file on disk — the file is what was
+ * approved, review edits included — and the results that belong to that file.
+ * @param {FeatureGenerationContext} ctx - A scoped run's context
+ * @param {{ specPath: string, pageMapFile: string }} files
+ * @returns {ReuseSource | null} Null on a run that regenerates everything
+ */
+export function reuseSourceFor(ctx: FeatureGenerationContext, files: { specPath: string; pageMapFile: string }): ReuseSource | null {
+  const { scoped } = ctx;
+  if (!scoped) return null;
+  const specFile = toRelative(FRAMEWORK_ROOT, files.specPath);
+  return {
+    only: new Set(scoped.only),
+    bodies: fs.existsSync(files.specPath) ? readSpecBodies(fs.readFileSync(files.specPath, 'utf-8')) : new Map(),
+    previousResults: new Map([...scoped.previousResults].filter(([, result]) => result.file === specFile)),
+    previousFingerprints: scoped.previousFingerprints,
+    fingerprints: scoped.fingerprints,
+    tracedKeys: tracedKeys(loadPageMap(files.pageMapFile, ctx.profile.testIdAttribute), ctx),
+  };
+}
+
+/**
+ * The bodies of a feature's tests. A scoped run carries over each body that still validates against this run's page
+ * contract and has the model write only the others; any other run has the model write them all.
+ * @param {BodyGenerationRequest} request - For every test case that can be generated
+ * @param {ReuseSource | null} source
+ * @param {FeatureGenerationContext} ctx
+ * @returns {Promise<{ bodies: TestOutcome[], warnings: string[] }>} Bodies in the request's test case order
+ */
+export async function reuseOrGenerateBodies(
+  request: BodyGenerationRequest,
+  source: ReuseSource | null,
+  ctx: Pick<FeatureGenerationContext, 'chat' | 'logger' | 'featureId'>,
+): Promise<{ bodies: TestOutcome[]; warnings: string[] }> {
+  const write = async (testCases: AutomationTestCase[]) => (testCases.length === 0 ? [] : generateTestBodies({ ...request, testCases }, ctx.chat));
+  if (!source) return { bodies: await write(request.testCases), warnings: [] };
+  const partition = partitionForReuse({
+    ...source,
+    testCases: request.testCases,
+    validate: (tc, test) => {
+      const validation = validationContextFor(request, tc, test);
+      const errors = validateGeneratedTest(test, validation);
+      return { errors, provenance: errors.length === 0 ? discoveryProvenance(test, validation) : [] };
+    },
+  });
+  ctx.logger?.info?.(`Reusing ${partition.reused.length} generated test(s) of ${ctx.featureId}; regenerating ${partition.regenerate.length}`, {
+    regenerate: partition.regenerate.map((tc) => tc.tcKey), couldNotReuse: partition.warnings.length,
+  });
+  const byKey = new Map([...partition.reused, ...await write(partition.regenerate)].map((outcome) => [outcome.tcKey, outcome]));
+  return { bodies: request.testCases.map((tc) => byKey.get(tc.tcKey) as TestOutcome), warnings: partition.warnings };
+}
+
 export class UIScriptGenerator {
   /**
    * Generates the page object and UI spec for one feature.
@@ -152,8 +230,12 @@ export class UIScriptGenerator {
     if (ready.length === 0) return { outcomes: await this._withWordingGaps(notReady, testCases, ctx), files: [], fileByTcKey: new Map() };
 
     const stem = fileStem(ctx.featureKey);
-    const pageMapFile = path.join(ctx.paths.pageMapsDir, `${stem}.json`);
-    ctx.logger.info(`Discovering application states for ${ctx.featureId} (${ready.length} test case(s))`);
+    const pageMapFile = pageMapFileFor(ctx);
+    const specPath = path.join(ctx.paths.specsDir, `${stem}.spec.ts`);
+    // Scoped run: only the test cases to regenerate are executed against the application; the others keep their trace
+    const stored = reuseSourceFor(ctx, { specPath, pageMapFile });
+    const crawlKeys = stored ? keysToCrawl(ready, stored) : undefined;
+    ctx.logger.info(`Discovering application states for ${ctx.featureId} (${(crawlKeys || ready).length} test case(s))`);
     const discovery = await discoverFeature({
       featureId: ctx.featureId,
       testCases: ready,
@@ -166,6 +248,7 @@ export class UIScriptGenerator {
       logger: ctx.logger,
       headless: ctx.headless,
       authenticate: ctx.authenticate,
+      crawlKeys,
     });
 
     const pageObject = pageObjectClassName(ctx.featureKey);
@@ -185,7 +268,9 @@ export class UIScriptGenerator {
     blocked.push(...preconditions.unrenderable);
     const generatable = discovered.filter((tc) => preconditions.byTcKey.has(tc.tcKey));
     const base = this._specBase(ctx, pageObject, pomPath);
-    const bodies = generatable.length === 0 ? [] : await generateTestBodies({
+    // A test case executed in this run has a trace now, so its stored code is judged against the new one
+    const source = stored && { ...stored, tracedKeys: tracedKeys(discovery.pageMap, ctx) };
+    const { bodies, warnings } = await reuseOrGenerateBodies({
       mode: 'UI',
       featureId: ctx.featureId,
       testCases: generatable,
@@ -199,15 +284,14 @@ export class UIScriptGenerator {
       secrets: credentialSecrets(ctx.profile),
       ...discoveryBindings(discovery, pom, generatable, preconditions.byTcKey),
       renderHarness: (tc, body) => renderUiSpec({ ...base, tests: [{ tc, body }] }),
-    }, ctx.chat);
+    }, source, ctx);
 
-    const specPath = path.join(ctx.paths.specsDir, `${stem}.spec.ts`);
     const assembled = this._assemble(generatable, bodies, base, {
       pomPath, pomCode: pom.code, specPath, sessionEntryMethods: ctx.profile.sharedSignIn === false ? [] : pom.sessionEntryMethods,
     });
     const parked = await this._withWordingGaps([...notReady, ...blocked], testCases, ctx);
     return {
-      outcomes: [...parked, ...bodies], files: assembled.files, pageMapFile, fileByTcKey: assembled.fileByTcKey,
+      outcomes: [...parked, ...bodies], files: assembled.files, pageMapFile, fileByTcKey: assembled.fileByTcKey, reuseWarnings: warnings,
     };
   }
 
@@ -248,6 +332,7 @@ export class UIScriptGenerator {
       fixtureImport: importPath(ctx.paths.specsDir, ctx.paths.fixtureFile),
       envImport: importPath(ctx.paths.specsDir, FRAMEWORK_ENV_HELPER),
       storageImport: importPath(ctx.paths.specsDir, FRAMEWORK_STORAGE_HELPER),
+      fixtureFilesImport: importPath(ctx.paths.specsDir, FRAMEWORK_FIXTURE_FILES_HELPER),
     };
   }
 

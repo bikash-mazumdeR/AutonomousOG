@@ -23,6 +23,9 @@ If you cannot name one, do not write the scenario.
   - lockout rules, MFA, registration or security controls
 - Generic attacks and limits (SQL injection or XSS payloads, boundary lengths, rate limits, session expiry) are tested ONLY when a criterion or rule documents that behaviour.
 - Coverage targets never justify invented behaviour. Fewer grounded scenarios are better than more invented ones.
+- The APPLICATION SURVEY section lists names the running application shows. It is a source for step ACTIONS only: in a `Given`/`When` line, name a control exactly as the survey lists it, in double quotes. <!-- type:survey -->
+- NEVER take the wording of a `Then` expected result from the APPLICATION SURVEY. Expected results come only from the acceptance criteria and business rules, in their wording, even when the survey shows a different name for the same thing. <!-- type:survey -->
+- When a criterion names something the APPLICATION SURVEY does not list, write the step as the requirement states it. The survey shows only the pages it opened; a name missing there is not proof that it does not exist. <!-- type:survey -->
 
 ---
 

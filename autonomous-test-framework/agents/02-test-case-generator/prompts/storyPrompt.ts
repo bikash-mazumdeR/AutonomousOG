@@ -8,7 +8,7 @@
 
 import {
   LABEL_TAGS, K6_SCENARIOS, HTTP_METHODS, MIN_TC_BY_RISK, MAX_REJECTION_FEEDBACK_IN_PROMPT, STAGE_ID, ALL_STAGES,
-  SELECTABLE_UI_TYPE_TAGS, MIN_TC_PER_STORY_PER_TYPE, maxTcPerStoryPerType,
+  SELECTABLE_UI_TYPE_TAGS, MIN_TC_PER_STORY_PER_TYPE, SURVEY_PROMPT, maxTcPerStoryPerType,
 } from '../constants';
 import { NormalizedFeature, NormalizedStory, OpenAmbiguity } from '../analysis/normalizeAnalysis';
 import { GateResult, integrationTag } from '../analysis/requirementGates';
@@ -31,6 +31,8 @@ export interface StoryPromptInput {
   memoryContext: PromptMemoryContext;
   /** Placeholder names of the test account's credentials, supplied by the environment (e.g. validEmail). */
   credentialNames?: string[];
+  /** The application survey compacted for this story (see buildSurveyLines); none when no survey ran. */
+  surveyLines?: string[];
 }
 
 function section(title: string, lines: string[], emptyText?: string): string {
@@ -153,6 +155,14 @@ function testDataLines({ story, credentialNames = [] }: StoryPromptInput): strin
   ];
 }
 
+/**
+ * The surveyed names for this story under the rules that keep them to step actions. The prompt says "use ONLY this
+ * context", which would make the survey a source of expected results too; the rules say it is not one.
+ */
+function surveySectionLines({ surveyLines = [] }: StoryPromptInput): string[] {
+  return surveyLines.length === 0 ? [] : [...SURVEY_PROMPT.RULES, ...surveyLines];
+}
+
 function memoryLines({ memoryContext }: StoryPromptInput): string[] {
   const rules = (memoryContext.improvementRules || [])
     .filter((rule) => (rule.appliesTo === STAGE_ID || rule.appliesTo === ALL_STAGES) && rule.description)
@@ -183,6 +193,7 @@ export function buildStoryPrompt(input: StoryPromptInput): string {
     section('BUSINESS RULES (tag scenarios that verify them with @br-N)', story.businessRules.map((br) => `- ${br.id}: ${br.text}`), '(none)'),
     section('STATE TRANSITIONS', stateTransitionLines(input)),
     section('TEST DATA — placeholder names for test inputs', testDataLines(input)),
+    section(SURVEY_PROMPT.SECTION_TITLE, surveySectionLines(input)),
     section('ASSUMPTIONS', story.assumptions.map((item) => `- ${item}`)),
     section('OUT OF SCOPE — never test these', story.outOfScope.map((item) => `- ${item}`)),
     section('OPEN AMBIGUITIES — do not assume an answer; skip behaviour that depends on them', ambiguities),

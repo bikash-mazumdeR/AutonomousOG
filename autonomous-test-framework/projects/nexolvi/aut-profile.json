@@ -10,9 +10,18 @@
     "entryPaths": [
       "/login"
     ],
-    "maxDepth": 3,
+    "maxDepth": 6,
     "dynamicIdPatterns": [],
     "executeTestSteps": true,
+    "survey": {
+      "enabled": true,
+      "open": [
+        "Add a lead",
+        "Import",
+        "Filters"
+      ],
+      "openDeclared": true
+    },
     "extraLocators": [
       {
         "name": "passwordVisibilityToggle",

@@ -17,9 +17,15 @@ import { PageContract } from '../rendering/pomRenderer';
 import {
   DiscoveryProvenance, GeneratedTest, StepAssertionMap, ValidationContext, discoveryProvenance, validateGeneratedTest,
 } from '../validation/integrityValidator';
-import { FlowUsage, PreconditionAction } from '../discovery/flowExtractor';
+import { FlowUsage, PreconditionAction, StepNavigation } from '../discovery/flowExtractor';
 import { chunkArray, parseJsonObject } from '../sub-agents/shared/generation-utils';
 import { TraceRecorder, traceLabel } from '../../../core/llm/stagePromptTrace';
+
+/** One gap as the model reported it; the names it gives for what is missing are kept when it gives any. */
+function toMissingItem(raw: any): MissingItem {
+  const names = Array.isArray(raw?.names) ? [...new Set(raw.names.map((name: unknown) => String(name ?? '').trim()).filter(Boolean))] as string[] : [];
+  return { kind: raw?.kind, detail: String(raw?.detail ?? ''), ...(names.length > 0 ? { names } : {}) };
+}
 
 /** Inputs for body generation. */
 export interface BodyGenerationRequest {
@@ -42,6 +48,8 @@ export interface BodyGenerationRequest {
   verifiedStatesByTcKey?: Map<string, Record<number, { state: string; urlPath: string }>>;
   /** UI: the actions discovery performed to establish each test case's precondition (by tcKey). */
   preconditionActionsByTcKey?: Map<string, PreconditionAction[]>;
+  /** UI: the addresses discovery requested to perform each test case's steps, as navigation methods (by tcKey). */
+  navigationsByTcKey?: Map<string, StepNavigation[]>;
   /** Credential environment variables and their values: a body may never contain one of the values as a literal. */
   secrets?: Array<{ name: string; value: string }>;
   /** Records each chunk and its validation attempts for the prompt trace (optional). */
@@ -61,6 +69,8 @@ export interface TestOutcome {
   provenance?: DiscoveryProvenance[];
   /** Statements the final spec runs in beforeEach before this test's body. */
   sharedSetup?: string[];
+  /** The body was carried over from the previous run's spec and validated again, not written by the model. */
+  reused?: boolean;
 }
 
 function flowPayload(usages: FlowUsage[] | undefined): Array<Record<string, unknown>> | undefined {
@@ -112,6 +122,7 @@ export function buildGenerationPayload(
       applicableFlows: flowPayload(req.flowsByTcKey?.get(tc.tcKey)),
       preconditionActions: preconditionPayload(req.preconditionActionsByTcKey?.get(tc.tcKey)),
       verifiedStates: statesPayload(req, tc.tcKey),
+      navigations: req.navigationsByTcKey?.get(tc.tcKey)?.length ? req.navigationsByTcKey.get(tc.tcKey) : undefined,
     })),
     priorReviewFindings: req.priorReviewFindings.length > 0 ? req.priorReviewFindings : undefined,
     validationErrors: validationErrors.length > 0 ? validationErrors : undefined,
@@ -156,7 +167,7 @@ function sanitizeEntry(raw: any): GeneratedTest | null {
     stepAssertions: Array.isArray(raw.stepAssertions)
       ? raw.stepAssertions.map((e: any) => ({ stepIndex: Number(e?.stepIndex), assertions: Array.isArray(e?.assertions) ? e.assertions.map(String) : [] }))
       : undefined,
-    missing: Array.isArray(raw.missing) ? raw.missing.map((m: any) => ({ kind: m?.kind, detail: String(m?.detail ?? '') })) : undefined,
+    missing: Array.isArray(raw.missing) ? raw.missing.map(toMissingItem) : undefined,
   };
 }
 
@@ -184,6 +195,33 @@ function toOutcome(entry: GeneratedTest, attempts: number, provenance: Discovery
   };
 }
 
+/**
+ * What one body is validated against. A body carried over from a previous run is validated with the same context as
+ * one the model has just written.
+ * @param {Omit<BodyGenerationRequest, 'testCases' | 'systemPrompt'>} req
+ * @param {AutomationTestCase} tc
+ * @param {GeneratedTest} [entry] - Missing when the model returned nothing for the test case
+ * @returns {ValidationContext}
+ */
+export function validationContextFor(
+  req: Pick<BodyGenerationRequest, 'mode' | 'contract' | 'renderHarness' | 'flowsByTcKey' | 'verifiedStatesByTcKey' | 'preconditionActionsByTcKey' | 'navigationsByTcKey' | 'secrets' | 'storageKeys'>,
+  tc: AutomationTestCase,
+  entry: GeneratedTest | undefined,
+): ValidationContext {
+  return {
+    mode: req.mode,
+    tc,
+    contract: req.contract,
+    harness: entry?.status === 'GENERATED' && entry.body ? req.renderHarness(tc, entry.body) : '',
+    flows: req.flowsByTcKey?.get(tc.tcKey),
+    verifiedStates: req.verifiedStatesByTcKey?.get(tc.tcKey),
+    preconditionActions: req.preconditionActionsByTcKey?.get(tc.tcKey),
+    navigations: req.navigationsByTcKey?.get(tc.tcKey),
+    secrets: req.secrets,
+    storageKeys: req.storageKeys,
+  };
+}
+
 async function generateChunk(req: BodyGenerationRequest, chunk: AutomationTestCase[], chat: ChatFn): Promise<TestOutcome[]> {
   const outcomes = new Map<string, TestOutcome>();
   let pending = chunk;
@@ -199,18 +237,7 @@ async function generateChunk(req: BodyGenerationRequest, chunk: AutomationTestCa
     feedback = [];
     for (const tc of pending) {
       const entry = entries.get(tc.tcKey);
-      const harness = entry?.status === 'GENERATED' && entry.body ? req.renderHarness(tc, entry.body) : '';
-      const ctx: ValidationContext = {
-        mode: req.mode,
-        tc,
-        contract: req.contract,
-        harness,
-        flows: req.flowsByTcKey?.get(tc.tcKey),
-        verifiedStates: req.verifiedStatesByTcKey?.get(tc.tcKey),
-        preconditionActions: req.preconditionActionsByTcKey?.get(tc.tcKey),
-        secrets: req.secrets,
-        storageKeys: req.storageKeys,
-      };
+      const ctx = validationContextFor(req, tc, entry);
       const errors = entry ? validateGeneratedTest(entry, ctx) : [error || `No entry was returned for ${tc.tcKey}.`];
       if (entry && errors.length === 0) {
         outcomes.set(tc.tcKey, toOutcome(entry, attempt, discoveryProvenance(entry, ctx)));

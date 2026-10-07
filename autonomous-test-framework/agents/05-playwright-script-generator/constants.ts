@@ -92,6 +92,13 @@ export const ACCOUNT_IDENTIFIER_MEMBER = 'accountIdentifierText';
 export const GOTO_OPERATION = 'goto';
 
 /**
+ * Operation that gives a file input its file — Playwright's own method name, so a recorded action renders and is
+ * matched in a test body exactly as it was performed. Its value is a path to a fixture file, relative to the
+ * directory the tests run from.
+ */
+export const UPLOAD_OPERATION = 'setInputFiles';
+
+/**
  * Browser-storage accessors generated tests may call for application state that no locator can observe.
  * A body that uses one gets the helper import; the storage key always comes from the approved test case.
  */
@@ -153,7 +160,17 @@ export const DISCOVERY_SETTINGS = Object.freeze({
    */
   NOTIFICATION_POLL_MS: 200,
   MAX_ELEMENTS_PER_STATE: 150,
+  /**
+   * Page texts kept for one state, on top of its elements. A separate budget: a page with many controls would
+   * otherwise leave no room for the copy a test asserts (a subtitle, a result count, an empty-state line).
+   */
+  MAX_PAGE_TEXTS_PER_STATE: 60,
   MAX_TEXT_LENGTH: 80,
+  /**
+   * Same-shaped siblings from which an element counts as one entry of a repeated structure — a card in a grid, a tile
+   * in a list. Text inside such an entry is record data, which changes with the data and is never page copy.
+   */
+  REPEATED_SIBLINGS_MIN: 4,
   PLANNER_ATTEMPTS: 2,
   /**
    * Times a test case is discovered when discovery is interrupted by something that is not about the test case: the
@@ -205,6 +222,39 @@ export const CONTAINER_ROLES: ReadonlySet<string> = new Set([
   'contentinfo', 'complementary', 'search', 'form', 'region', 'tablist', 'tabpanel', 'toolbar', 'tree', 'grid',
   'table', 'list', 'listbox', 'radiogroup', 'progressbar',
 ]);
+
+/**
+ * The read-only application survey. It may click only the controls the AUT profile lists (discovery.survey.open),
+ * and only when the control has one of these roles: a checkbox or a switch changes state when clicked, so it is
+ * never opened even when listed.
+ */
+export const SURVEY_SETTINGS = Object.freeze({
+  OPENABLE_ROLES: Object.freeze(['button', 'link', 'tab', 'menuitem']) as readonly string[],
+  /** Roles of a control that may declare it opens something (discovery.survey.openDeclared). */
+  DECLARED_OPENER_ROLES: Object.freeze(['button', 'tab']) as readonly string[],
+  /** Declared openers opened on one page: the survey is a look around, not a crawl of every menu. */
+  MAX_DECLARED_PER_PAGE: 8,
+  /**
+   * A control named for something that changes data or ends the session is never opened on the strength of its
+   * markup alone, whatever it declares. It can still be listed by name in the profile by someone who knows it is safe.
+   */
+  NEVER_OPEN_UNLISTED: /\b(?:delete|remove|discard|destroy|erase|clear|reset|sign\s?out|log\s?out|logout|pay|purchase|buy|submit|send|confirm|approve|reject|assign|save|import|export|upload)\b/i,
+  /** Key that closes what a listed control opened. */
+  CLOSE_KEY: 'Escape',
+  /** Roles whose name is a form field. */
+  FIELD_ROLES: Object.freeze(['textbox', 'searchbox', 'spinbutton', 'combobox', 'checkbox', 'radio', 'switch', 'listbox', 'slider']) as readonly string[],
+  /** Tags that are a form field whatever their role. */
+  FIELD_TAGS: Object.freeze(['input', 'textarea', 'select']) as readonly string[],
+  /** Roles that group content and name no control a step could act on. */
+  IGNORED_ROLES: Object.freeze(['dialog', 'alertdialog', 'menu', 'menubar', 'navigation', 'main', 'banner', 'contentinfo',
+    'complementary', 'search', 'form', 'region', 'tablist', 'tabpanel', 'toolbar', 'tree', 'grid', 'table', 'list',
+    'listbox', 'radiogroup', 'progressbar', 'row', 'rowgroup', 'group', 'presentation', 'none']) as readonly string[],
+  /**
+   * Roles that name an action or a place rather than a record, kept wherever they sit. Every other named element is
+   * left out when it is one entry of a repeated structure, where its name is a record's content.
+   */
+  STRUCTURAL_ROLES: Object.freeze(['button', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'columnheader']) as readonly string[],
+});
 
 /** Verified flows: a run of at least MIN_ACTIONS actions that at least MIN_USERS test cases performed identically. */
 export const FLOW_SETTINGS = Object.freeze({

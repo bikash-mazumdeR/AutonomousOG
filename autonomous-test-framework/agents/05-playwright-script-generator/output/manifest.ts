@@ -20,7 +20,8 @@ export interface ManifestScope {
   sourceReviewId: string | null;
   /** Root-relative POSIX paths. */
   files: string[];
-  testCases: Array<{ tcKey: string; status: string; file?: string }>;
+  /** `fingerprint` identifies the test case content and prompt the test was generated from (see testCaseFingerprint). */
+  testCases: Array<{ tcKey: string; status: string; file?: string; fingerprint?: string }>;
   /** The prompts the files were generated with, per mode (skill version and fingerprint). */
   prompts?: Record<string, { skillVersion: string | null; fingerprint: string }>;
 }

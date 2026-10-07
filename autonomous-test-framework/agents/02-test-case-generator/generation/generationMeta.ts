@@ -21,6 +21,8 @@ export interface GenerationMetaInput {
   memoryContext: PromptMemoryContext;
   outcomes: StoryGenerationOutcome[];
   modelsUsed: string[];
+  /** Fingerprint of the application survey the generation used, when one ran. */
+  surveyFingerprint?: string;
 }
 
 const FINGERPRINT_LENGTH = 12;
@@ -31,6 +33,7 @@ const CHANGE_LABELS: ReadonlyArray<[keyof GenerationMeta, string]> = Object.free
   ['analysisFingerprint', 'Agent 01 analysis'],
   ['excludedTypes', 'skip options'],
   ['promptFingerprint', 'skill/learnings/memory'],
+  ['surveyFingerprint', 'application survey'],
   ['modelsUsed', 'LLM model'],
 ]);
 
@@ -61,6 +64,7 @@ export function buildGenerationMeta(input: GenerationMetaInput): GenerationMeta 
     storyCount: input.outcomes.length,
     modelsUsed: [...input.modelsUsed].sort(),
     attemptsByStory: Object.fromEntries(input.outcomes.map((outcome) => [`${outcome.feature.id}/${outcome.story.id}`, outcome.attempts])),
+    ...(input.surveyFingerprint ? { surveyFingerprint: input.surveyFingerprint } : {}),
   };
 }
 

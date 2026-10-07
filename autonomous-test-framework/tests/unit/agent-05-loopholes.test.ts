@@ -185,4 +185,13 @@ describe('Agent 05 validator — NEEDS_CONTEXT claims the input contradicts', ()
     expect(errorsOf(needs('SLA', 'no response-time target'))).toMatch(/cannot be reported for a UI test case/);
     expect(errorsOf(needs('LOCATOR', 'Step 7 names an element the contract lacks'))).toMatch(/refers to step 7/);
   });
+
+  it('keeps the names of what is missing only when they are the test case\'s own wording', () => {
+    const named = (names: string[]): GeneratedTest => ({
+      tcKey: 'TC-001', status: 'NEEDS_CONTEXT', missing: [{ kind: 'LOCATOR', detail: 'Step 1: no member for the form', names }],
+    });
+    // "sign-in form" is how step 1 writes it; a paraphrase could not be looked up and is sent back.
+    expect(validate(named(['sign-in form']))).toEqual([]);
+    expect(errorsOf(named(['login panel']))).toMatch(/missing\[0\]\.names: "login panel" is not written in TC-001/);
+  });
 });

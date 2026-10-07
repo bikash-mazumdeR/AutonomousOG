@@ -12,6 +12,9 @@ import { evaluateApiGate, evaluatePerformanceGate } from '../analysis/requiremen
 import { NormalizedFeature, NormalizedStory, OpenAmbiguity } from '../analysis/normalizeAnalysis';
 import { StoryScenarios } from '../builders/testCaseBuilder';
 import { KnownSecret } from '../../../core/aut/knownSecrets';
+import { ApplicationSurvey } from '../../../core/types';
+import { surveyNames } from '../../../core/aut/applicationSurvey';
+import { buildSurveyLines } from '../analysis/surveyContext';
 
 /** Chat message in the LLMClient format. */
 export interface ChatMessage {
@@ -43,6 +46,8 @@ export interface StoryGenerationRequest {
   credentialNames?: string[];
   /** Secret values the AUT profile names; scenarios containing one are rejected. */
   secrets?: KnownSecret[];
+  /** The application survey, when one ran: its names may be used in step actions, never in expected results. */
+  survey?: ApplicationSurvey | null;
 }
 
 /** What one generate → validate round produced (diagnostic; recorded in the prompt trace). */
@@ -140,9 +145,14 @@ export async function generateStoryScenarios(request: StoryGenerationRequest, ch
     excludedTypeTags: request.excludedTypeTags,
     credentialNames: request.credentialNames || [],
     secrets: request.secrets || [],
+    ...(request.survey ? { surveyNames: surveyNames(request.survey) } : {}),
   };
   const userPrompt = buildStoryPrompt({
-    ...ctx, openAmbiguities: request.openAmbiguities, stateTransitions: request.stateTransitions, memoryContext: request.memoryContext,
+    ...ctx,
+    openAmbiguities: request.openAmbiguities,
+    stateTransitions: request.stateTransitions,
+    memoryContext: request.memoryContext,
+    ...(request.survey ? { surveyLines: buildSurveyLines(request.survey, story) } : {}),
   });
   const messages: ChatMessage[] = [{ role: 'system', content: request.systemPrompt }, { role: 'user', content: userPrompt }];
 

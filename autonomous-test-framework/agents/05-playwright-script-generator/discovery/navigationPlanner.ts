@@ -7,14 +7,22 @@
 
 import { AutomationTestCase } from '../contracts/automationTestCase';
 import { MissingItem } from '../../../core/readiness/readinessTypes';
-import { GOTO_OPERATION } from '../constants';
+import { GOTO_OPERATION, UPLOAD_OPERATION } from '../constants';
 import { PageState, overlayLabel } from './pageMap';
+import { BoundAddress } from './boundAddresses';
 import { KnownSecret, secretsIn } from '../../../core/aut/knownSecrets';
 
 /** Operations on the page itself; they take no element. */
 export const PAGE_OPERATIONS: readonly string[] = Object.freeze(['reload', 'goBack', 'goForward']);
-/** Operations on an element. `hover` and `dblclick` reveal what a pointer does — a menu that opens on hover, a row that opens on double click. */
-export const ELEMENT_OPERATIONS: readonly string[] = Object.freeze(['fill', 'click', 'dblclick', 'hover', 'check', 'uncheck', 'selectOption', 'press']);
+/**
+ * Operations on an element. `hover` and `dblclick` reveal what a pointer does — a menu that opens on hover, a row
+ * that opens on double click. The upload operation gives a file input the file a step says the user uploads.
+ */
+export const ELEMENT_OPERATIONS: readonly string[] = Object.freeze(['fill', 'click', 'dblclick', 'hover', 'check', 'uncheck', 'selectOption', 'press', UPLOAD_OPERATION]);
+/** Operations that cannot be performed without a value. */
+const VALUE_OPERATIONS: readonly string[] = Object.freeze(['fill', 'selectOption', 'press', UPLOAD_OPERATION]);
+/** `inputType` of the only element the upload operation applies to. */
+const FILE_INPUT_TYPE = 'file';
 export const PLAN_OPERATIONS: readonly string[] = Object.freeze([...ELEMENT_OPERATIONS, ...PAGE_OPERATIONS, GOTO_OPERATION]);
 const STOP_REASONS = ['COMPLETE', 'NEEDS_NEW_STATE', 'NOT_ACHIEVABLE'];
 
@@ -51,6 +59,18 @@ function stepText(step: AutomationTestCase['steps'][number] | undefined): string
   return step ? [step.action, step.testData, ...step.expected].join('\n') : '';
 }
 
+/** Locator strategies whose argument is the text the element shows. */
+const TEXT_STRATEGIES: readonly string[] = Object.freeze(['text', 'textContains']);
+
+/** Each address token with the known state at its address, `null` when discovery has no state there. */
+function statesOfAddresses(addresses: BoundAddress[], knownStates: PageState[]): Array<{ binding: string; urlPath: string; state: string | null }> {
+  return addresses.map((address) => ({
+    binding: address.token,
+    urlPath: address.urlPath,
+    state: knownStates.find((state) => !state.overlay && state.urlPath === address.urlPath)?.name ?? null,
+  }));
+}
+
 /**
  * Builds the planner user message.
  * @param {AutomationTestCase} tc
@@ -58,6 +78,7 @@ function stepText(step: AutomationTestCase['steps'][number] | undefined): string
  * @param {PageState} currentState
  * @param {number} fromStep
  * @param {PlannedAction[]} [executedActions] - Actions already performed in this browser session, in order
+ * @param {BoundAddress[]} [addresses] - Tokens of this test case whose value is an address of the application
  * @returns {string}
  */
 export function buildPlannerRequest(
@@ -66,8 +87,12 @@ export function buildPlannerRequest(
   currentState: PageState,
   fromStep: number,
   executedActions: PlannedAction[] = [],
+  addresses: BoundAddress[] = [],
 ): string {
+  // The planner never sees a bound value, so it is told which known state each address token leads to
+  const addressStates = statesOfAddresses(addresses, knownStates);
   return JSON.stringify({
+    ...(addressStates.length > 0 ? { addresses: addressStates } : {}),
     testCase: {
       tcKey: tc.tcKey,
       title: tc.title,
@@ -82,8 +107,9 @@ export function buildPlannerRequest(
       name: currentState.name,
       urlPath: currentState.urlPath,
       overlay: overlayLabel(currentState.overlay),
+      // An element located by its text has no role or accessible name; the text is what tells the planner what it is
       elements: currentState.elements.map((e) => ({
-        name: e.name, role: e.role, accessibleName: e.accessibleName, inputType: e.inputType,
+        name: e.name, role: e.role, accessibleName: e.accessibleName, inputType: e.inputType, text: TEXT_STRATEGIES.includes(e.strategy) ? e.args[0] : undefined,
       })),
     },
     knownStates: knownStates.map((state) => ({ name: state.name, urlPath: state.urlPath, overlay: overlayLabel(state.overlay) })),
@@ -121,7 +147,14 @@ function validateAction(action: any, index: number, currentState: PageState, tc:
   const isGoto = action?.op === GOTO_OPERATION;
   if (isPageOp && action?.element !== undefined) errors.push(`${label}.element must be omitted for page operation "${action.op}"`);
   if (isGoto) errors.push(...validateGoto(action, label, knownStates));
-  if (!isPageOp && !isGoto && !currentState.elements.some((e) => e.name === action?.element)) errors.push(`${label}.element "${action?.element}" is not in currentState.elements`);
+  const element = currentState.elements.find((e) => e.name === action?.element);
+  if (!isPageOp && !isGoto && !element) errors.push(`${label}.element "${action?.element}" is not in currentState.elements`);
+  const isUpload = action?.op === UPLOAD_OPERATION;
+  if (element && isUpload !== (element.inputType === FILE_INPUT_TYPE)) {
+    errors.push(isUpload
+      ? `${label}.element "${element.name}" is not a file input; "${UPLOAD_OPERATION}" applies only to an element whose inputType is "${FILE_INPUT_TYPE}"`
+      : `${label}.element "${element.name}" is a file input, which is usually hidden; give it its file with "${UPLOAD_OPERATION}" and the value the step binds`);
+  }
   if (!PLAN_OPERATIONS.includes(action?.op)) errors.push(`${label}.op must be one of ${PLAN_OPERATIONS.join(', ')}`);
   const value = action?.value;
   if (value?.binding !== undefined && !(step?.data || []).some((b) => b.token === value.binding)) {
@@ -135,7 +168,7 @@ function validateAction(action: any, index: number, currentState: PageState, tc:
   } else if (value?.literal !== undefined && step && !stepText(step).includes(String(value.literal))) {
     errors.push(`${label}.value.literal "${value.literal}" does not appear in step ${step.index}; attribute each action to the step that describes it`);
   }
-  if (['fill', 'selectOption', 'press'].includes(action?.op) && value?.binding === undefined && value?.literal === undefined) {
+  if (VALUE_OPERATIONS.includes(action?.op) && value?.binding === undefined && value?.literal === undefined) {
     errors.push(`${label} (${action?.op}) requires a value`);
   }
   return errors;
@@ -145,15 +178,23 @@ function validateAction(action: any, index: number, currentState: PageState, tc:
  * The steps a plan claims to have covered: from `fromStep` up to the last step (COMPLETE) or the step before
  * `nextStep`. A covered navigation step must have been performed by a navigation action.
  */
-function navigationStepErrors(raw: any, tc: AutomationTestCase, fromStep: number | undefined): string[] {
+function navigationStepErrors(raw: any, tc: AutomationTestCase, fromStep: number | undefined, addressStates: Array<{ binding: string; state: string | null }>): string[] {
   if (fromStep === undefined || !Array.isArray(raw?.actions)) return [];
   const last = Math.max(...tc.steps.map((step) => step.index));
   const lastCovered = raw.stopReason === 'COMPLETE' ? last : Number(raw.nextStep) - 1;
   return tc.steps
     .filter((step) => step.index >= fromStep && step.index <= lastCovered && NAVIGATION_STEP.test(step.action))
     .filter((step) => !raw.actions.some((action: any) => Number(action?.stepIndex) === step.index && NAVIGATION_OPERATIONS.includes(action?.op)))
-    .map((step) => `step ${step.index} says the user navigates to an address; perform it with "${GOTO_OPERATION}" to the known state at that address `
-      + '(or a page operation) — being there already does not perform the step. If no known state has that address, stop with NOT_ACHIEVABLE.');
+    .map((step) => {
+      // When the step names an address whose state is known, the rejection spells the action out: each navigation
+      // step needs its own, and a plan that covers two of them with one is otherwise rejected the same way twice.
+      const known = addressStates.find((address) => address.state && step.action.includes(address.binding));
+      return known
+        ? `step ${step.index} says the user navigates to ${known.binding}; perform it with { "stepIndex": ${step.index}, "op": "${GOTO_OPERATION}", `
+          + `"state": "${known.state}" } — being there already does not perform the step, and every step that navigates needs its own action.`
+        : `step ${step.index} says the user navigates to an address; perform it with "${GOTO_OPERATION}" to the known state at that address `
+          + '(or a page operation) — being there already does not perform the step. If no known state has that address, stop with NOT_ACHIEVABLE.';
+    });
 }
 
 /**
@@ -164,6 +205,7 @@ function navigationStepErrors(raw: any, tc: AutomationTestCase, fromStep: number
  * @param {PageState[]} [knownStates] - States a `goto` action may request
  * @param {number} [fromStep] - First step the plan covers; a covered navigation step must be performed by a navigation action
  * @param {KnownSecret[]} [secrets] - Secret values no literal may hold
+ * @param {BoundAddress[]} [addresses] - Tokens of this test case whose value is an address of the application
  * @returns {{ plan?: NavigationPlan, errors: string[] }}
  */
 export function validateNavigationPlan(
@@ -173,13 +215,14 @@ export function validateNavigationPlan(
   knownStates: PageState[] = [],
   fromStep?: number,
   secrets: KnownSecret[] = [],
+  addresses: BoundAddress[] = [],
 ): { plan?: NavigationPlan; errors: string[] } {
   const errors: string[] = [];
   if (!raw || !Array.isArray(raw.actions)) errors.push('actions must be an array');
   if (!STOP_REASONS.includes(raw?.stopReason)) errors.push(`stopReason must be one of ${STOP_REASONS.join(', ')}`);
   if (raw?.stopReason === 'NEEDS_NEW_STATE' && !Number.isInteger(raw?.nextStep)) errors.push('nextStep is required when stopReason is NEEDS_NEW_STATE');
   (raw?.actions || []).forEach((action: any, idx: number) => errors.push(...validateAction(action, idx, currentState, tc, knownStates, secrets)));
-  if (STOP_REASONS.includes(raw?.stopReason)) errors.push(...navigationStepErrors(raw, tc, fromStep));
+  if (STOP_REASONS.includes(raw?.stopReason)) errors.push(...navigationStepErrors(raw, tc, fromStep, statesOfAddresses(addresses, knownStates)));
   if (errors.length > 0) return { errors };
   return {
     errors,

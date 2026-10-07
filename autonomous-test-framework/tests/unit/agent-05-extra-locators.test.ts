@@ -54,6 +54,9 @@ describe('Page map and page object — css locators', () => {
   it('renders a role element with or without its accessible name', () => {
     expect(locatorExpression({ strategy: 'role', args: ['menuitem', 'Logout'] })).toBe('this.page.getByRole("menuitem", { name: "Logout", exact: true })');
     expect(locatorExpression({ strategy: 'role', args: ['alertdialog'] })).toBe('this.page.getByRole("alertdialog")');
+    // Text that shares its element with other content is matched as part of that element's text.
+    expect(locatorExpression({ strategy: 'textContains', args: ['Manage your items.'] })).toBe('this.page.getByText("Manage your items.")');
+    expect(locatorExpression({ strategy: 'text', args: ['31 items'] })).toBe('this.page.getByText("31 items", { exact: true })');
   });
 
   it('keeps a css element captured only in a later visit of the same state', () => {

@@ -160,3 +160,52 @@ export const SKIP_OPTIONS: Readonly<Record<string, string>> = Object.freeze({
   'skip-api': 'api',
   'skip-perf': 'performance',
 });
+
+/** Run option that turns the application survey off for one run (--no-survey). */
+export const NO_SURVEY_OPTION = 'no-survey';
+
+/** How the application survey is presented to the model. */
+export const SURVEY_PROMPT = Object.freeze({
+  /** Hard cap on the survey lines sent with one story; the least relevant names are dropped first. */
+  MAX_LINES: 120,
+  /** Marker of the skill lines that apply only with a survey: `<!-- type:survey -->` (see prompts/systemPrompt.ts). */
+  SKILL_MARKER: 'survey',
+  SECTION_TITLE: 'APPLICATION SURVEY — names the running application shows; for step ACTIONS only',
+  RULES: Object.freeze([
+    'Rule 1: in a Given/When ACTION, name a control exactly as it is listed here, in double quotes.',
+    'Rule 2: NEVER take the wording of a Then expected result from this survey. Expected results come only from the '
+      + 'acceptance criteria and business rules above, in their wording.',
+    'Rule 3: when a criterion names something this survey does not list, write the step as the requirement states it. '
+      + 'The survey shows only the pages it opened; a name missing here is not proof that it does not exist.',
+  ]) as readonly string[],
+});
+
+/**
+ * Shortest quoted text that counts as wording taken from the survey when it turns up in an expected result. Shorter
+ * text ("OK", "No") occurs inside too many names to say where it came from.
+ */
+export const MIN_SURVEY_WORDING_LENGTH = 4;
+
+/** How the names a requirement quotes are compared with the surveyed pages. */
+export const DIFFERENCE_MATCH = Object.freeze({
+  /** Least share of words (shared / all distinct) for a surveyed name to be offered as the closest match. */
+  CLOSEST_MIN_OVERLAP: 0.33,
+  /** A quoted text longer than this is a sentence — a message or a description — not the name of a control. */
+  MAX_NAME_WORDS: 6,
+  MAX_NAME_LENGTH: 60,
+});
+
+/** Limits of the answers the application survey may suggest for an open question (analysis/surveyAnswers.ts). */
+export const SURVEY_SUGGESTION = Object.freeze({
+  /**
+   * Kinds of question the survey can speak to: what something is called and where it is. Never an expected result,
+   * a data value or a credential — what should happen is the requirement's to say. Questions about a state or a
+   * precondition are left out too: they quote the names of discovered states, not names a page shows.
+   */
+  KINDS: Object.freeze(['LOCATOR', 'ELEMENT_IDENTIFICATION']) as readonly string[],
+  MAX_NAME_LENGTH: 60,
+  MAX_NAME_WORDS: 6,
+  /** Names looked up for one question, and places listed for one name. */
+  MAX_NAMES: 4,
+  MAX_PLACES: 3,
+});

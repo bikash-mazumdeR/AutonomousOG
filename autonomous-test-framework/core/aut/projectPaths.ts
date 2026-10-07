@@ -19,6 +19,8 @@ export const ACTIVE_PROJECT_FILE = path.join(PROJECT_TESTS_ROOT, '.active-projec
 export const FRAMEWORK_BASE_PAGE = path.join(FRAMEWORK_ROOT, 'tests', 'pages', 'BasePage.ts');
 export const FRAMEWORK_ENV_HELPER = path.join(FRAMEWORK_ROOT, 'tests', 'helpers', 'env.ts');
 export const FRAMEWORK_STORAGE_HELPER = path.join(FRAMEWORK_ROOT, 'tests', 'helpers', 'storage.ts');
+/** Helper that makes fixture file paths independent of the directory a test run starts from. */
+export const FRAMEWORK_FIXTURE_FILES_HELPER = path.join(FRAMEWORK_ROOT, 'tests', 'helpers', 'fixtureFiles.ts');
 
 /** Resolved paths for one project. */
 export interface ProjectPaths {
@@ -31,6 +33,8 @@ export interface ProjectPaths {
   specsDir: string;
   pagesDir: string;
   pageMapsDir: string;
+  /** Application surveys Agent 02 captured, one file per requirement. */
+  surveyDir: string;
   fixturesDir: string;
   fixtureFile: string;
   k6Dir: string;
@@ -67,6 +71,7 @@ export function projectPaths(projectId: string): ProjectPaths {
     specsDir: path.join(testsRoot, 'specs'),
     pagesDir: path.join(testsRoot, 'pages'),
     pageMapsDir: path.join(testsRoot, 'page-maps'),
+    surveyDir: path.join(testsRoot, 'survey'),
     fixturesDir: path.join(testsRoot, 'fixtures'),
     fixtureFile: path.join(testsRoot, 'fixtures', 'test-data.json'),
     k6Dir: path.join(testsRoot, 'k6'),

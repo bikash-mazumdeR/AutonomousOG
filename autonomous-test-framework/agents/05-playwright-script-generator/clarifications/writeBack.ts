@@ -60,7 +60,9 @@ function raiseGap(store: ClarificationStore, result: AutomationTestCaseResult, g
     // Project-wide questions are kept apart by subject (e.g. one question per missing browser)
     subject: environment || aboutLine ? item.subject : undefined,
     question: questionFor(item),
-    context: { detail: item.detail, tcKey: result.tcKey, ...(aboutLine ? { subject: item.subject } : {}) },
+    context: {
+      detail: item.detail, tcKey: result.tcKey, ...(aboutLine ? { subject: item.subject } : {}), ...(item.names?.length ? { names: item.names } : {}),
+    },
   });
   Object.assign(gap, { owningStage, clarificationId: clarification.id });
   return { clarification, environment };
@@ -72,9 +74,15 @@ function raiseGap(store: ClarificationStore, result: AutomationTestCaseResult, g
  * @param {ClarificationStore} store
  * @param {AutomationTestCaseResult[]} results - Agent 05 outcomes (annotated in place)
  * @param {AutomationTestCase[]} testCases
+ * @param {{ scoped?: boolean }} [options] - scoped: the run executed only some test cases against the application
  * @returns {WriteBackSummary}
  */
-export function writeBackClarifications(store: ClarificationStore, results: AutomationTestCaseResult[], testCases: AutomationTestCase[]): WriteBackSummary {
+export function writeBackClarifications(
+  store: ClarificationStore,
+  results: AutomationTestCaseResult[],
+  testCases: AutomationTestCase[],
+  options: { scoped?: boolean } = {},
+): WriteBackSummary {
   const byKey = new Map(testCases.map((tc) => [tc.tcKey, tc]));
   const raised = new Set<string>();
   const environment = new Set<string>();
@@ -95,6 +103,8 @@ export function writeBackClarifications(store: ClarificationStore, results: Auto
     }
     resolved += store.resolveMissing({ sourceStage: STAGE_ID, tcKey: result.tcKey, firingKeys });
   }
+  // A scoped run did not try the other test cases against the application, so it cannot tell their interruptions are over
+  if (options.scoped) return { raised: raised.size, environment: environment.size, resolved };
   // An interruption is over as soon as a run is not interrupted; nobody has to answer it
   resolved += store.resolveRule({ sourceStage: STAGE_ID, ruleId: READINESS_RULE.DISCOVERY_INTERRUPTED, firingKeys: interruptions });
   return { raised: raised.size, environment: environment.size, resolved };

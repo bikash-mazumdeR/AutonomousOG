@@ -1,0 +1,36 @@
+{
+  "capturedAt": "2026-01-01T00:00:00.000Z",
+  "baseOrigin": "http://127.0.0.1",
+  "pages": [
+    {
+      "urlPath": "/tasks",
+      "headings": ["Tasks"],
+      "controls": [
+        { "role": "link", "name": "Dashboard" },
+        { "role": "button", "name": "New Task" },
+        { "role": "button", "name": "Card view" },
+        { "role": "button", "name": "List view" },
+        { "role": "columnheader", "name": "Owner" }
+      ],
+      "fields": [{ "name": "Search tasks", "kind": "search" }],
+      "texts": ["Plan and track the work of your team."]
+    },
+    {
+      "urlPath": "/tasks",
+      "overlay": { "role": "dialog", "name": "Create task" },
+      "openedBy": "New Task",
+      "headings": ["Create task"],
+      "controls": [
+        { "role": "button", "name": "Save" },
+        { "role": "button", "name": "Cancel" }
+      ],
+      "fields": [
+        { "name": "Title", "kind": "text" },
+        { "name": "Deadline", "kind": "date" }
+      ],
+      "texts": []
+    }
+  ],
+  "notOpened": [],
+  "fingerprint": "frozen-eval-01"
+}

@@ -81,6 +81,36 @@ describe('navigation planner page operations', () => {
     expect(validateNavigationPlan({ actions: [], stopReason: 'COMPLETE' }, state, givenTc, known, 1).errors).toEqual([]);
   });
 
+  it('spells out the goto when a skipped navigation step names an address whose state is known', () => {
+    const step = { index: 1, keyword: 'Given', action: 'the user navigates to {{reportsUrl}}', testData: '', expected: [], data: [{ token: '{{reportsUrl}}', fixtureKey: 'reportsUrl' }] };
+    const navTc: any = { ...tc, steps: [{ ...step, index: 0 }, step] };
+    const known: any[] = [state, { name: 'reports', urlPath: '/reports', elements: [] }];
+    const addresses = [{ token: '{{reportsUrl}}', urlPath: '/reports' }];
+    // One goto attributed to step 1 does not perform the precondition: the rejection names the missing action.
+    const result = validateNavigationPlan({ actions: [{ stepIndex: 1, op: 'goto', state: 'reports' }], stopReason: 'COMPLETE' }, state, navTc, known, 0, [], addresses);
+    expect(result.errors).toEqual([expect.stringContaining('perform it with { "stepIndex": 0, "op": "goto", "state": "reports" }')]);
+    const request = JSON.parse(buildPlannerRequest(navTc, known, state, 0, [], addresses));
+    expect(request.addresses).toEqual([{ binding: '{{reportsUrl}}', urlPath: '/reports', state: 'reports' }]);
+  });
+
+  it('accepts an upload only on a file input, with a value, and rejects any other operation on one', () => {
+    const uploadTc: any = { ...tc, steps: [tc.steps[0], { index: 2, keyword: 'When', action: 'the user uploads {{itemsFile}}', testData: '', expected: [], data: [{ token: '{{itemsFile}}', fixtureKey: 'itemsFile' }] }] };
+    const uploadState: any = { ...state, elements: [...state.elements, { name: 'fileInput', strategy: 'css', args: ['input[type="file"]'], inputType: 'file' }] };
+    const plan = (action: any) => validateNavigationPlan({ actions: [{ stepIndex: 2, ...action }], stopReason: 'COMPLETE' }, uploadState, uploadTc);
+    expect(plan({ element: 'fileInput', op: 'setInputFiles', value: { binding: '{{itemsFile}}' } }).errors).toEqual([]);
+    expect(plan({ element: 'fileInput', op: 'setInputFiles' }).errors).toEqual([expect.stringContaining('(setInputFiles) requires a value')]);
+    expect(plan({ element: 'submitButton', op: 'setInputFiles', value: { binding: '{{itemsFile}}' } }).errors).toEqual([expect.stringContaining('is not a file input')]);
+    expect(plan({ element: 'fileInput', op: 'click' }).errors).toEqual([expect.stringContaining('give it its file with "setInputFiles"')]);
+  });
+
+  it('shows the planner the text of an element that is located by its text', () => {
+    const textState: any = { ...state, elements: [...state.elements, { name: 'qaRecordOneText', strategy: 'text', args: ['QA Record One'], tag: 'b' }] };
+    const request = JSON.parse(buildPlannerRequest(tc, [textState], textState, 1));
+    expect(request.currentState.elements).toEqual([
+      { name: 'submitButton', role: 'button', accessibleName: 'Submit' }, { name: 'qaRecordOneText', text: 'QA Record One' },
+    ]);
+  });
+
   it('tells the planner which actions were already executed', () => {
     const request = JSON.parse(buildPlannerRequest(tc, [state], state, 2, [{ stepIndex: 1, element: 'submitButton', op: 'click' }]));
     expect(request.executedActions).toEqual([{ stepIndex: 1, element: 'submitButton', op: 'click' }]);

@@ -14,8 +14,10 @@ import * as path from 'path';
  * `css` is used only for locators the AUT profile declares (discovery.extraLocators), never inferred.
  * `env` takes `[ENV_VAR]`: the element whose text equals that environment variable's value — the account identifier
  * discovery signed in with. The page map, page object and tests hold the variable's name only, never its value.
+ * `text` matches an element's whole text; `textContains` matches the element whose text contains the argument, for
+ * copy that shares its element with other content ("31 items · Manage your items." holds "Manage your items.").
  */
-export type LocatorStrategy = 'testId' | 'role' | 'label' | 'placeholder' | 'text' | 'id' | 'css' | 'env';
+export type LocatorStrategy = 'testId' | 'role' | 'label' | 'placeholder' | 'text' | 'textContains' | 'id' | 'css' | 'env';
 
 /** A verified element (its locator resolved to exactly one element when discovered). */
 export interface PageElement {

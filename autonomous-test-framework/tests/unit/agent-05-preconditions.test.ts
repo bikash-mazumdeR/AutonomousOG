@@ -174,6 +174,17 @@ describe('Agent 05 validator — precondition actions and credential values', ()
     expect(check(`await featurePage.openStart();\n${assertion}`)).toEqual([expect.stringContaining('featurePage.visitStart(). The body does not perform them.')]);
   });
 
+  it('requires a step discovery performed by requesting an address to call that navigation method', () => {
+    const gotoContract: PageContract = { ...contract, members: [...contract.members, { name: 'visitStart', kind: 'method', state: 'start', description: 'direct' }] };
+    const check = (body: string) => validateGeneratedTest(entry(body), {
+      mode: 'UI', tc, contract: gotoContract, harness: harness(body), navigations: [{ stepIndex: 1, member: 'visitStart' }],
+    });
+    expect(check(`await featurePage.openStart();\nawait featurePage.visitStart();\n${assertion}`)).toEqual([]);
+    // Reaching the page by a click, or not at all, is not what discovery verified.
+    expect(check(`await featurePage.openStart();\nawait featurePage.bButton.click();\n${assertion}`)).toEqual([expect.stringContaining('Step 1: discovery performed this step by requesting an address — call await <fixture>.visitStart()')]);
+    expect(check(`await featurePage.openStart();\n${assertion}`)).toEqual([expect.stringContaining('visitStart()')]);
+  });
+
   it('accepts a body that performs the precondition actions in order before step 1', () => {
     expect(validate(`await featurePage.openStart();\n${logout}\n${assertion}`)).toEqual([]);
   });

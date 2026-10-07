@@ -53,6 +53,7 @@ function outputPaths(): ProjectPaths {
     specsDir: path.join(OUT, 'specs'),
     pagesDir: path.join(OUT, 'pages'),
     pageMapsDir: path.join(OUT, 'page-maps'),
+    surveyDir: path.join(OUT, 'survey'),
     fixturesDir: path.join(OUT, 'fixtures'),
     fixtureFile: path.join(OUT, 'fixtures', 'test-data.json'),
     k6Dir: path.join(OUT, 'k6'),

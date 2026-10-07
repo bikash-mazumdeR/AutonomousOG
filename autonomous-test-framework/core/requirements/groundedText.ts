@@ -25,6 +25,18 @@ export function normalizeForMatch(text: string): string {
 }
 
 /**
+ * The quoted texts of a statement, in the order its quote styles are read: the wording it presents as literal — a
+ * control's name, a heading, a message.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function quotedTexts(text: string): string[] {
+  const quoted = new Set<string>();
+  for (const pattern of QUOTED) for (const match of String(text || '').matchAll(pattern)) quoted.add(match[1].trim());
+  return [...quoted].filter((claim) => claim && !PLACEHOLDER_TOKEN.test(claim));
+}
+
+/**
  * Concrete claims in a statement: quoted text, URLs and numbers of two or more digits (or with a decimal part).
  * A single digit is left out: "one character" is legitimately restated as "1 character".
  * @param {string} text
@@ -38,6 +50,19 @@ export function concreteClaims(text: string): string[] {
   const withoutUrls = text.replace(URL, ' ');
   for (const match of withoutUrls.matchAll(NUMBER)) claims.add(match[0]);
   return [...claims].filter((claim) => claim && !PLACEHOLDER_TOKEN.test(claim));
+}
+
+/** Joins names so that no quoted text can match across two of them once the result is normalised. */
+const NAME_SEPARATOR = ' ¦ ';
+
+/**
+ * A list of names as one normalised text to look quoted wording up in. Each name stays apart from its neighbours,
+ * so wording is found only inside a single name.
+ * @param {string[]} names
+ * @returns {string}
+ */
+export function namesAsSource(names: string[]): string {
+  return normalizeForMatch(`${NAME_SEPARATOR}${names.join(NAME_SEPARATOR)}${NAME_SEPARATOR}`);
 }
 
 /**

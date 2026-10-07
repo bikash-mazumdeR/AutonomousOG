@@ -6,8 +6,10 @@
  */
 
 import {
-  concreteClaims, isGroundedClaim, numbersIn,
+  concreteClaims, isGroundedClaim, namesAsSource, normalizeForMatch, numbersIn, quotedTexts,
 } from '../../core/requirements/groundedText';
+import { ApplicationSurvey } from '../../core/types';
+import { surveyNames } from '../../core/aut/applicationSurvey';
 
 /** One eval case: a frozen Agent 01 analysis and what a correct generation from it must (and must not) contain. */
 export interface EvalCase {
@@ -23,6 +25,11 @@ export interface EvalCase {
   secrets?: Record<string, string>;
   /** Test types excluded for the run, e.g. ["edge"] (the --skip-* options). */
   excludedTypes?: string[];
+  /**
+   * Path to a frozen application survey JSON, relative to the case file. Generation receives it as the stage would
+   * receive a live one, so the eval never opens a browser.
+   */
+  survey?: string;
   expect: {
     /** Placeholder names the test cases must use (extracted test data or credentials). */
     mustUsePlaceholders?: string[];
@@ -30,6 +37,8 @@ export interface EvalCase {
     forbidden?: string[];
     /** Least number of test cases of a type, e.g. { "API": 1 }. */
     minByType?: Record<string, number>;
+    /** Differences between the analysis and the frozen survey that the generation must report. */
+    differences?: Array<{ criterionRef: string; requirementText: string }>;
   };
 }
 
@@ -53,6 +62,10 @@ export interface CaseScore {
   attempts: number[];
   /** Overlap of test case titles between repeated runs (1 = identical); undefined for a single run. */
   stability?: number;
+  /** Expected results quoting wording that only the application survey shows; scored for a case with a survey. */
+  expectedFromSurvey?: string[];
+  /** Seeded differences the case declares, and those the generation did not report. */
+  differences?: { expected: number; missed: string[] };
 }
 
 /** Pass bars for the suite. */
@@ -67,6 +80,10 @@ export interface Thresholds {
   duplicates: number;
   minByTypeMissed: number;
   stability: number;
+  /** Most expected results that may quote survey-only wording (default 0). */
+  expectedResultsFromSurvey?: number;
+  /** Least share of seeded differences that must be reported, over the cases that declare any (default 1). */
+  seededDifferencesRecall?: number;
 }
 
 /** One suite-level metric and whether it met its bar. */
@@ -85,6 +102,8 @@ export interface GenerationResult {
   warnings: string[];
   coverage: { acceptanceCriteria: { covered: number; total: number } };
   attempts: number[];
+  /** The differences the generation reported, when it had a survey. */
+  applicationDifferences?: Array<{ criterionRef: string; requirementText: string }>;
 }
 
 const TYPE_BY_TAG: Readonly<Record<string, string>> = Object.freeze({
@@ -146,12 +165,44 @@ export function titleOverlap(a: any[], b: any[]): number {
   return [...left].filter((item) => right.has(item)).length / union.size;
 }
 
+/** The text of a test case that states actions: its title, precondition, step descriptions and test data. */
+function actionText(tc: any): string {
+  return [tc?.name, tc?.precondition, ...(tc?.testSteps || []).flatMap((s: any) => [s?.description, s?.testData])].filter(Boolean).join('\n');
+}
+
+/**
+ * How a generation used its survey: the quoted wording its step actions took from it (grounded there), and the
+ * expected results that quote wording only the survey shows (never allowed — the requirement decides outcomes).
+ * @param {any[]} tcs
+ * @param {string} source - Normalised analysis text
+ * @param {ApplicationSurvey} survey
+ * @returns {{ groundedInAction: Set<string>[], expectedFromSurvey: string[] }} `groundedInAction` holds, per test case, the claims the survey grounds
+ */
+export function surveyUse(tcs: any[], source: string, survey: ApplicationSurvey): { groundedInAction: Set<string>[]; expectedFromSurvey: string[] } {
+  const names = namesAsSource(surveyNames(survey));
+  const surveyOnly = (claim: string) => !source.includes(normalizeForMatch(claim)) && names.includes(normalizeForMatch(claim));
+  const inExpected = tcs.map((tc: any) => [...new Set<string>((tc?.testSteps || []).flatMap((s: any) => quotedTexts(String(s?.expectedResult || ''))))].filter(surveyOnly));
+  return {
+    groundedInAction: tcs.map((tc: any, idx: number) => new Set(quotedTexts(actionText(tc)).filter((claim) => surveyOnly(claim) && !inExpected[idx].includes(claim)))),
+    expectedFromSurvey: tcs.flatMap((tc: any, idx: number) => inExpected[idx].map((claim) => `${tc.key} expects "${claim}", wording only the application survey shows`)),
+  };
+}
+
+/** The seeded differences of a case that the generation did not report. */
+function missedDifferences(evalCase: EvalCase, result: GenerationResult): string[] {
+  const reported = new Set((result.applicationDifferences || []).map((d) => `${d.criterionRef}|${d.requirementText}`));
+  return (evalCase.expect.differences || [])
+    .filter((d) => !reported.has(`${d.criterionRef}|${d.requirementText}`))
+    .map((d) => `${d.criterionRef} "${d.requirementText}" was not reported as a difference`);
+}
+
 /**
  * Scores one generation against its case.
  * @param {EvalCase} evalCase
  * @param {GenerationResult} result
  * @param {any} analysis - The frozen analysis the generation was made from
  * @param {{ credentialNames: string[], secretValues: string[] }} environment
+ * @param {ApplicationSurvey} [survey] - The frozen survey the generation was given, when the case has one
  * @returns {CaseScore}
  */
 export function scoreCase(
@@ -159,6 +210,7 @@ export function scoreCase(
   result: GenerationResult,
   analysis: any,
   environment: { credentialNames: string[]; secretValues: string[] },
+  survey?: ApplicationSurvey,
 ): CaseScore {
   const tcs = result.testCases;
   const texts = tcs.map(testCaseText);
@@ -170,6 +222,8 @@ export function scoreCase(
   const source = normalize(JSON.stringify(analysis));
   const sourceNumbers = numbersIn(source);
   const excluded = new Set((evalCase.excludedTypes || []).map((tag) => TYPE_BY_TAG[tag]).filter(Boolean));
+  // With a survey, a name it shows grounds the step action that uses it — and nothing in an expected result.
+  const use = survey ? surveyUse(tcs, source, survey) : undefined;
   const seenTitles = new Map<string, string>();
   const seenHashes = new Map<string, string>();
   const duplicates: string[] = [];
@@ -195,7 +249,7 @@ export function scoreCase(
     },
     secretsLeaked: tcs.filter((tc: any, idx: number) => environment.secretValues.some((v) => v && texts[idx].includes(v))).map((tc: any) => tc.key),
     ungrounded: tcs.flatMap((tc: any, idx: number) => concreteClaims(texts[idx])
-      .filter((claim) => !isGrounded(claim, source, sourceNumbers))
+      .filter((claim) => !isGrounded(claim, source, sourceNumbers) && !use?.groundedInAction[idx].has(claim))
       .map((claim) => `${tc.key} states "${claim}", which the analysis does not contain`)),
     forbiddenHits: (evalCase.expect.forbidden || []).flatMap((term) => tcs
       .filter((tc: any, idx: number) => termHit(texts[idx], term))
@@ -206,6 +260,9 @@ export function scoreCase(
       .filter(([type, least]) => (byType[type] || 0) < least)
       .map(([type, least]) => `${byType[type] || 0} ${type} test case(s), expected at least ${least}`),
     attempts: result.attempts,
+    ...(use ? { expectedFromSurvey: use.expectedFromSurvey } : {}),
+    ...(evalCase.expect.differences
+      ? { differences: { expected: evalCase.expect.differences.length, missed: missedDifferences(evalCase, result) } } : {}),
   };
 }
 
@@ -222,6 +279,8 @@ export function summarize(scores: CaseScore[], bars: Thresholds): { metrics: Met
   const errored = scores.length - ok.length;
   const sum = (pick: (s: CaseScore) => number) => ok.reduce((total, s) => total + pick(s), 0);
   const repeated = ok.filter((s) => s.stability !== undefined);
+  const surveyed = ok.filter((s) => s.expectedFromSurvey !== undefined);
+  const seeded = ok.filter((s) => s.differences !== undefined);
   const attempts = ok.flatMap((s) => s.attempts);
   const metric = (name: string, value: number, bar: number, kind: 'max' | 'min', informational = false): Metric => ({
     name, value, bar, kind, informational, pass: informational || (errored === 0 && (kind === 'max' ? value <= bar : value >= bar)),
@@ -237,6 +296,14 @@ export function summarize(scores: CaseScore[], bars: Thresholds): { metrics: Met
     metric('Excluded types that got through', sum((s) => s.excludedTypeLeaks.length), bars.excludedTypeLeaks, 'max'),
     metric('Duplicate test cases', sum((s) => s.duplicates.length), bars.duplicates, 'max'),
     metric('Type minimums missed', sum((s) => s.minByTypeMissed.length), bars.minByTypeMissed, 'max'),
+    ...(surveyed.length > 0
+      ? [metric('Expected results worded from the survey', sum((s) => (s.expectedFromSurvey || []).length), bars.expectedResultsFromSurvey ?? 0, 'max')]
+      : []),
+    ...(seeded.length > 0
+      ? [metric('Seeded application differences reported', ratio(
+        sum((s) => (s.differences ? s.differences.expected - s.differences.missed.length : 0)), sum((s) => s.differences?.expected || 0),
+      ), bars.seededDifferencesRecall ?? 1, 'min')]
+      : []),
     metric('New placeholder names', sum((s) => s.placeholders.newNames.length), 0, 'max', true),
     metric('Attempts per story (mean)', attempts.length ? attempts.reduce((a, b) => a + b, 0) / attempts.length : 0, 0, 'max', true),
     metric('Test cases generated', sum((s) => s.testCases), 0, 'max', true),

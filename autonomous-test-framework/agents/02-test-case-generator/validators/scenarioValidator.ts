@@ -8,7 +8,7 @@
 import * as crypto from 'crypto';
 import {
   TYPE_TAGS, LABEL_TAGS, K6_SCENARIOS, HTTP_METHODS, TAG_PATTERN, IGNORED_TAGS, PLACEHOLDER_TOKEN,
-  VALID_PLACEHOLDER, TITLE_LENGTH, MIN_OUT_OF_SCOPE_PHRASE_LENGTH, SMOKE_REQUIRED_RISKS, TC_TYPE,
+  VALID_PLACEHOLDER, TITLE_LENGTH, MIN_OUT_OF_SCOPE_PHRASE_LENGTH, MIN_SURVEY_WORDING_LENGTH, SMOKE_REQUIRED_RISKS, TC_TYPE,
   SELECTABLE_UI_TYPE_TAGS, MIN_TC_PER_STORY_PER_TYPE, FAILURE_OUTCOME_PATTERN, NEGATED_FAILURE_PHRASE, maxTcPerStoryPerType,
   isClientErrorStatus,
 } from '../constants';
@@ -19,7 +19,7 @@ import { IntegrationPoint, NormalizedFeature, NormalizedStory } from '../analysi
 import { GateResult, integrationTag } from '../analysis/requirementGates';
 import { KnownSecret, secretsIn } from '../../../core/aut/knownSecrets';
 import {
-  concreteClaims, isGroundedClaim, normalizeForMatch, numbersIn,
+  concreteClaims, isGroundedClaim, namesAsSource, normalizeForMatch, numbersIn, quotedTexts,
 } from '../../../core/requirements/groundedText';
 
 /** Everything the validator needs to judge one story's scenarios. */
@@ -34,6 +34,11 @@ export interface ScenarioContext {
   credentialNames?: string[];
   /** Secret values the AUT profile names; a scenario containing one is rejected. */
   secrets?: KnownSecret[];
+  /**
+   * Every name the application survey shows, when one ran. Quoted wording found only here is accepted in a step's
+   * action and rejected in an expected result: the application names its controls, the requirement decides outcomes.
+   */
+  surveyNames?: string[];
 }
 
 /** A scenario that passed validation, with its tags resolved. */
@@ -185,6 +190,35 @@ function checkOutOfScope(scenario: ParsedScenario, story: NormalizedStory): stri
     .map((phrase) => `tests out-of-scope item "${phrase.trim()}"`);
 }
 
+/** Everything a story states, normalised: the text a scenario's wording has to be found in. */
+function storySource({ story, feature }: ScenarioContext): string {
+  return normalizeForMatch([
+    feature.description, story.title, story.goal,
+    ...story.acceptanceCriteria.map((item) => item.text), ...story.businessRules.map((item) => item.text),
+    ...story.assumptions, ...story.stateTransitions, ...(story.testData || []).map((item) => item.value || ''),
+  ].join('\n'));
+}
+
+/** Whether quoted wording is a name the survey shows, or part of one. */
+function isSurveyWording(claim: string, surveySource: string): boolean {
+  return claim.length >= MIN_SURVEY_WORDING_LENGTH && surveySource.includes(normalizeForMatch(claim));
+}
+
+/**
+ * Rejects an expected result that quotes wording only the application survey shows. What the application should do
+ * is the requirement's to say; taking the outcome from the running application would make every test pass by
+ * construction and hide the difference the test exists to find.
+ */
+function checkExpectedWording(scenario: ParsedScenario, ctx: ScenarioContext): string[] {
+  if (!ctx.surveyNames || ctx.surveyNames.length === 0) return [];
+  const source = storySource(ctx);
+  const surveySource = namesAsSource(ctx.surveyNames);
+  const taken = new Set(scenario.steps.flatMap((step) => quotedTexts(step.expectedResult))
+    .filter((claim) => !source.includes(normalizeForMatch(claim)) && isSurveyWording(claim, surveySource)));
+  return [...taken].map((claim) => `an expected result quotes "${snippet(claim)}", which only the APPLICATION SURVEY shows — `
+    + 'expected results must use the wording of the acceptance criteria and business rules; state the outcome as the requirement does');
+}
+
 function matchIntegration(tags: string[], gate: GateResult, required: boolean, errors: string[]): IntegrationPoint | undefined {
   const allowed = gate.integrationPoints.map((ip) => `@${integrationTag(ip.id)}`).join(', ');
   if (tags.length === 0) {
@@ -257,6 +291,7 @@ function validateScenario(scenario: ParsedScenario, ctx: ScenarioContext): Scena
     ...checkPlaceholders(scenario),
     ...checkOutOfScope(scenario, ctx.story),
     ...checkSecrets(scenario, ctx.secrets || []),
+    ...checkExpectedWording(scenario, ctx),
   );
   const api = resolveApi(typeTag, tags, ctx, errors);
   const performance = resolvePerformance(typeTag, tags, ctx, errors);
@@ -363,20 +398,22 @@ function scenarioText(scenario: ValidatedScenario): string {
 /**
  * Quoted wording, URLs and numbers a scenario states that nothing in its story does: the criteria, rules, assumptions,
  * state transitions and test data values. A boundary one away from a stated number counts as grounded. Warnings, not
- * errors: a paraphrase is not an invention, and a human reviews them at the gate.
+ * errors: a paraphrase is not an invention, and a human reviews them at the gate. With an application survey, a name
+ * it shows is grounded wording in a step's action.
  */
 function ungroundedWordingWarnings(accepted: ValidatedScenario[], ctx: ScenarioContext): string[] {
   const { story, feature } = ctx;
-  const source = normalizeForMatch([
-    feature.description, story.title, story.goal,
-    ...story.acceptanceCriteria.map((item) => item.text), ...story.businessRules.map((item) => item.text),
-    ...story.assumptions, ...story.stateTransitions, ...(story.testData || []).map((item) => item.value || ''),
-  ].join('\n'));
+  const source = storySource(ctx);
   const numbers = numbersIn(source);
-  return accepted.flatMap((scenario) => concreteClaims(scenarioText(scenario))
-    .filter((claim) => !isGroundedClaim(claim, source, numbers))
-    .map((claim) => `[${feature.id}/${story.id}] "${snippet(scenario.title)}" states "${snippet(claim)}", `
-      + "which none of the story's criteria, rules or test data contain — check it is not invented"));
+  const surveySource = ctx.surveyNames && ctx.surveyNames.length > 0 ? namesAsSource(ctx.surveyNames) : '';
+  return accepted.flatMap((scenario) => {
+    // A name the survey shows grounds the action that uses it; it never grounds an expected result.
+    const inAction = new Set(surveySource ? quotedTexts([scenario.title, ...scenario.steps.flatMap((s) => [s.description, s.testData])].join('\n')) : []);
+    return concreteClaims(scenarioText(scenario))
+      .filter((claim) => !isGroundedClaim(claim, source, numbers) && !(inAction.has(claim) && isSurveyWording(claim, surveySource)))
+      .map((claim) => `[${feature.id}/${story.id}] "${snippet(scenario.title)}" states "${snippet(claim)}", `
+        + "which none of the story's criteria, rules or test data contain — check it is not invented");
+  });
 }
 
 /** A requirement tag whose criterion shares no significant word with the scenario: the tag may not be honest. */

@@ -2127,6 +2127,12 @@
         ${reason.detail && reason.detail !== reason.question ? `<div class="hold-reason-meta">Finding: ${escapeHtml(reason.detail)}</div>` : ''}
         ${reason.previousAnswer ? `<div class="hold-reason-warn">An earlier answer did not resolve it: “${escapeHtml(reason.previousAnswer)}”</div>` : ''}
         ${reason.requiresDecision ? '<div class="hold-reason-warn">Answers have not cleared this gap several times. Fix the steps in the editor, mark the test case manual, or dismiss the question.</div>' : ''}
+        ${reason.surveySuggestion && !reason.requiresDecision ? `<div class="hold-reason-meta hold-survey-suggestion">
+            <strong>${reason.surveySuggestion.exact ? 'Seen in the application' : 'Closest in the application'}</strong>
+            (read-only survey${reason.surveySuggestion.capturedAt ? ` of ${escapeHtml(new Date(reason.surveySuggestion.capturedAt).toLocaleString())}` : ''}):
+            ${escapeHtml(reason.surveySuggestion.answer.replace(/^Application survey: /, ''))}
+            <button type="button" class="btn btn-ghost btn-sm hold-use-suggestion-btn" title="Copies the suggestion into the answer box; nothing is submitted until you click Submit Answer">Use as answer</button>
+          </div>` : ''}
         ${reason.requiresDecision ? '' : '<textarea class="form-textarea hold-answer" rows="2" placeholder="Type the answer, e.g. the exact message text"></textarea>'}
         <div class="hold-reason-actions">
           ${reason.requiresDecision ? '' : '<button type="button" class="btn btn-primary btn-sm hold-answer-btn">Submit Answer</button>'}
@@ -2136,6 +2142,14 @@
       `;
       const answerBox = card.querySelector('.hold-answer');
       const answerBtn = card.querySelector('.hold-answer-btn');
+      const useSuggestionBtn = card.querySelector('.hold-use-suggestion-btn');
+      if (useSuggestionBtn && answerBox) {
+        // The survey only proposes: the reviewer reads, edits if needed, and submits the answer themselves.
+        useSuggestionBtn.addEventListener('click', () => {
+          answerBox.value = reason.surveySuggestion.answer;
+          answerBox.focus();
+        });
+      }
       if (answerBtn) {
         answerBtn.addEventListener('click', () => {
           const answer = (answerBox.value || '').trim();

@@ -142,6 +142,7 @@ export function heldReasonFor(c: Clarification): Record<string, unknown> {
     detail: typeof c.context.detail === 'string' ? c.context.detail : undefined,
     stepIndex: Number.isInteger(stepIndex) && stepIndex > 0 ? stepIndex : undefined,
     subject: typeof c.context.subject === 'string' ? c.context.subject : undefined,
+    names: Array.isArray(c.context.names) ? c.context.names.filter((name: unknown) => typeof name === 'string') : undefined,
     owningStage: c.owningStage,
     sourceStage: c.sourceStage,
     askRounds: c.askRounds,

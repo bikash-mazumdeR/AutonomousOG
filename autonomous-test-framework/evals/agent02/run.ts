@@ -21,6 +21,7 @@ import { SKIP_OPTIONS } from '../../agents/02-test-case-generator/constants';
 import { loadAutProfile } from '../../core/aut/AutProfile';
 import { KnownSecret, profileSecrets } from '../../core/aut/knownSecrets';
 import { llmClient } from '../../core/llm/LLMClient';
+import { ApplicationSurvey } from '../../core/types';
 import {
   CaseScore, EvalCase, Thresholds, scoreCase, summarize, titleOverlap,
 } from './scoring';
@@ -35,6 +36,8 @@ const STAGE_ID = '02-test-case-generator';
 interface LoadedCase {
   evalCase: EvalCase;
   analysis: any;
+  /** The case's frozen application survey, when it has one. */
+  survey?: ApplicationSurvey;
 }
 
 function argValue(name: string): string | undefined {
@@ -56,7 +59,11 @@ function loadCase(file: string): LoadedCase {
   const evalCase: EvalCase = JSON.parse(fs.readFileSync(file, 'utf-8'));
   const analysisFile = path.resolve(path.dirname(file), evalCase.analysis);
   if (!fs.existsSync(analysisFile)) throw new Error(`Case "${evalCase.name}": analysis not found at ${analysisFile}`);
-  return { evalCase, analysis: JSON.parse(fs.readFileSync(analysisFile, 'utf-8')) };
+  const analysis = JSON.parse(fs.readFileSync(analysisFile, 'utf-8'));
+  if (!evalCase.survey) return { evalCase, analysis };
+  const surveyFile = path.resolve(path.dirname(file), evalCase.survey);
+  if (!fs.existsSync(surveyFile)) throw new Error(`Case "${evalCase.name}": survey not found at ${surveyFile}`);
+  return { evalCase, analysis, survey: JSON.parse(fs.readFileSync(surveyFile, 'utf-8')) };
 }
 
 /** Credential names and secrets as production would resolve them: from the case's project profile, plus its own. */
@@ -76,8 +83,9 @@ function optionsFor(evalCase: EvalCase): Record<string, boolean> {
 }
 
 async function runCase(agent: TestCaseGeneratorAgent, loaded: LoadedCase, repeat: number): Promise<CaseScore> {
-  const { evalCase, analysis } = loaded;
-  const environment = environmentFor(evalCase);
+  const { evalCase, analysis, survey } = loaded;
+  // A frozen survey enters generation where a live one would, so no browser is opened here.
+  const environment = { ...environmentFor(evalCase), ...(survey ? { survey } : {}) };
   const runs = [];
   for (let i = 0; i < repeat; i += 1) {
     // eslint-disable-next-line no-await-in-loop -- sequential: one provider, and runs are compared
@@ -85,8 +93,12 @@ async function runCase(agent: TestCaseGeneratorAgent, loaded: LoadedCase, repeat
   }
   const [first] = runs;
   const score = scoreCase(evalCase, {
-    testCases: first.testCases, warnings: first.warnings, coverage: first.coverage, attempts: Object.values(first.meta.attemptsByStory || {}),
-  }, analysis, { credentialNames: environment.credentialNames, secretValues: environment.secrets.map((s) => s.value) });
+    testCases: first.testCases,
+    warnings: first.warnings,
+    coverage: first.coverage,
+    attempts: Object.values(first.meta.attemptsByStory || {}),
+    applicationDifferences: first.applicationDifferences,
+  }, analysis, { credentialNames: environment.credentialNames, secretValues: environment.secrets.map((s) => s.value) }, survey);
   if (runs.length > 1) {
     score.stability = runs.slice(1).reduce((total, run) => total + titleOverlap(first.testCases, run.testCases), 0) / (runs.length - 1);
   }
@@ -114,6 +126,8 @@ function printCase(score: CaseScore): void {
     ...score.excludedTypeLeaks.map((leak) => `excluded type got through: ${leak}`),
     ...score.duplicates,
     ...score.minByTypeMissed,
+    ...(score.expectedFromSurvey || []),
+    ...(score.differences?.missed || []),
   ].forEach((line) => console.log(`    - ${line}`));
 }
 

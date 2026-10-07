@@ -119,6 +119,17 @@ describe('signedInStarts', () => {
     expect([...signedInStarts(logoutFeature, credentials)].sort()).toEqual(['TC-001', 'TC-002']);
   });
 
+  it('starts a test case that states it has no session signed out, even when the rest of its feature signs in', () => {
+    const feature = cases(
+      'the user has an authenticated session and navigates to {{itemsPageUrl}}',
+      'the user has no authenticated session',
+      'the user is without an active session',
+      'the user is not authenticated',
+      'the items panel is open',
+    );
+    expect([...signedInStarts(feature, credentials)].sort()).toEqual(['TC-001', 'TC-005']);
+  });
+
   it('keeps a feature whose preconditions never mention a session signed out', () => {
     expect(signedInStarts(cases('the user navigates to https://app.example.test', 'the user has the modal open'), credentials).size).toBe(0);
   });

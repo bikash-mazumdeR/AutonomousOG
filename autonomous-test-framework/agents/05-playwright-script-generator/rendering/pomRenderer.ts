@@ -33,8 +33,12 @@ export interface ContractMember {
   flowId?: string;
   params?: string[];
   actions?: Array<{ member?: string; op: string }>;
+  /** Locator members only, when verified in more than one state: every state the locator resolved in (`state` is the first). */
+  states?: string[];
   /** Locator members only: the exact visible text the locator matches (a role's name, a text or label locator). */
   matchesText?: string;
+  /** Locator members only: the text the located element contains beside other content (a `textContains` locator). */
+  containsText?: string;
   /** Locator members only: the environment variable whose value the locator matches (the account identifier). */
   envVar?: string;
 }
@@ -154,6 +158,7 @@ export function locatorExpression(element: Pick<PageElement, 'strategy' | 'args'
     case 'label': return `this.page.getByLabel(${first}, { exact: true })`;
     case 'placeholder': return `this.page.getByPlaceholder(${first}, { exact: true })`;
     case 'text': return `this.page.getByText(${first}, { exact: true })`;
+    case 'textContains': return `this.page.getByText(${first})`;
     case 'env': return `this.page.getByText(${POM_ENV_FUNCTION}(${first}), { exact: true })`;
     case 'css': return `this.page.locator(${first})`;
     default: return `this.page.locator(${JSON.stringify(cssIdSelector(element.args[0]))})`;
@@ -161,14 +166,16 @@ export function locatorExpression(element: Pick<PageElement, 'strategy' | 'args'
 }
 
 /**
- * The text a locator matches exactly, so asserting the member visible proves that text is shown. Placeholders and
- * test ids are not visible text; an `env` locator matches the value of its variable, which is never written down.
+ * The text a locator matches — exactly, or as part of what its element shows — so asserting the member visible proves
+ * that text is shown. Placeholders and test ids are not visible text; an `env` locator matches the value of its
+ * variable, which is never written down.
  * @param {PageElement} element
- * @returns {{ matchesText?: string, envVar?: string }}
+ * @returns {{ matchesText?: string, containsText?: string, envVar?: string }}
  */
-export function locatorText(element: PageElement): { matchesText?: string; envVar?: string } {
+export function locatorText(element: PageElement): { matchesText?: string; containsText?: string; envVar?: string } {
   const [first, second] = element.args;
   if (element.strategy === 'env') return { envVar: first };
+  if (element.strategy === 'textContains') return { containsText: first };
   if (element.strategy === 'role' && second !== undefined) return { matchesText: second };
   if (element.strategy === 'text' || element.strategy === 'label') return { matchesText: first };
   return {};
@@ -333,6 +340,19 @@ function describeFlow(flow: RenderedFlow): string {
 }
 
 function buildContract(map: PageMap, className: string, parts: PomParts): PageContract {
+  // A control that several states share (a toolbar button behind a dialog, the same action in two dialogs) is one
+  // member; the contract names every state it was verified in, or it reads as missing from all but the first.
+  const statesBySignature = new Map<string, string[]>();
+  for (const state of map.states) {
+    for (const element of state.elements) {
+      const signature = locatorSignature(element);
+      statesBySignature.set(signature, [...(statesBySignature.get(signature) || []), state.name]);
+    }
+  }
+  const sharedStates = (element: PageElement): { states?: string[] } => {
+    const states = statesBySignature.get(locatorSignature(element)) || [];
+    return states.length > 1 ? { states } : {};
+  };
   return {
     fixture: PAGE_FIXTURE,
     pageObject: className,
@@ -354,7 +374,7 @@ function buildContract(map: PageMap, className: string, parts: PomParts): PageCo
         actions: f.actions.map(({ member, op }) => ({ member, op })),
       })),
       ...parts.elements.map((a) => ({
-        name: a.memberName, kind: MEMBER_KIND.LOCATOR, state: a.state.name, description: describeElement(a.element, a.state), ...locatorText(a.element),
+        name: a.memberName, kind: MEMBER_KIND.LOCATOR, state: a.state.name, ...sharedStates(a.element), description: describeElement(a.element, a.state), ...locatorText(a.element),
       })),
     ],
   };

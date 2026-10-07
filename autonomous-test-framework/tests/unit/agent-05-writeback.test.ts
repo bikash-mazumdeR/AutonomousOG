@@ -49,3 +49,27 @@ describe('Agent 05 clarification write-back', () => {
     expect(store.listOpen({ tcKeys: ['TC-001'] })).toEqual([]);
   });
 });
+
+describe('Agent 05 clarification write-back on a scoped run', () => {
+  /** A store that only records what it is asked to resolve. */
+  const recordingStore = () => {
+    const calls: string[] = [];
+    const store: any = {
+      raise: () => ({ id: 'c1', dedupeKey: 'k1' }),
+      resolveMissing: ({ tcKey }: { tcKey: string }) => { calls.push(`missing:${tcKey}`); return 0; },
+      resolveRule: ({ ruleId }: { ruleId: string }) => { calls.push(`rule:${ruleId}`); return 0; },
+    };
+    return { store, calls };
+  };
+  const results: any[] = [{ tcKey: 'TC-001', status: 'GENERATED' }];
+
+  it('leaves the interruptions of the test cases it did not execute open, and closes them on a full run', () => {
+    const scoped = recordingStore();
+    writeBackClarifications(scoped.store, results, [], { scoped: true });
+    expect(scoped.calls).toEqual(['missing:TC-001']);
+
+    const full = recordingStore();
+    writeBackClarifications(full.store, results, []);
+    expect(full.calls).toEqual(['missing:TC-001', 'rule:DISCOVERY_INTERRUPTED']);
+  });
+});

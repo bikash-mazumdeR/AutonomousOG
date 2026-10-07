@@ -9,9 +9,10 @@
 import {
   chromium, selectors, Browser, BrowserContext, Page, Locator,
 } from '@playwright/test';
+import * as path from 'path';
 import {
   ACCOUNT_IDENTIFIER_MEMBER, CONTAINER_ROLES, CONTENT_NAMED_ROLES, DISCOVERY_MARK_ATTRIBUTE, DISCOVERY_SETTINGS, DYNAMIC_ID_HEURISTICS,
-  LIVE_REGION_ROLES, OVERLAY_ROLES,
+  LIVE_REGION_ROLES, OVERLAY_ROLES, UPLOAD_OPERATION,
 } from '../constants';
 import { ExtraLocator } from '../../../core/aut/AutProfile';
 import {
@@ -28,6 +29,12 @@ export interface RawElement {
   id?: string;
   label?: string;
   placeholder?: string;
+  /**
+   * Text of the `<label>` directly before the element when that label is not associated with any control — the way
+   * many component libraries lay out a field. The element takes no accessible name from it, so it is addressed
+   * through the label's position rather than by role or label.
+   */
+  besideLabel?: string;
   text?: string;
   inputType?: string;
   /**
@@ -42,6 +49,11 @@ export interface RawElement {
   staticText?: boolean;
   /** The text sits in a live region: a status message the application shows after an action and removes on its own. */
   live?: boolean;
+  /**
+   * Static text that shares its element with other content — a bare run of text beside a child element. No element
+   * has exactly this text, so it is addressed as the element whose text contains it.
+   */
+  partialText?: boolean;
 }
 
 /** Discovery session options (from the AUT profile). */
@@ -70,6 +82,7 @@ const ROLE_SUFFIX: Readonly<Record<string, string>> = Object.freeze({
   checkbox: 'Checkbox',
   radio: 'Radio',
   heading: 'Heading',
+  columnheader: 'ColumnHeader',
   img: 'Image',
   menu: 'Menu',
   menubar: 'Menu',
@@ -136,7 +149,7 @@ export function isDynamicValue(value: string, patterns: RegExp[]): boolean {
  * @returns {Candidate[]}
  */
 export function candidateLocators(raw: RawElement, options: Pick<DiscoveryOptions, 'testIdAttribute' | 'dynamicIdPatterns'>): Candidate[] {
-  if (raw.staticText) return raw.text ? [{ strategy: 'text', args: [raw.text] }] : [];
+  if (raw.staticText) return raw.text ? [{ strategy: raw.partialText ? 'textContains' : 'text', args: [raw.text] }] : [];
   const candidates: Candidate[] = [];
   const role = raw.ariaHidden ? undefined : raw.role;
   if (raw.testId && options.testIdAttribute && !isDynamicValue(raw.testId, options.dynamicIdPatterns)) {
@@ -147,8 +160,11 @@ export function candidateLocators(raw: RawElement, options: Pick<DiscoveryOption
   if (role && !raw.name && !CONTAINER_ROLES.has(role)) candidates.push({ strategy: 'role', args: [role] });
   if (raw.label) candidates.push({ strategy: 'label', args: [raw.label] });
   if (raw.placeholder) candidates.push({ strategy: 'placeholder', args: [raw.placeholder] });
+  if (raw.besideLabel) candidates.push({ strategy: 'css', args: [`label:text-is(${JSON.stringify(raw.besideLabel)}) + ${raw.tag}`] });
   if (raw.text && CONTENT_NAMED_ROLES.has(raw.role || '')) candidates.push({ strategy: 'text', args: [raw.text] });
   if (raw.id && !isDynamicValue(raw.id, options.dynamicIdPatterns)) candidates.push({ strategy: 'id', args: [raw.id] });
+  // A file input is usually hidden behind a styled drop zone and named by nothing; a page seldom holds two.
+  if (raw.inputType === FILE_INPUT_TYPE) candidates.push({ strategy: 'css', args: [`input[type="${FILE_INPUT_TYPE}"]`] });
   return candidates;
 }
 
@@ -200,6 +216,7 @@ export function toLocator(page: Page, candidate: Candidate, env: NodeJS.ProcessE
     case 'label': return page.getByLabel(first, { exact: true });
     case 'placeholder': return page.getByPlaceholder(first, { exact: true });
     case 'text': return page.getByText(first, { exact: true });
+    case 'textContains': return page.getByText(first);
     case 'css': return page.locator(first);
     default: return page.locator(`#${cssEscape(first)}`);
   }
@@ -211,10 +228,11 @@ export function toLocator(page: Page, candidate: Candidate, env: NodeJS.ProcessE
  * @returns {string}
  */
 export function elementBaseName(raw: RawElement): string {
-  const source = raw.staticText ? raw.text : raw.testId || raw.label || raw.placeholder || raw.name || raw.id;
+  const source = raw.staticText ? raw.text : raw.testId || raw.label || raw.placeholder || raw.name || raw.besideLabel || raw.id;
   let suffix = raw.staticText ? 'Text' : (ROLE_SUFFIX[raw.role || ''] || 'Element');
   if (raw.inputType === 'password' || (raw.tag === 'input' && !raw.role)) suffix = 'Input';
   // Nothing names it: the role is the identity ("menu", "alertdialog"), not "menuMenu".
+  if (!source && raw.inputType === FILE_INPUT_TYPE) return 'fileInput';
   if (!source) return toCamel((raw.role || raw.tag).split(/[^a-zA-Z0-9]+/).filter(Boolean));
   const words = source.split(/[^a-zA-Z0-9]+/).filter(Boolean).slice(0, 5);
   let base = toCamel(words.length > 0 ? words : [raw.role || raw.tag]);
@@ -230,10 +248,34 @@ export function elementBaseName(raw: RawElement): string {
  */
 export function describeStaticText(raw: RawElement): string | undefined {
   if (!raw.staticText) return undefined;
-  return raw.live
-    ? 'status message (toast / notification) the application shows after the action that triggers it and removes on '
-      + 'its own a few seconds later — assert it right after that action'
-    : 'static text';
+  if (raw.live) {
+    return 'status message (toast / notification) the application shows after the action that triggers it and removes on '
+      + 'its own a few seconds later — assert it right after that action';
+  }
+  return raw.partialText ? PARTIAL_TEXT_DESCRIPTION : 'static text';
+}
+
+/** What the page contract says about static text that shares its element with other content. */
+export const PARTIAL_TEXT_DESCRIPTION = 'static text inside a longer line — the element also holds other text, so assert it '
+  + 'with toBeVisible or toContainText, never toHaveText';
+
+/** What the page contract says about an element located by a value the test data binds. */
+export const BOUND_TEXT_DESCRIPTION = 'text that is a value bound in the test data, as the page shows it — the record the test '
+  + 'data names; it can be clicked to open that record';
+
+/** `type` of an input that takes a file. */
+const FILE_INPUT_TYPE = 'file';
+
+/**
+ * What the page contract says about a file input, so the planner and the body generator give it a file instead of
+ * clicking it: it is usually hidden behind a styled drop zone.
+ * @param {RawElement} raw
+ * @returns {string | undefined}
+ */
+export function describeFileInput(raw: RawElement): string | undefined {
+  return raw.inputType === FILE_INPUT_TYPE
+    ? `file input, usually hidden behind a styled drop zone — give it a file with ${UPLOAD_OPERATION}(<bound file path>); never click it or assert it visible`
+    : undefined;
 }
 
 /** A collected element plus the mark that addresses it for its accessibility snapshot. */
@@ -273,13 +315,13 @@ export function detectOverlay(raws: RawElement[]): StateOverlay | undefined {
 function inventorySelector(testIdAttribute?: string): string {
   return [
     'input:not([type="hidden"])', 'textarea', 'select', 'button', 'a[href]', '[role]',
-    'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'img[alt]', '[aria-live]', testIdAttribute ? `[${testIdAttribute}]` : '',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'th', 'img[alt]', '[aria-live]', testIdAttribute ? `[${testIdAttribute}]` : '',
   ].filter(Boolean).join(',');
 }
 
 async function inventoryDom(page: Page, testIdAttribute?: string): Promise<MarkedElement[]> {
   return page.evaluate(({
-    attr, selector, mark, maxText, maxElements, contentNamedRoles,
+    attr, selector, mark, maxText, maxElements, contentNamedRoles, overlaySelector,
   }) => {
     const win: any = globalThis as any;
     const doc: any = win.document;
@@ -295,6 +337,7 @@ async function inventoryDom(page: Page, testIdAttribute?: string): Promise<Marke
       if (tag === 'input' && type === 'search') return 'searchbox';
       if (tag === 'input' && type === 'number') return 'spinbutton';
       if (/^h[1-6]$/.test(tag)) return 'heading';
+      if (tag === 'th') return 'columnheader';
       if (tag === 'img') return 'img';
       return undefined;
     };
@@ -303,11 +346,24 @@ async function inventoryDom(page: Page, testIdAttribute?: string): Promise<Marke
       const style = win.getComputedStyle(el);
       return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
     };
+    const testIdOf = (el: any) => (attr ? clean(el.getAttribute(attr)) : '');
+    // A file input is collected even when hidden: the application shows a drop zone in its place and the input is
+    // still what takes the file.
+    const takesFile = (el: any) => el.tagName === 'INPUT' && clean(el.getAttribute('type')).toLowerCase() === 'file';
+    const collectable = (Array.from(doc.querySelectorAll(selector)) as any[]).filter((el) => testIdOf(el) || isVisible(el) || takesFile(el));
+    // An open overlay is usually rendered at the end of the document, after everything it covers. Its elements are
+    // the ones the state is about, so they are kept first: a busy page behind it must not use up the budget.
+    const inOverlay = (el: any) => !!el.closest(overlaySelector);
+    const kept = new Set([...collectable.filter(inOverlay), ...collectable.filter((el) => !inOverlay(el))].slice(0, maxElements));
+    // A label that names no control (no `for`, no control inside it) but sits directly before one
+    const labelBefore = (el: any) => {
+      const previous = el.previousElementSibling;
+      return previous && previous.tagName === 'LABEL' && !previous.control ? clean(previous.innerText) : '';
+    };
     const results: any[] = [];
-    for (const el of Array.from(doc.querySelectorAll(selector)) as any[]) {
-      if (results.length >= maxElements) break;
-      const testId = attr ? clean(el.getAttribute(attr)) : '';
-      if (!testId && !isVisible(el)) continue;
+    for (const el of collectable) {
+      if (!kept.has(el)) continue;
+      const testId = testIdOf(el);
       const tag = el.tagName.toLowerCase();
       const type = clean(el.getAttribute('type')).toLowerCase() || 'text';
       const role = implicitRole(el, tag, type);
@@ -323,6 +379,7 @@ async function inventoryDom(page: Page, testIdAttribute?: string): Promise<Marke
         id: clean(el.id) || undefined,
         label: label || undefined,
         placeholder: clean(el.getAttribute('placeholder')) || undefined,
+        besideLabel: (!label && labelBefore(el)) || undefined,
         text: text || undefined,
         inputType: tag === 'input' ? type : undefined,
       });
@@ -335,23 +392,29 @@ async function inventoryDom(page: Page, testIdAttribute?: string): Promise<Marke
     maxText: DISCOVERY_SETTINGS.MAX_TEXT_LENGTH,
     maxElements: DISCOVERY_SETTINGS.MAX_ELEMENTS_PER_STATE,
     contentNamedRoles: [...CONTENT_NAMED_ROLES],
+    overlaySelector: OVERLAY_ROLES.map((role) => `[role="${role}"]`).join(','),
   });
 }
 
 /**
- * Inventories plain text the element inventory cannot see (runs in the browser): the leaf text of the topmost open
- * overlay (a dialog's description, a menu's account line) and of every visible live region (a toast's title and
- * message). Text inside an element the inventory already addresses (a button, a link, a heading) is left to that
- * element, and a visually hidden announcer — the 1px copy screen readers read out — is not text a user sees.
+ * Inventories plain text the element inventory cannot see (runs in the browser): the text of the topmost open
+ * overlay (a dialog's description, a menu's account line), of the page itself when no overlay is open (a subtitle, a
+ * count, a pagination label) and of every visible live region (a toast's title and message). Text inside an element
+ * the inventory already addresses (a button, a link, a heading) is left to that element, and a visually hidden
+ * announcer — the 1px copy screen readers read out — is not text a user sees.
+ *
+ * Page text is copy, not data: text inside a repeated structure — a table row, a list entry, one of several
+ * same-shaped cards — belongs to a record and is left out, so no record's content reaches the page map.
  * Marks nothing: it also runs while an action settles, and a DOM mutation would restart the quiet window.
  * @param {Page} page
  * @param {string} [testIdAttribute]
  * @param {boolean} [liveOnly] - Live regions only (the settle-time poll)
+ * @param {number} [pageBudget] - Page texts kept when no overlay is open; 0 leaves the page out
  * @returns {Promise<MarkedElement[]>}
  */
-async function inventoryStaticText(page: Page, testIdAttribute?: string, liveOnly = false): Promise<MarkedElement[]> {
+async function inventoryStaticText(page: Page, testIdAttribute?: string, liveOnly = false, pageBudget = 0): Promise<MarkedElement[]> {
   return page.evaluate(({
-    selector, overlayRoles, liveRoles, maxText, liveOnly: onlyLive,
+    selector, overlayRoles, liveRoles, containerRoles, maxText, liveOnly: onlyLive, pageBudget: budget, repeatedMin,
   }) => {
     const win: any = globalThis as any;
     const doc: any = win.document;
@@ -361,29 +424,70 @@ async function inventoryStaticText(page: Page, testIdAttribute?: string, liveOnl
       const style = win.getComputedStyle(el);
       return rect.width > 1 && rect.height > 1 && style.visibility !== 'hidden' && style.display !== 'none';
     };
-    const containers: Array<{ el: any; live: boolean }> = [];
+    const containers: Array<{ el: any; live: boolean; page?: boolean }> = [];
     if (!onlyLive) {
       const overlay = overlayRoles
         .map((role: string) => (Array.from(doc.querySelectorAll(`[role="${role}"]`)) as any[]).filter(seen).pop())
         .find(Boolean);
       if (overlay) containers.push({ el: overlay, live: false });
+      // No overlay is open: the page itself is what the state shows.
+      else if (budget > 0 && doc.body) containers.push({ el: doc.body, live: false, page: true });
     }
     const liveSelector = [...liveRoles.map((role: string) => `[role="${role}"]`), '[aria-live="polite"]', '[aria-live="assertive"]'].join(',');
     (Array.from(doc.querySelectorAll(liveSelector)) as any[]).filter(seen).forEach((el) => containers.push({ el, live: true }));
+    // On the page, a landmark or other container role groups content without addressing its text.
+    const groupsOnly = (el: any) => containerRoles.includes(el.getAttribute('role') || '');
+    const addressedBy = (el: any, inPage: boolean) => {
+      let holder = el.closest(selector);
+      while (inPage && holder && groupsOnly(holder)) holder = holder.parentElement ? holder.parentElement.closest(selector) : null;
+      return holder;
+    };
+    const shapeOf = (el: any) => `${el.tagName}|${el.getAttribute('class') || ''}|${(Array.from(el.children) as any[]).map((child) => child.tagName).join(',')}`;
+    const entryOfMany = new Map<any, boolean>();
+    const isEntryOfMany = (el: any) => {
+      if (!entryOfMany.has(el)) {
+        const shape = shapeOf(el);
+        // An entry has structure of its own; plain sibling paragraphs or labels are copy, however many there are.
+        const alike = el.parentElement && el.children.length > 0
+          ? (Array.from(el.parentElement.children) as any[]).filter((sibling) => shapeOf(sibling) === shape).length : 0;
+        entryOfMany.set(el, alike >= repeatedMin || ['row', 'listitem', 'option', 'article'].includes(el.getAttribute('role') || '')
+          || (/^(TR|LI)$/.test(el.tagName) && !el.closest('thead')));
+      }
+      return entryOfMany.get(el) as boolean;
+    };
+    // A caption names a field or a column, whatever it is laid out in; everything else inside a repeated entry is data.
+    const inRepeated = (el: any, container: any) => {
+      if (el.closest('label,legend,caption')) return false;
+      for (let node = el; node && node !== container; node = node.parentElement) if (isEntryOfMany(node)) return true;
+      return false;
+    };
+    // The text an element holds beside its child elements, without the separators that join it to them.
+    const ownTexts = (el: any) => (Array.from(el.childNodes) as any[])
+      .filter((node) => node.nodeType === 3)
+      .map((node) => clean(node.textContent).replace(/^[\s·•|–—-]+|[\s·•|–—-]+$/g, ''))
+      .filter((text) => /[\p{L}\p{N}]/u.test(text));
     const taken = new Set<any>();
     const results: any[] = [];
-    for (const { el: container, live } of containers) {
+    for (const { el: container, live, page: inPage } of containers) {
+      let kept = 0;
       for (const el of Array.from(container.querySelectorAll('*')) as any[]) {
-        if (taken.has(el) || el.children.length > 0 || el.closest('svg') || !seen(el)) continue;
-        const holder = el.closest(selector);
+        if (inPage && kept >= budget) break;
+        if (taken.has(el) || el.closest('svg') || !seen(el)) continue;
+        const holder = addressedBy(el, !!inPage);
         // Text inside an element the inventory addresses belongs to it; a live region's own [role] does not count.
         if (holder && holder !== container && container.contains(holder)) continue;
-        const text = clean(el.innerText);
-        if (!text || text.length > maxText) continue;
+        if (inPage && (el.closest(liveSelector) || inRepeated(el, container))) continue;
+        // A leaf's text is the element's whole text; text beside child elements is only part of it (never in a live
+        // region, whose message is read as a whole).
+        const partial = el.children.length > 0;
+        if (partial && live) continue;
+        const texts = (partial ? ownTexts(el) : [clean(el.innerText)]).filter((text) => text && text.length <= maxText);
+        if (texts.length === 0) continue;
         taken.add(el);
-        results.push({
-          mark: -1, tag: el.tagName.toLowerCase(), text, staticText: true, ...(live ? { live: true } : {}),
-        });
+        kept += texts.length;
+        texts.forEach((text) => results.push({
+          mark: -1, tag: el.tagName.toLowerCase(), text, staticText: true, ...(live ? { live: true } : {}), ...(partial ? { partialText: true } : {}),
+        }));
       }
     }
     return results;
@@ -391,8 +495,11 @@ async function inventoryStaticText(page: Page, testIdAttribute?: string, liveOnl
     selector: inventorySelector(testIdAttribute),
     overlayRoles: [...OVERLAY_ROLES],
     liveRoles: [...LIVE_REGION_ROLES],
+    containerRoles: [...CONTAINER_ROLES],
     maxText: DISCOVERY_SETTINGS.MAX_TEXT_LENGTH,
     liveOnly,
+    pageBudget,
+    repeatedMin: DISCOVERY_SETTINGS.REPEATED_SIBLINGS_MIN,
   });
 }
 
@@ -428,7 +535,8 @@ async function annotateAccessibleNames(page: Page, elements: MarkedElement[]): P
  * @returns {Promise<RawElement[]>}
  */
 export async function collectRawElements(page: Page, testIdAttribute?: string): Promise<RawElement[]> {
-  const marked = [...await inventoryDom(page, testIdAttribute), ...await inventoryStaticText(page, testIdAttribute)];
+  const elements = await inventoryDom(page, testIdAttribute);
+  const marked = [...elements, ...await inventoryStaticText(page, testIdAttribute, false, DISCOVERY_SETTINGS.MAX_PAGE_TEXTS_PER_STATE)];
   try {
     await annotateAccessibleNames(page, marked);
   } finally {
@@ -460,6 +568,8 @@ export class DiscoverySession {
   /** Requests the current page has started but not finished. */
   private _inFlight = 0;
   private _accountIdentifier?: AccountIdentifier;
+  /** Values the test data binds that a state may show as text (see setBoundTexts). */
+  private _boundTexts: string[] = [];
   /** Status messages verified while the last action settled, for the state captured next. */
   private _statusMessages: PageElement[] = [];
 
@@ -496,6 +606,17 @@ export class DiscoverySession {
    */
   setAccountIdentifier(identifier: AccountIdentifier | undefined): void {
     this._accountIdentifier = identifier;
+  }
+
+  /**
+   * Tells discovery which values the test data binds, so a state that shows one of them exactly once — the name on a
+   * record's card or row, which no role or label addresses — gets a locator for it and the record can be opened.
+   * Only these texts are taken from inside a repeated structure: every other record's content stays out of the page
+   * map. Never pass a value read from the environment.
+   * @param {string[]} texts
+   */
+  setBoundTexts(texts: string[]): void {
+    this._boundTexts = [...new Set(texts.map((text) => text.trim()).filter(Boolean))];
   }
 
   /** Starts a fresh browser context (clean cookies/storage). */
@@ -625,6 +746,7 @@ export class DiscoverySession {
     elements = [...elements, ...this._takeStatusMessages(elements)];
     elements = [...elements, ...await this._verifyExtraLocators(elements)];
     elements = [...elements, ...await this._verifyAccountIdentifier(elements)];
+    elements = [...elements, ...await this._verifyBoundTexts(elements, overlay !== undefined)];
     if (reloadVerify) {
       await this.page.reload({ waitUntil: 'commit' });
       await this._waitForInteractiveDom();
@@ -728,6 +850,37 @@ export class DiscoverySession {
     }];
   }
 
+  /**
+   * The elements whose text is a value the test data binds, when the current state shows that text exactly once and no
+   * verified element already addresses it (a heading or a button named by it, say).
+   * @param {PageElement[]} found
+   * @param {boolean} modal - An overlay is open: text on the page behind it belongs to the state underneath
+   * @returns {Promise<PageElement[]>}
+   */
+  private async _verifyBoundTexts(found: PageElement[], modal: boolean): Promise<PageElement[]> {
+    const taken = new Set(found.map((element) => element.name));
+    const overlaySelector = OVERLAY_ROLES.map((role) => `[role="${role}"]`).join(',');
+    const elements: PageElement[] = [];
+    for (const text of this._boundTexts) {
+      if (found.some((element) => element.accessibleName === text || element.args.includes(text))) continue;
+      const candidate: Candidate = { strategy: 'text', args: [text] };
+      // eslint-disable-next-line no-await-in-loop -- each text is verified against the live page in turn
+      if (!(await this._isUnique(candidate))) continue;
+      // eslint-disable-next-line no-await-in-loop
+      const facts = await toLocator(this.page, candidate).evaluate((el: any, selector: string) => {
+        const rect = el.getBoundingClientRect();
+        return { tag: el.tagName.toLowerCase(), shown: rect.width > 0 && rect.height > 0, inOverlay: !!el.closest(selector) };
+      }, overlaySelector).catch(() => undefined);
+      if (!facts || !facts.shown || (modal && !facts.inOverlay)) continue;
+      const name = uniqueName(elementBaseName({ tag: facts.tag, text, staticText: true }), taken);
+      taken.add(name);
+      elements.push({
+        name, strategy: 'text', args: [text], tag: facts.tag, description: BOUND_TEXT_DESCRIPTION,
+      });
+    }
+    return elements;
+  }
+
   /** Profile-declared locators that match exactly one element in the current state (absent ones are skipped). */
   private async _verifyExtraLocators(found: PageElement[]): Promise<PageElement[]> {
     const taken = new Set(found.map((element) => element.name));
@@ -766,7 +919,7 @@ export class DiscoverySession {
         seen.add(signature);
         const name = uniqueName(elementBaseName(raw), taken);
         taken.add(name);
-        const description = describeStaticText(raw);
+        const description = describeStaticText(raw) ?? describeFileInput(raw);
         elements.push({
           name, strategy: candidate.strategy, args: candidate.args, tag: raw.tag, role: raw.role, accessibleName: raw.name, inputType: raw.inputType,
           ...(description ? { description } : {}),
@@ -785,7 +938,7 @@ export class DiscoverySession {
    */
   async perform(element: PageElement, op: string, value?: string): Promise<void> {
     const locator = toLocator(this.page, element);
-    const needsValue = ['fill', 'selectOption', 'press'].includes(op);
+    const needsValue = ['fill', 'selectOption', 'press', UPLOAD_OPERATION].includes(op);
     if (needsValue && value === undefined) throw new Error(`Operation "${op}" on ${element.name} requires a value`);
     if (op === 'fill') await locator.fill(value as string);
     else if (op === 'click') await locator.click();
@@ -795,6 +948,8 @@ export class DiscoverySession {
     else if (op === 'uncheck') await locator.uncheck();
     else if (op === 'selectOption') await locator.selectOption(value as string);
     else if (op === 'press') await locator.press(value as string);
+    // A relative path is resolved from the directory the tests run from, as the generated test resolves it
+    else if (op === UPLOAD_OPERATION) await locator.setInputFiles(path.resolve(value as string));
     else throw new Error(`Unsupported discovery operation "${op}"`);
     await this._settleWatchingStatus();
   }

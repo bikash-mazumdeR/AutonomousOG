@@ -225,8 +225,15 @@ export async function authenticateSession(
 /** A precondition that narrates a session ending: the session has to exist first, so discovery signs in and the planner ends it. */
 const SESSION_ENDED = /\b(log(?:ged)?[\s-]?out|sign(?:ed)?[\s-]?out)\b/i;
 
-/** A precondition that starts at the sign-in form, before any session exists. */
-const SIGNED_OUT = /\bnot\s+(?:yet\s+)?(?:signed|logged)[\s-]?in\b|\bunauthenticated\b|\b(?:log[\s-]?in|sign[\s-]?in)\s+(?:page|form|screen)\b|\/(?:log-?in|sign-?in)\b/i;
+/**
+ * A precondition that starts before any session exists: at the sign-in form, or stated outright ("the user has no
+ * authenticated session", "without a session", "is not authenticated").
+ */
+const SIGNED_OUT = new RegExp([
+  /\bnot\s+(?:yet\s+)?(?:signed|logged)[\s-]?in\b|\bunauthenticated\b|\b(?:log[\s-]?in|sign[\s-]?in)\s+(?:page|form|screen)\b|\/(?:log-?in|sign-?in)\b/,
+  /\b(?:no|without\s+an?|without\s+any|without)\s+(?:(?:active|valid|authenticated|existing|current|signed[\s-]?in|logged[\s-]?in)\s+)*session\b/,
+  /\bnot\s+(?:yet\s+)?authenticated\b/,
+].map((pattern) => pattern.source).join('|'), 'i');
 
 /** A precondition that starts from an authenticated session. */
 const SIGNED_IN = /\b(?:signed|logged)[\s-]?in\b|\bauthenticated\b/i;

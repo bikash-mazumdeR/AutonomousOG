@@ -1,0 +1,15 @@
+{
+  "name": "survey-differences",
+  "description": "A frozen application survey whose names differ from the requirement: a button written with other capitals, a view switcher with other names, a field the dialog does not show. Step actions may use the survey's names; expected results must keep the requirement's wording; the seeded differences must be reported.",
+  "analysis": "analysis.json",
+  "survey": "survey.json",
+  "expect": {
+    "forbidden": ["bulk", "archive"],
+    "differences": [
+      { "criterionRef": "AC-1", "requirementText": "New task" },
+      { "criterionRef": "AC-2", "requirementText": "Due date" },
+      { "criterionRef": "AC-3", "requirementText": "Grid view" },
+      { "criterionRef": "AC-3", "requirementText": "Table view" }
+    ]
+  }
+}

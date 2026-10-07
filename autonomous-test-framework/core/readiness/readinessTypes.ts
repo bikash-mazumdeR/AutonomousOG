@@ -33,6 +33,11 @@ export interface MissingItem {
   stepIndex?: number;
   /** The exact expected-result line or step action the gap is about (answers replace it). */
   subject?: string;
+  /**
+   * The names the test case gives for what could not be found — a button, a field, a heading — each exactly as a
+   * step writes it. They make the gap something that can be looked up, in the application or by a person.
+   */
+  names?: string[];
 }
 
 /** Automation mode of a test case. */

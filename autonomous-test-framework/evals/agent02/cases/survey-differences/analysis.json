@@ -1,0 +1,32 @@
+{
+  "features": [{
+    "id": "F-01",
+    "name": "Tasks",
+    "description": "The task list of a team workspace.",
+    "riskLevel": "MEDIUM",
+    "userStories": [{
+      "id": "US-01",
+      "sourceStoryId": "TSK-201",
+      "title": "Create a task from the task list",
+      "role": "team member",
+      "goal": "add a task to the list",
+      "benefit": "the team sees what is planned",
+      "acceptanceCriteria": [
+        "[@ui] The Tasks page shows the heading 'Tasks' and a 'New task' button.",
+        "[@functional] Clicking 'New task' opens a dialog with the fields 'Title' and 'Due date'.",
+        "[@ui] The view switcher offers 'Grid view' and 'Table view'.",
+        "[@functional] Saving a task with a title shows the message 'Task created'.",
+        "[@error-handling] Saving a task without a title shows the error 'Title is required'."
+      ],
+      "businessRules": ["A task title is at most 120 characters."],
+      "outOfScope": ["Bulk actions and archiving tasks"],
+      "testDataValues": [
+        { "name": "taskTitle", "value": "Prepare release notes", "sourceRef": "AC-4", "sensitive": false }
+      ],
+      "testTypes": ["UI"],
+      "testability": "AUTOMATABLE"
+    }]
+  }],
+  "integrationPoints": [],
+  "ambiguities": []
+}

@@ -62,17 +62,31 @@ under test and never reuse facts about any application you may know.
 ## C. Page objects & locators
 - Interact only through the injected `featurePage` fixture and ONLY with members listed in `pageContract.members`:
   - `kind: "locator"` members are Playwright `Locator` getters — use the Locator API
-    (`fill`, `click`, `check`, `uncheck`, `selectOption`, `press`, `hover`, `focus`) and web-first assertions on them.
+    (`fill`, `click`, `check`, `uncheck`, `selectOption`, `press`, `hover`, `focus`, `setInputFiles`) and web-first assertions on them.
+    A member with `containsText` locates an element that holds that text beside other content: assert it with
+    `toBeVisible()` or `toContainText()`, never `toHaveText()`.
+    A member's `state` is the first state it was verified in; when it lists `states`, the same control was verified
+    in each of them (a toolbar button still shown behind a dialog, the same action in two dialogs) and the member is
+    used in any of those states. A control whose current value a step states (a dropdown that shows "All") is asserted
+    with `toContainText()` on its member.
+    A member described as a file input takes the file a step uploads — `await featurePage.<member>.setInputFiles(data.<fixtureKey>)`
+    with the fixture key the step binds for that file. It is usually hidden: never click it or assert it visible.
   - `kind: "method"` members are async page-object methods: `open<State>()` to navigate, `visit<State>()` to request a
     state's address directly without signing in (see the UI addendum), and `signIn()` when the contract lists it — it
     performs the sign-in discovery verified, reading the account from the environment inside the page object, so an
     authenticated precondition is met by calling it and never by filling the form yourself.
+    When a test case lists `navigations`, discovery performed that step by requesting an address: call
+    `await featurePage.<member>()` for that `stepIndex`, after any sign-in. Never reach that page with a click
+    instead, and never leave the call out.
   - `kind: "flow"` members perform a verified action sequence and assert nothing. When `applicableFlows` lists a
     flow for the test case you MUST call it — `await featurePage.<member>({ <param>: <expression> })` with exactly
     the listed arguments, once per listed call, in step order — instead of performing its actions one by one.
     Never call a flow that is not listed for that tcKey. Assert the covered steps' expected results after the call.
 - Never invent a member name. A required element or state missing from the contract →
-  NEEDS_CONTEXT `{ "kind": "LOCATOR" | "STATE" }`.
+  NEEDS_CONTEXT `{ "kind": "LOCATOR" | "STATE" }`. Report one gap per step, and in its `names` list the name the step
+  gives each element you could not find — the quoted text, or the words the step uses for it ("Clear all",
+  "Apply filters") — copied exactly as the step writes it, never reworded. Repeat those names in double quotes in
+  `detail`. Leave `names` out only when the step names nothing.
 - `page` may be used only for `expect(page).toHaveURL/toHaveTitle`, `page.reload()`, `page.goBack()`,
   `page.goForward()`, `page.keyboard`, `page.setViewportSize()` (dimensions stated in the test case), and as the first
   argument of a storage helper (`storedValue(page, '<key>')`).
@@ -102,7 +116,7 @@ under test and never reuse facts about any application you may know.
       "status": "GENERATED" | "NEEDS_CONTEXT",
       "body": "<TypeScript statements only — never wrap them in a function or arrow function>",
       "stepAssertions": [ { "stepIndex": 1, "assertions": ["<exact assertion statement copied from body>"] } ],
-      "missing": [ { "kind": "LOCATOR|STATE|DATA|ENDPOINT|AUTH|EXPECTED_RESULT|SLA", "detail": "<what exactly is missing>" } ]
+      "missing": [ { "kind": "LOCATOR|STATE|DATA|ENDPOINT|AUTH|EXPECTED_RESULT|SLA", "detail": "<what exactly is missing>", "names": ["<name of each missing element, exactly as the step writes it>"] } ]
     }
   ]
 }

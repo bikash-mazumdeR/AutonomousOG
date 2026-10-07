@@ -8,17 +8,21 @@
  * Anything that cannot be reached or bound is reported per test case as NEEDS_CONTEXT — never guessed.
  */
 
-import { DISCOVERY_SETTINGS, GOTO_OPERATION, PRECONDITION_STEP_INDEX } from '../constants';
+import * as fs from 'fs';
+import * as path from 'path';
+import {
+  DISCOVERY_SETTINGS, GOTO_OPERATION, PRECONDITION_STEP_INDEX, UPLOAD_OPERATION,
+} from '../constants';
 import { ChatFn } from '../types';
 import { TraceRecorder, traceLabel } from '../../../core/llm/stagePromptTrace';
 import { AutomationTestCase } from '../contracts/automationTestCase';
-import { authenticateSession, findSignInControls, signedInStarts } from './authBootstrap';
+import { signedInStarts } from './authBootstrap';
 import { MissingItem } from '../../../core/readiness/readinessTypes';
 import { ResolvedAutProfile } from '../../../core/aut/AutProfile';
 import { parseJsonObject } from '../sub-agents/shared/generation-utils';
 import { DiscoverySession } from './domDiscovery';
 import {
-  PageMap, PageState, TestCaseTrace, TraceAction, emptyPageMap, loadPageMap, savePageMap, mergeState, locatorSignature,
+  PageMap, PageState, TestCaseTrace, TraceAction, emptyPageMap, loadPageMap, savePageMap,
 } from './pageMap';
 import { extractFlows } from './flowExtractor';
 import {
@@ -26,6 +30,11 @@ import {
 } from './navigationPlanner';
 import { agentSecrets, sanitizePageMap } from '../secrets/secretGuard';
 import { interruptedItem, isTransientFailure } from './transientFailure';
+import { boundAddresses } from './boundAddresses';
+import { boundTexts } from './boundTexts';
+import {
+  captureAndMerge, captureEntry, goToSignInEntry, pause, signIn,
+} from './sessionSteps';
 
 /** Inputs for discovering one feature. */
 export interface DiscoverFeatureParams {
@@ -46,6 +55,12 @@ export interface DiscoverFeatureParams {
   authenticate?: boolean;
   /** Records each navigation-plan request and its attempts for the prompt trace (optional). */
   trace?: TraceRecorder;
+  /**
+   * The test cases whose steps are executed, by key, on a run that regenerates only some of them. The others keep
+   * the trace the page map already holds for them; they still count for sign-in, bound texts, bound addresses and
+   * flows, so the map keeps describing all of `testCases`. Left out, every test case is executed.
+   */
+  crawlKeys?: string[];
 }
 
 /** Discovery output. */
@@ -53,13 +68,6 @@ export interface DiscoveryResult {
   pageMap: PageMap;
   /** Test cases whose required states/data could not be verified. */
   issues: Map<string, MissingItem[]>;
-}
-
-async function captureAndMerge(session: DiscoverySession, map: PageMap, entryPath?: string, reloadVerify = false): Promise<PageState> {
-  const live = await session.captureState(map.states, entryPath, reloadVerify);
-  const merged = mergeState(map, live);
-  const liveSignatures = new Set(live.elements.map((element) => locatorSignature(element)));
-  return { ...merged, elements: merged.elements.filter((element) => liveSignatures.has(locatorSignature(element))) };
 }
 
 async function requestPlan(
@@ -70,7 +78,8 @@ async function requestPlan(
   fromStep: number,
   executed: PlannedAction[],
 ): Promise<{ plan?: NavigationPlan; error?: string; malformed?: boolean }> {
-  const request = buildPlannerRequest(tc, map.states, current, fromStep, executed);
+  const addresses = boundAddresses([tc], params.fixtureValues, params.profile.baseURL);
+  const request = buildPlannerRequest(tc, map.states, current, fromStep, executed, addresses);
   let errors: string[] = [];
   // No attempt produced a JSON object: the model's output was unusable, which says nothing about the test case
   let malformed = true;
@@ -90,12 +99,22 @@ async function requestPlan(
       continue;
     }
     malformed = false;
-    const result = validateNavigationPlan(raw, current, tc, map.states, fromStep, agentSecrets(params.profile));
+    const result = validateNavigationPlan(raw, current, tc, map.states, fromStep, agentSecrets(params.profile), addresses);
     params.trace?.attempt(group, { attempt: attempt + 1, summary: result.plan ? 'plan accepted' : 'plan rejected', errors: result.plan ? [] : result.errors });
     if (result.plan) return { plan: result.plan };
     errors = result.errors;
   }
   return { error: errors.join('; '), malformed };
+}
+
+/**
+ * What an upload lacks when the file its value names is not there. The value is a path relative to the directory the
+ * tests run from; a file that does not exist is missing test data, not a broken page.
+ */
+function missingUploadFile(action: PlannedAction, value: string | undefined): MissingItem | undefined {
+  if (action.op !== UPLOAD_OPERATION || value === undefined || fs.existsSync(path.resolve(value))) return undefined;
+  const source = action.value?.binding ? `${action.value.binding} names` : 'the step names';
+  return { kind: 'DATA', detail: `Step ${action.stepIndex} uploads a file, but the file ${source} ("${value}") does not exist. A file to upload is bound as a path relative to the directory the tests run from.` };
 }
 
 async function executePlan(
@@ -105,12 +124,21 @@ async function executePlan(
   tc: AutomationTestCase,
   params: DiscoverFeatureParams,
   map: PageMap,
-): Promise<{ missing?: MissingItem; performed: TraceAction[] }> {
+): Promise<{ missing?: MissingItem; performed: TraceAction[]; reached: Record<number, string> }> {
   const performed: TraceAction[] = [];
+  // What the application shows once a step's actions are done is what that step's expected results are asserted
+  // against — a validation line, a tab's content. A plan that carries on into the next step would change or close it
+  // before the capture that follows the plan, so the state is captured at each step boundary inside the plan too.
+  const reached: Record<number, string> = {};
   for (const action of plan.actions) {
+    const previous = performed[performed.length - 1];
+    if (previous && previous.stepIndex !== action.stepIndex) {
+      // eslint-disable-next-line no-await-in-loop -- actions must run in order against the live page
+      reached[previous.stepIndex] = (await captureAndMerge(session, map)).name;
+    }
     if (action.op === GOTO_OPERATION) {
       const target = map.states.find((state) => state.name === action.state);
-      if (!target) return { missing: { kind: 'STATE', detail: `State ${action.state} is not in the page map.` }, performed };
+      if (!target) return { missing: { kind: 'STATE', detail: `State ${action.state} is not in the page map.` }, performed, reached };
       // eslint-disable-next-line no-await-in-loop -- actions must run in order against the live page
       await session.goto(target.urlPath);
       performed.push({
@@ -125,33 +153,34 @@ async function executePlan(
       continue;
     }
     const element = current.elements.find((e) => e.name === action.element);
-    if (!element) return { missing: { kind: 'LOCATOR', detail: `Element ${action.element} is not present in state ${current.name}.` }, performed };
+    if (!element) return { missing: { kind: 'LOCATOR', detail: `Element ${action.element} is not present in state ${current.name}.` }, performed, reached };
     const resolved = resolveActionValue(action, tc, params.fixtureValues);
-    if (resolved.missing) return { missing: resolved.missing, performed };
+    const missing = resolved.missing ?? missingUploadFile(action, resolved.value);
+    if (missing) return { missing, performed, reached };
     // eslint-disable-next-line no-await-in-loop -- actions must run in order against the live page
     await session.perform(element, action.op, resolved.value);
     performed.push({
       stepIndex: action.stepIndex, state: current.name, element: element.name, op: action.op, value: action.value,
     });
   }
-  return { performed };
+  return { performed, reached };
 }
 
 /** Records the actions a plan performed and the state reached after each step it covered. */
 function recordPlan(
   trace: TestCaseTrace,
   tc: AutomationTestCase,
-  step: { plan: NavigationPlan; fromStep: number; before: string; after: string; performed: TraceAction[] },
+  step: { plan: NavigationPlan; fromStep: number; before: string; after: string; performed: TraceAction[]; reached?: Record<number, string> },
 ): void {
   const {
-    plan, fromStep, before, after, performed,
+    plan, fromStep, before, after, performed, reached = {},
   } = step;
   if (performed.length > 0) trace.runs.push({ state: before, actions: performed, reachedState: after });
   const lastStep = Math.max(...tc.steps.map((s) => s.index));
   const lastCovered = plan.stopReason === 'COMPLETE' ? lastStep : (plan.nextStep ?? fromStep) - 1;
   const lastActionStep = performed.length > 0 ? performed[performed.length - 1].stepIndex : undefined;
   for (let index = fromStep; index <= lastCovered; index += 1) {
-    trace.stateAfterStep[index] = lastActionStep !== undefined && index < lastActionStep ? before : after;
+    trace.stateAfterStep[index] = reached[index] ?? (lastActionStep !== undefined && index < lastActionStep ? before : after);
   }
 }
 
@@ -210,7 +239,7 @@ async function crawlOnce(
     // A test case that starts behind the login form must therefore sign in again here, or it is
     // planned from the login page and its precondition can never be met.
     if (startSignedIn) {
-      const { state, reason, formAbsent } = await signIn(session, map, params, current);
+      const { state, reason, formAbsent } = await signIn(session, map, params.profile, current);
       if (!state) {
         const detail = `Discovery could not sign in to reach the state this test case starts from: ${reason}`;
         // Only a form that never rendered is tried again: nothing was submitted, so no account is put at risk
@@ -232,7 +261,7 @@ async function crawlOnce(
         return fail({ kind: missingKindAt(fromStep), detail }, malformed ? detail : undefined);
       }
       // eslint-disable-next-line no-await-in-loop
-      const { missing, performed } = await executePlan(session, plan, current, planned, params, map);
+      const { missing, performed, reached } = await executePlan(session, plan, current, planned, params, map);
       if (missing) return fail(missing);
       executed.push(...plan.actions);
       const before = current.name;
@@ -258,8 +287,6 @@ async function crawlOnce(
     return fail({ kind: 'STATE', detail }, isTransientFailure(err) ? detail : undefined);
   }
 }
-
-const pause = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
 
 /**
  * Discovers one test case. An attempt that was interrupted — a page load that timed out, a dropped connection, a
@@ -294,83 +321,127 @@ async function crawlTestCase(
 }
 
 /**
- * Signs in and captures the state that follows, so the crawl starts from an authenticated session.
- *
- * A failure to sign in is recorded as a warning rather than raised: the crawl still runs, and each
- * test case that needed the authenticated state reports precisely what it could not reach.
- *
- * The first sign-in that works is recorded on the page map: the page object renders it as `signIn()`,
- * which is the only way a generated test can reach a state behind the login form — credentials are
- * kept out of test data, so no test body can perform the sign-in itself.
- *
- * @param {DiscoverySession} session
- * @param {PageMap} map
- * @param {DiscoverFeatureParams} params
- * @param {PageState} from - The verified entry state holding the sign-in form
- * @returns {Promise<{ state?: PageState, reason?: string }>}
+ * Opens each address the test data names and records the state the application shows for it, so a step that
+ * navigates to that address has a known state to request. Runs in the session discovery holds at that point —
+ * signed in when the feature's test cases start signed in — because a page behind the login form answers a
+ * signed-out request with the login page. An address that cannot be opened, or that lands elsewhere, is logged
+ * and left out: the test cases that needed it then report the state they could not reach.
  */
-async function signIn(
-  session: DiscoverySession,
-  map: PageMap,
-  params: DiscoverFeatureParams,
-  from: PageState,
-): Promise<{ state?: PageState; reason?: string; formAbsent?: boolean }> {
-  // A client-rendered form may mount after the entry capture; re-capture it rather than judge a partial state.
-  const wait = {
-    recapture: () => captureAndMerge(session, map, from.entryPath),
-    budgetMs: DISCOVERY_SETTINGS.NAVIGATION_TIMEOUT_MS,
-    pollMs: DISCOVERY_SETTINGS.SIGN_IN_FORM_POLL_MS,
-  };
-  const result = await authenticateSession(session, from, params.profile.auth.credentialEnvVars || {}, process.env, wait);
-  if (!result.signedIn) return { reason: result.reason, formAbsent: result.formAbsent };
-  // The states behind the form may show the account's identifier; discovery can now recognise it when they do.
-  if (result.form) session.setAccountIdentifier({ envName: result.form.identifierEnv, value: process.env[result.form.identifierEnv] as string });
-  const state = await captureAndMerge(session, map, undefined, false);
-  if (!map.auth && result.form) map.auth = { loginState: from.name, signedInState: state.name, ...result.form };
-  return { state };
-}
-
-/**
- * Returns the browser to the entry state discovery signs in from, and returns that state.
- *
- * The entry paths are visited in turn, so the browser ends on the last one, which is often a page behind
- * the login form. Signing in there would wait out the whole navigation budget for a form that never renders.
- * An entry state that already holds the whole form is preferred. Otherwise the first entry path is used, as
- * each test case does when it signs in again, so a form that mounts late still gets its wait.
- * @param {DiscoverySession} session
- * @param {PageMap} map
- * @param {string[]} entryPaths - From the AUT profile
- * @returns {Promise<PageState | undefined>}
- */
-async function goToSignInEntry(session: DiscoverySession, map: PageMap, entryPaths: string[]): Promise<PageState | undefined> {
-  const entryStates = map.states.filter((state) => state.entryPath && !state.overlay);
-  const target = entryStates.find((state) => findSignInControls(state))
-    || entryStates.find((state) => state.entryPath === entryPaths[0])
-    || map.states[0];
-  if (!target) return undefined;
-  if (target.entryPath && session.currentPath() !== target.urlPath) await session.goto(target.entryPath);
-  return target;
-}
-
-/**
- * Opens and captures one entry path, repeating a page load that was interrupted. The last failure is thrown: without
- * its entry pages the feature has nothing to discover from.
- */
-async function captureEntry(session: DiscoverySession, map: PageMap, entryPath: string, params: DiscoverFeatureParams): Promise<void> {
-  for (let attempt = 1; ; attempt += 1) {
+async function captureBoundAddresses(session: DiscoverySession, map: PageMap, params: DiscoverFeatureParams): Promise<void> {
+  const paths = new Set(boundAddresses(params.testCases, params.fixtureValues, params.profile.baseURL).map((address) => address.urlPath));
+  for (const urlPath of paths) {
+    if (map.states.some((state) => !state.overlay && state.urlPath === urlPath)) continue;
     try {
-      // eslint-disable-next-line no-await-in-loop -- an attempt is repeated only after the previous one failed
-      await session.goto(entryPath);
+      // eslint-disable-next-line no-await-in-loop -- one browser page, sequential navigation
+      await session.goto(urlPath);
       // eslint-disable-next-line no-await-in-loop
-      await captureAndMerge(session, map, entryPath, true);
-      return;
+      const state = await captureAndMerge(session, map);
+      if (state.urlPath === urlPath) {
+        params.logger?.info?.('Discovery opened an address named by the test data', { featureId: params.featureId, urlPath, state: state.name, elements: state.elements.length });
+      } else {
+        params.logger?.warn?.('An address named by the test data led elsewhere', { featureId: params.featureId, urlPath, landedOn: state.urlPath });
+      }
     } catch (err: any) {
-      if (!isTransientFailure(err) || attempt >= DISCOVERY_SETTINGS.TRANSIENT_ATTEMPTS) throw err;
-      params.logger?.warn?.('Entry page load interrupted; retrying', { entryPath, attempt, error: String(err.message).split('\n')[0] });
-      // eslint-disable-next-line no-await-in-loop
-      await pause(DISCOVERY_SETTINGS.TRANSIENT_RETRY_DELAY_MS * attempt);
+      params.logger?.warn?.('An address named by the test data could not be opened', { featureId: params.featureId, urlPath, error: String(err.message).split('\n')[0] });
     }
   }
+}
+
+/**
+ * Records a discovery that could not open or use the application against every test case it was executing.
+ * @param {any} err
+ * @param {AutomationTestCase[]} crawl - Test cases this run executes
+ * @param {DiscoverFeatureParams} params
+ * @param {Map<string, MissingItem[]>} issues - Extended in place
+ */
+function reportDiscoveryFailure(err: any, crawl: AutomationTestCase[], params: DiscoverFeatureParams, issues: Map<string, MissingItem[]>): void {
+  params.logger?.warn?.('DOM discovery failed', { featureId: params.featureId, error: err.message });
+  // An application that is configured but did not answer is an interruption; the base URL is not in question
+  const unreachable: MissingItem = isTransientFailure(err)
+    ? interruptedItem(`Discovery could not open the application: ${err.message}`, DISCOVERY_SETTINGS.TRANSIENT_ATTEMPTS)
+    : { kind: 'AUT_UNREACHABLE', detail: `Discovery could not open the application: ${err.message}` };
+  crawl.filter((tc) => !issues.has(tc.tcKey)).forEach((tc) => issues.set(tc.tcKey, [unreachable]));
+}
+
+/**
+ * The part of discovery that needs the application: captures the entry pages, signs in when a test case starts signed
+ * in, opens the addresses the test data names and executes the steps of the test cases in `crawl`.
+ * @param {DiscoverFeatureParams} params
+ * @param {PageMap} map - Extended in place
+ * @param {AutomationTestCase[]} crawl - Test cases whose steps are executed
+ * @param {Map<string, MissingItem[]>} issues - Extended in place
+ * @param {TestCaseTrace[]} traces - Receives the trace of each test case that was executed to its end
+ */
+async function discoverLive(
+  params: DiscoverFeatureParams,
+  map: PageMap,
+  crawl: AutomationTestCase[],
+  issues: Map<string, MissingItem[]>,
+  traces: TestCaseTrace[],
+): Promise<void> {
+  const { profile } = params;
+  let session: DiscoverySession | null = null;
+  try {
+    session = await DiscoverySession.open({
+      baseURL: profile.baseURL as string,
+      testIdAttribute: profile.testIdAttribute,
+      dynamicIdPatterns: (profile.discovery.dynamicIdPatterns || []).map((pattern) => new RegExp(pattern)),
+      headless: params.headless,
+      extraLocators: profile.discovery.extraLocators || [],
+    });
+    session.setBoundTexts(boundTexts(params.testCases, params.fixtureValues, agentSecrets(profile)));
+    for (const entryPath of profile.discovery.entryPaths) {
+      // eslint-disable-next-line no-await-in-loop -- one browser page, sequential navigation
+      await captureEntry(session, map, entryPath, params.logger);
+    }
+    const signIns = signedInStarts(params.testCases, profile.auth.credentialEnvVars || {}, params.authenticate);
+    if (params.authenticate || signIns.size > 0) {
+      params.logger?.info?.('Discovery signs in for', { featureId: params.featureId, testCases: [...signIns].sort() });
+      const from = await goToSignInEntry(session, map, profile.discovery.entryPaths);
+      const bootstrap = from ? await signIn(session, map, profile, from) : { reason: 'No entry state was captured.' };
+      if (bootstrap.state) {
+        params.logger?.info?.('Discovery signed in', { featureId: params.featureId, state: bootstrap.state.name, elements: bootstrap.state.elements.length });
+      } else {
+        params.logger?.warn?.('Discovery could not sign in', { featureId: params.featureId, reason: bootstrap.reason });
+      }
+    }
+    await captureBoundAddresses(session, map, params);
+    if (profile.discovery.executeTestSteps) {
+      // Once an interruption has outlasted every attempt, the following test cases get one attempt each until one
+      // gets through: an application that is down must not cost every test case its full set of retries.
+      let attempts: number = DISCOVERY_SETTINGS.TRANSIENT_ATTEMPTS;
+      for (const tc of crawl) {
+        // eslint-disable-next-line no-await-in-loop -- test cases share one browser, run sequentially
+        const { missing, trace, interrupted } = await crawlTestCase(session, map, tc, params, signIns.has(tc.tcKey), attempts);
+        attempts = interrupted ? 1 : DISCOVERY_SETTINGS.TRANSIENT_ATTEMPTS;
+        if (missing) issues.set(tc.tcKey, [...(issues.get(tc.tcKey) || []), missing]);
+        else traces.push(trace);
+      }
+    }
+  } catch (err: any) {
+    reportDiscoveryFailure(err, crawl, params, issues);
+  } finally {
+    await session?.close();
+  }
+}
+
+/**
+ * The traces the page map holds after a run. A run that executed every test case replaces them. A run that executed
+ * only some keeps the stored trace of each other approved test case, replaces the executed ones, and drops the traces
+ * of test cases that are no longer approved. The order is the test cases' own, as on a full run.
+ * @param {TestCaseTrace[]} stored - Traces the page map held before the run
+ * @param {TestCaseTrace[]} crawled - Traces of the test cases this run executed successfully
+ * @param {DiscoverFeatureParams} params
+ * @returns {TestCaseTrace[]}
+ */
+export function mergeTraces(stored: TestCaseTrace[], crawled: TestCaseTrace[], params: Pick<DiscoverFeatureParams, 'testCases' | 'crawlKeys'>): TestCaseTrace[] {
+  if (!params.crawlKeys) return crawled;
+  const executed = new Set(params.crawlKeys);
+  const byKey = new Map<string, TestCaseTrace>([
+    ...stored.filter((trace) => !executed.has(trace.tcKey)).map((trace) => [trace.tcKey, trace] as [string, TestCaseTrace]),
+    ...crawled.map((trace) => [trace.tcKey, trace] as [string, TestCaseTrace]),
+  ]);
+  return params.testCases.flatMap((tc) => (byKey.has(tc.tcKey) ? [byKey.get(tc.tcKey) as TestCaseTrace] : []));
 }
 
 /**
@@ -381,8 +452,12 @@ async function captureEntry(session: DiscoverySession, map: PageMap, entryPath: 
 export async function discoverFeature(params: DiscoverFeatureParams): Promise<DiscoveryResult> {
   const { profile } = params;
   const pageMap = loadPageMap(params.pageMapFile, profile.testIdAttribute) || emptyPageMap(params.featureId, profile.testIdAttribute);
-  // A map saved before secrets were screened may still hold one; its traces are replaced by this run anyway
+  // A map saved before secrets were screened may still hold one; its traces are screened again before they are saved
   sanitizePageMap(pageMap, agentSecrets(profile));
+  const storedTraces = pageMap.traces || [];
+  const crawl = params.crawlKeys ? params.testCases.filter((tc) => (params.crawlKeys as string[]).includes(tc.tcKey)) : params.testCases;
+  // Nothing to execute and a map to work from: the stored map is this run's discovery, and no browser is opened
+  const storedMapOnly = Boolean(params.crawlKeys) && crawl.length === 0 && pageMap.states.length > 0;
   const issues = new Map<string, MissingItem[]>();
   const addIssue = (tcKey: string, item: MissingItem) => issues.set(tcKey, [...(issues.get(tcKey) || []), item]);
   const traces: TestCaseTrace[] = [];
@@ -391,54 +466,9 @@ export async function discoverFeature(params: DiscoverFeatureParams): Promise<Di
     return { pageMap, issues };
   }
 
-  let session: DiscoverySession | null = null;
-  try {
-    session = await DiscoverySession.open({
-      baseURL: profile.baseURL,
-      testIdAttribute: profile.testIdAttribute,
-      dynamicIdPatterns: (profile.discovery.dynamicIdPatterns || []).map((pattern) => new RegExp(pattern)),
-      headless: params.headless,
-      extraLocators: profile.discovery.extraLocators || [],
-    });
-    for (const entryPath of profile.discovery.entryPaths) {
-      // eslint-disable-next-line no-await-in-loop -- one browser page, sequential navigation
-      await captureEntry(session, pageMap, entryPath, params);
-    }
-    const signIns = signedInStarts(params.testCases, profile.auth.credentialEnvVars || {}, params.authenticate);
-    if (params.authenticate || signIns.size > 0) {
-      params.logger?.info?.('Discovery signs in for', { featureId: params.featureId, testCases: [...signIns].sort() });
-      const from = await goToSignInEntry(session, pageMap, profile.discovery.entryPaths);
-      const bootstrap = from ? await signIn(session, pageMap, params, from) : { reason: 'No entry state was captured.' };
-      if (bootstrap.state) {
-        params.logger?.info?.('Discovery signed in', { featureId: params.featureId, state: bootstrap.state.name, elements: bootstrap.state.elements.length });
-      } else {
-        params.logger?.warn?.('Discovery could not sign in', { featureId: params.featureId, reason: bootstrap.reason });
-      }
-    }
-    if (profile.discovery.executeTestSteps) {
-      // Once an interruption has outlasted every attempt, the following test cases get one attempt each until one
-      // gets through: an application that is down must not cost every test case its full set of retries.
-      let attempts: number = DISCOVERY_SETTINGS.TRANSIENT_ATTEMPTS;
-      for (const tc of params.testCases) {
-        // eslint-disable-next-line no-await-in-loop -- test cases share one browser, run sequentially
-        const { missing, trace, interrupted } = await crawlTestCase(session, pageMap, tc, params, signIns.has(tc.tcKey), attempts);
-        attempts = interrupted ? 1 : DISCOVERY_SETTINGS.TRANSIENT_ATTEMPTS;
-        if (missing) addIssue(tc.tcKey, missing);
-        else traces.push(trace);
-      }
-    }
-  } catch (err: any) {
-    params.logger?.warn?.('DOM discovery failed', { featureId: params.featureId, error: err.message });
-    // An application that is configured but did not answer is an interruption; the base URL is not in question
-    const unreachable: MissingItem = isTransientFailure(err)
-      ? interruptedItem(`Discovery could not open the application: ${err.message}`, DISCOVERY_SETTINGS.TRANSIENT_ATTEMPTS)
-      : { kind: 'AUT_UNREACHABLE', detail: `Discovery could not open the application: ${err.message}` };
-    params.testCases.filter((tc) => !issues.has(tc.tcKey)).forEach((tc) => addIssue(tc.tcKey, unreachable));
-  } finally {
-    await session?.close();
-  }
+  if (!storedMapOnly) await discoverLive(params, pageMap, crawl, issues, traces);
 
-  pageMap.traces = traces;
+  pageMap.traces = mergeTraces(storedTraces, traces, params);
   // Before flows are extracted, the map saved and the page object rendered: none of them may carry a secret value
   const sanitized = sanitizePageMap(pageMap, agentSecrets(profile));
   sanitized.leakingTraces.forEach((item, tcKey) => addIssue(tcKey, item));

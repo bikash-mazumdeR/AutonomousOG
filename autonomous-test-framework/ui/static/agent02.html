@@ -226,6 +226,18 @@
     .tc-type.type-api { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
     .tc-type.type-perf, .tc-type.type-performance { background: rgba(168, 85, 247, 0.2); color: #c084fc; }
 
+    .diff-badge {
+      display: inline-block; margin-top: 4px; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600;
+      white-space: nowrap; background: rgba(245, 158, 11, 0.2); color: #fbbf24; cursor: help;
+    }
+    .diff-title { font-weight: 700; margin-bottom: 4px; }
+    .diff-note { color: var(--text-muted, #94a3b8); margin-bottom: 8px; line-height: 1.4; }
+    .diff-group { margin-bottom: 10px; padding-left: 8px; border-left: 2px solid var(--warning); }
+    .diff-criterion { color: var(--text); margin-bottom: 4px; line-height: 1.4; }
+    .diff-item { margin: 2px 0; line-height: 1.4; }
+    .diff-status { font-weight: 600; }
+    .diff-page { opacity: 0.8; }
+
     .tc-row { transition: background 0.15s ease; }
     .tc-row:hover { background: rgba(99, 102, 241, 0.08); }
     .tc-row.unchecked { opacity: 0.5; background: rgba(0,0,0,0.2); }
@@ -1188,13 +1200,60 @@
       return linesHtml + more;
     }
 
+    // ── Application Survey Differences ────────────────────────────────────
+    // A difference is a name the requirement quotes that the read-only survey did not find as written. The survey
+    // sees only the pages it opened, so the wording is "not found on the surveyed pages", never "does not exist".
+    const DIFFERENCE_STATUS_TEXT = {
+      NOT_FOUND: 'not found on the surveyed pages',
+      DIFFERENT_CASE: 'written differently on the surveyed pages',
+      CLOSEST: 'not found on the surveyed pages'
+    };
+
+    function differenceBadgeHtml(tc) {
+      const differences = tc.applicationDifferences || [];
+      if (differences.length === 0) return '';
+      const title = differences.map(d => `${d.criterionRef}: "${d.requirementText}" — ${DIFFERENCE_STATUS_TEXT[d.status] || d.status}`).join('\n');
+      return ` <span class="diff-badge" title="${escapeHtml(title)}">${differences.length} app difference${differences.length === 1 ? '' : 's'}</span>`;
+    }
+
+    function renderApplicationDifferences(exportData) {
+      const box = document.getElementById('warningsList');
+      if (!box) return;
+      const summary = exportData.surveySummary;
+      if (!summary) { box.innerHTML = ''; return; }
+      const differences = exportData.applicationDifferences || [];
+      const groups = new Map();
+      differences.forEach((d) => {
+        const key = `${d.featureId}/${d.userStoryId} ${d.criterionRef}`;
+        if (!groups.has(key)) groups.set(key, { text: d.criterionText, items: [] });
+        groups.get(key).items.push(d);
+      });
+      const captured = summary.capturedAt ? new Date(summary.capturedAt).toLocaleString() : '';
+      const groupHtml = [...groups.entries()].map(([key, group]) => `
+        <div class="diff-group">
+          <div class="diff-criterion"><strong>${escapeHtml(key)}</strong> ${escapeHtml(group.text || '')}</div>
+          ${group.items.map(d => `<div class="diff-item">
+            <span class="diff-status">${escapeHtml(DIFFERENCE_STATUS_TEXT[d.status] || d.status)}</span>
+            “${escapeHtml(d.requirementText)}”${d.closest ? ` — closest: “${escapeHtml(d.closest)}”${d.page ? ` <span class="diff-page">(${escapeHtml(d.page)})</span>` : ''}` : ''}
+          </div>`).join('')}
+        </div>`).join('');
+      const notOpened = (summary.notOpened || []).length
+        ? `<div class="diff-note">Listed in discovery.survey.open but not opened: ${summary.notOpened.map(name => `“${escapeHtml(name)}”`).join(', ')}</div>` : '';
+      box.innerHTML = `
+        <div class="diff-title">Application survey — ${differences.length} difference${differences.length === 1 ? '' : 's'} from the requirement</div>
+        <div class="diff-note">${(summary.pages || []).length} page(s) and opened view(s) surveyed${captured ? ` · ${escapeHtml(captured)}` : ''}. The requirement decides what is tested; these are for you to check.</div>
+        ${groupHtml || '<div class="diff-note">Every name the requirement quotes was found on the surveyed pages.</div>'}
+        ${notOpened}`;
+    }
+
     // ── Results Rendering ─────────────────────────────────────────────────
     function renderResults(testCasesOutput) {
       const exportData = testCasesOutput.zephyrExport;
       if (!exportData || !exportData.testCases) return;
-      
+
       allTestCases = exportData.testCases;
       updateSummaryCounts();
+      renderApplicationDifferences(exportData);
 
       DOM.tcTableBody.innerHTML = '';
       allTestCases.forEach((tc) => {
@@ -1208,7 +1267,7 @@
         tr.innerHTML = `
           <td><input type="checkbox" class="tc-checkbox" data-key="${tc.key}" ${isChecked ? 'checked' : ''}></td>
           <td class="tc-key">${tc.key}</td>
-          <td><span class="tc-type type-${typeClass}" id="type-badge-${tc.key}">${escapeHtml(tc.type)}</span></td>
+          <td><span class="tc-type type-${typeClass}" id="type-badge-${tc.key}">${escapeHtml(tc.type)}</span>${differenceBadgeHtml(tc)}</td>
           <td>
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
               <a href="javascript:void(0)" class="tc-name-link" data-key="${tc.key}" id="name-${tc.key}" title="Click to view/edit test steps">${escapeHtml(tc.name)}</a>

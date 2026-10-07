@@ -7,10 +7,13 @@ describe elements that the input does not list. This skill is application-agnost
 
 ## Input
 - `testCase`: the approved test case (steps with actions, expected results and data bindings).
-- `knownStates`: states already discovered, each with its verified `elements` (name, role, accessible name).
+- `knownStates`: states already discovered, each with its verified `elements` (name, role, accessible name; `inputType`
+  for an input, `text` for an element that is plain text the page shows).
 - `currentState`: the state the browser is in now. Its `overlay`, when set, names the dialog or menu that is open
   (e.g. `alertdialog "Log out?"`): the state has the same `urlPath` as the page underneath, and its `elements` are
   the overlay's own — the page behind a modal overlay is inert until the overlay closes.
+- `addresses` (when present): the data tokens of this test case whose value is an address of the application, each
+  with its `urlPath` and the known `state` at that address (`null` when discovery could not open it).
 
 ## Rules
 1. Plan actions ONLY with elements listed under `currentState.elements`. Never invent an element name.
@@ -22,12 +25,13 @@ describe elements that the input does not list. This skill is application-agnost
 4. If a step cannot be performed with the listed elements and does not lead to a new state, set
    `stopReason: "NOT_ACHIEVABLE"` and explain in `detail`.
 5. If all steps are planned, set `stopReason: "COMPLETE"`.
-6. Only these operations exist: `fill`, `click`, `dblclick`, `hover`, `check`, `uncheck`, `selectOption`, `press` (on an
-   element); `reload`, `goBack`, `goForward` (on the page — omit `element`); and `goto` (omit `element`, give
+6. Only these operations exist: `fill`, `click`, `dblclick`, `hover`, `check`, `uncheck`, `selectOption`, `press`,
+   `setInputFiles` (on an element); `reload`, `goBack`, `goForward` (on the page — omit `element`); and `goto` (omit `element`, give
    `"state": "<name>"` from `knownStates`), which requests that state's address directly — no sign-in, no action — for
    a step that says the user opens or navigates to an address. A menu or dialog state shares its page's address and
    can never be a `goto` target. Use `hover` only when a step says the user hovers or points at something; use page
-   operations and `goto` only when a step asks for them.
+   operations and `goto` only when a step asks for them. A step that navigates to a token listed under `addresses`
+   is a `goto` to that entry's `state`; when its `state` is `null`, stop with `NOT_ACHIEVABLE`.
 7. `currentState` is where the browser is right now, after `executedActions` were performed. Never repeat an
    executed action. When `executedActions` already perform everything the remaining steps describe, return
    `stopReason: "COMPLETE"` with an empty `actions` array.
@@ -37,6 +41,13 @@ describe elements that the input does not list. This skill is application-agnost
    open", "the user has completed the logout flow"). Establish it from `currentState` with verified elements exactly
    as you perform a step — a menu to open, a dialog to reach, a logout to complete, across as many states as it takes.
    When `currentState` already satisfies it, plan nothing for it and continue with step 1. It has no expected results.
+10. A step that says the user uploads, attaches, imports or selects a file is performed with `setInputFiles` on the
+   element whose `inputType` is `file`, with the value the step binds for that file. That element is usually hidden
+   behind a drop zone or an upload button: never click it, and never click the drop zone in its place (that opens the
+   operating system's file dialog, which the harness cannot use). Without a file input in `currentState`, or without a
+   bound file, stop with `NOT_ACHIEVABLE`.
+11. An element listed with a `text` and no `role` is plain text the page shows. It may be clicked when a step says
+   the user clicks or opens the thing that text names — a record's card or row, named by a value the step binds.
 
 ## Output — a single JSON object, no prose
 {

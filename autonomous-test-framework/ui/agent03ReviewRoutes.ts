@@ -13,6 +13,8 @@ import { profileSecrets } from '../core/aut/knownSecrets';
 import { redactReviewSecrets } from '../agents/03-test-case-reviewer/readiness/secrets';
 import { Logger } from '../core/logger/Logger';
 import { syncFeatureFiles } from '../agents/02-test-case-generator/utils';
+import { attachSurveySuggestions } from '../agents/02-test-case-generator/analysis/surveyAnswers';
+import { loadSurvey, surveyFileFor } from '../core/aut/applicationSurvey';
 import { ReviewReadinessContext } from '../agents/03-test-case-reviewer/readiness/holdReview';
 import { refreshReviewReadiness } from '../agents/03-test-case-reviewer/readiness/reviewReadiness';
 import {
@@ -20,6 +22,7 @@ import {
 } from '../agents/03-test-case-reviewer/readiness/reviewOverrides';
 
 const REVIEW_ARTIFACT = 'reviewedTestCases';
+const SURVEY_ARTIFACT = 'applicationSurvey';
 const REQUIREMENTS_ARTIFACT = 'analyzedRequirements';
 
 const HTTP_STATUS_FOR: Readonly<Record<DecisionOutcome, number>> = Object.freeze({
@@ -28,6 +31,23 @@ const HTTP_STATUS_FOR: Readonly<Record<DecisionOutcome, number>> = Object.freeze
   [DECISION_OUTCOME.NOT_FOUND]: 404,
   [DECISION_OUTCOME.INVALID]: 400,
 });
+
+/**
+ * Puts on each open question of the review the answer the application survey suggests for it, when it has one. The
+ * survey is the one this run took, or else the one last saved for the requirement. Never fails the caller: a review
+ * without suggestions is the review as it always was.
+ * @param {any} reviewedTestCases - reviewedTestCases artifact as it is about to be sent (changed in place)
+ * @param {any} requirements - analyzedRequirements artifact
+ * @returns {Promise<void>}
+ */
+export async function suggestAnswersFromSurvey(reviewedTestCases: any, requirements: any): Promise<void> {
+  if (!reviewedTestCases) return;
+  try {
+    const survey = await stateManager.getPipelineArtifact(SURVEY_ARTIFACT)
+      || (requirements ? loadSurvey(surveyFileFor(stateManager.getProjectId(), requirements)) : null);
+    attachSurveySuggestions(reviewedTestCases, survey);
+  } catch (_) { /* suggestions are a convenience; the review is shown without them */ }
+}
 
 interface ReviewSession {
   store: ClarificationStore;

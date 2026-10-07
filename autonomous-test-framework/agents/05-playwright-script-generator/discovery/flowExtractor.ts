@@ -8,7 +8,7 @@
 
 import * as crypto from 'crypto';
 import {
-  DATA_FIXTURE, ENV_FUNCTION, FLOW_SETTINGS, GOTO_OPERATION, PRECONDITION_STEP_INDEX,
+  DATA_FIXTURE, ENV_FUNCTION, FLOW_SETTINGS, GOTO_OPERATION, PRECONDITION_STEP_INDEX, UPLOAD_OPERATION,
 } from '../constants';
 import { AutomationTestCase } from '../contracts/automationTestCase';
 import {
@@ -103,7 +103,7 @@ function flowName(run: TraceRun, taken: Set<string>): string {
 }
 
 /** Operations whose second consecutive use on the same element overwrites the first. */
-const OVERWRITING_OPS: ReadonlySet<string> = new Set(['fill', 'selectOption']);
+const OVERWRITING_OPS: ReadonlySet<string> = new Set(['fill', 'selectOption', UPLOAD_OPERATION]);
 
 /**
  * Whether a run repeats an overwriting action on the same element back to back (e.g. fill username, fill username).
@@ -243,6 +243,30 @@ export function preconditionActionsFor(
     }
   }
   return actions;
+}
+
+/** An address discovery requested to perform a step, as the page-object method that requests it. */
+export interface StepNavigation {
+  stepIndex: number;
+  member: string;
+}
+
+/**
+ * The addresses discovery requested while performing the test case's steps (not its precondition), each resolved to
+ * the page-object navigation method. A generated body performs the step the same way: a click that happens to lead
+ * to the same page is a different action, and leaving the request out starts the step from the wrong page.
+ * @param {TestCaseTrace | undefined} trace
+ * @param {ReadonlyMap<string, string>} navigationByState - State name → the method that requests its address directly
+ * @returns {StepNavigation[]} One entry per step and method, in step order
+ */
+export function stepNavigationsFor(trace: TestCaseTrace | undefined, navigationByState: ReadonlyMap<string, string>): StepNavigation[] {
+  const navigations = new Map<string, StepNavigation>();
+  for (const action of (trace?.runs || []).flatMap((run) => run.actions)) {
+    const member = action.op === GOTO_OPERATION && action.target ? navigationByState.get(action.target) : undefined;
+    if (!member || action.stepIndex === PRECONDITION_STEP_INDEX) continue;
+    navigations.set(`${action.stepIndex}|${member}`, { stepIndex: action.stepIndex, member });
+  }
+  return [...navigations.values()].sort((a, b) => a.stepIndex - b.stepIndex);
 }
 
 /** A state discovery verified after a step: its name, URL path and, when a dialog or menu was open, that overlay. */

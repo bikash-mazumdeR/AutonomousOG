@@ -48,6 +48,165 @@
         }
       ]
     },
+    "nexocrm-leads-module": {
+      "sourceReviewId": "tc_review_1791295499828",
+      "files": [
+        "tests/projects/nexolvi/pages/NexoCRMLeadsPage.ts",
+        "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts"
+      ],
+      "testCases": [
+        {
+          "tcKey": "TC-001",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "0b068ab864bf"
+        },
+        {
+          "tcKey": "TC-002",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "49d7c362ff15"
+        },
+        {
+          "tcKey": "TC-003",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "63d2688f8d53"
+        },
+        {
+          "tcKey": "TC-004",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "eb221aa878b5"
+        },
+        {
+          "tcKey": "TC-005",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "a7114e3bd480"
+        },
+        {
+          "tcKey": "TC-006",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "142c6d59901d"
+        },
+        {
+          "tcKey": "TC-007",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "e29edeb9e339"
+        },
+        {
+          "tcKey": "TC-008",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "1d581b4fc485"
+        },
+        {
+          "tcKey": "TC-009",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-010",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "985320829117"
+        },
+        {
+          "tcKey": "TC-011",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "95c1ed6ccede"
+        },
+        {
+          "tcKey": "TC-012",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "3a0933c1f414"
+        },
+        {
+          "tcKey": "TC-013",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "2e49712c3959"
+        },
+        {
+          "tcKey": "TC-014",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "f2bad9fba690"
+        },
+        {
+          "tcKey": "TC-015",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "eddedb5d8399"
+        },
+        {
+          "tcKey": "TC-016",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "d70eec02df9d"
+        },
+        {
+          "tcKey": "TC-017",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "88c83adc1cfb"
+        },
+        {
+          "tcKey": "TC-018",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-019",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "4a6e92896d5e"
+        },
+        {
+          "tcKey": "TC-020",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "96aa37856a13"
+        },
+        {
+          "tcKey": "TC-021",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "786f09e09dba"
+        },
+        {
+          "tcKey": "TC-022",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "5e4c9ed0ce4e"
+        },
+        {
+          "tcKey": "TC-023",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "e9be0d3263f8"
+        },
+        {
+          "tcKey": "TC-024",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi/specs/NexoCRMLeads.spec.ts",
+          "fingerprint": "81e0cce5be06"
+        }
+      ],
+      "prompts": {
+        "UI": {
+          "skillVersion": "4.3.0",
+          "fingerprint": "40701438c17e"
+        },
+        "DISCOVERY": {
+          "skillVersion": "1.0.0",
+          "fingerprint": "70acf73272a1"
+        }
+      }
+    },
     "profile-feature": {
       "sourceReviewId": "tc_review_1790095125971",
       "files": [

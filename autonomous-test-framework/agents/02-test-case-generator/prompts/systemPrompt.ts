@@ -8,6 +8,7 @@
  * Marker syntax in the skill / LEARNINGS markdown:
  *   - `<text> <!-- type:negative,edge -->` — the line is kept only when one of the listed types is active
  *   - a line holding only `<!-- type:api -->` opens a block that ends at `<!-- /type -->`
+ *   - `<!-- type:survey -->` marks guidance that applies only when the run has an application survey
  */
 
 import { TYPE_TAGS } from '../constants';
