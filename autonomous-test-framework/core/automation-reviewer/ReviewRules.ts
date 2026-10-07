@@ -139,9 +139,10 @@ function checkCompleteness(ast: any, expectedTCKeys: string[]): Finding[] {
  * @param {string} code
  * @param {FILE_TYPE} fileType
  * @param {string[]} [expectedTCKeys] - When given (specs only), every key must appear as a 'TC Key' annotation.
+ * @param {string[]} [declaredSelectors] - Selectors the AUT profile declares; exempt from the selector-form rule in page objects
  * @returns {ReviewResult}
  */
-export function analyzeWithAST(code: string, fileType: FILE_TYPE, expectedTCKeys?: string[]): ReviewResult {
+export function analyzeWithAST(code: string, fileType: FILE_TYPE, expectedTCKeys?: string[], declaredSelectors: string[] = []): ReviewResult {
   let ast: any;
   try {
     ast = parseTypeScript(code);
@@ -152,7 +153,7 @@ export function analyzeWithAST(code: string, fileType: FILE_TYPE, expectedTCKeys
     };
   }
 
-  const findings = [...collectQualityFindings(ast, fileType), ...collectIntegrityFindings(ast, fileType)];
+  const findings = [...collectQualityFindings(ast, fileType), ...collectIntegrityFindings(ast, fileType, declaredSelectors)];
   if (expectedTCKeys && expectedTCKeys.length > 0 && fileType === FILE_TYPE.SPEC) {
     findings.push(...checkCompleteness(ast, expectedTCKeys));
   }

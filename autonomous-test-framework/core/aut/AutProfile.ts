@@ -212,6 +212,19 @@ export function validateAutProfile(raw: any): string[] {
 }
 
 /**
+ * The CSS selectors a project's AUT profile declares (discovery.extraLocators), as written there.
+ * @param {string} projectId
+ * @returns {string[]} Empty when the project has no profile or declares none
+ */
+export function declaredSelectors(projectId: string): string[] {
+  try {
+    return (loadAutProfile(projectId).discovery.extraLocators || []).map((extra) => extra.css);
+  } catch (_) {
+    return [];
+  }
+}
+
+/**
  * Loads and validates the AUT profile for a project.
  * @param {string} projectId
  * @param {NodeJS.ProcessEnv} [env]

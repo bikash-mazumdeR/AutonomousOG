@@ -19,6 +19,7 @@ import {
   FILE_TYPE, FINDING_SEVERITY, ANALYSIS_RULES, analyzeWithAST,
 } from '../../core/automation-reviewer/ReviewRules';
 import { FRAMEWORK_ROOT } from '../../core/aut/projectPaths';
+import { declaredSelectors } from '../../core/aut/AutProfile';
 import { Logger } from '../../core/logger/Logger';
 import { FRAMEWORK_CONFIG, PIPELINE_STAGES } from '../../config/framework.config';
 import { llmClient } from '../../core/llm/LLMClient';
@@ -269,7 +270,9 @@ Return ONLY the raw JSON array.
     let current = source;
 
     // Run AST-based review
-    const { findings, patchedCode } = analyzeWithAST(current, file.type, file.type === FILE_TYPE.SPEC ? expectedKeys : undefined);
+    const { findings, patchedCode } = analyzeWithAST(
+      current, file.type, file.type === FILE_TYPE.SPEC ? expectedKeys : undefined, declaredSelectors(stateManager.getProjectId()),
+    );
     const patches = [];
 
     if (patchedCode !== current) {

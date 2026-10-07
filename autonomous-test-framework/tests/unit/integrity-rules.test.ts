@@ -71,6 +71,25 @@ export class F01Page extends BasePage {
     expect(ids.filter((id) => id === 'INT-011').length).toBeGreaterThanOrEqual(2);
   });
 
+  it('does not flag a selector the AUT profile declares, in a page object only', () => {
+    const declared = 'button[aria-label="Show"], button[aria-label="Hide"]';
+    const pom = `import { Page, Locator } from '@playwright/test';
+import { BasePage } from '../../../pages/BasePage';
+export class F01Page extends BasePage {
+  constructor(page: Page) { super(page); }
+  get toggle(): Locator { return this.page.locator(${JSON.stringify(declared)}); }
+  get guessed(): Locator { return this.page.locator('#a, #b'); }
+}`;
+    const messages = (selectors: string[]) => analyzeWithAST(pom, FILE_TYPE.POM, undefined, selectors).findings
+      .filter((f) => f.ruleId === 'INT-011').map((f) => f.message);
+    expect(messages([])).toHaveLength(2);
+    // The declared selector is exempt; a multi-selector nobody declared is still flagged
+    expect(messages([declared])).toEqual([expect.stringContaining('#a, #b')]);
+    // In a spec a declared selector earns nothing: specs use page-object members
+    const inSpec = analyzeWithAST(spec(`    await expect(page.locator(${JSON.stringify(declared)})).toBeVisible();`), FILE_TYPE.SPEC, undefined, [declared]).findings;
+    expect(inSpec.filter((f) => f.ruleId === 'INT-011').some((f) => /multi-selector/.test(f.message))).toBe(true);
+  });
+
   it('catches the false-positive patterns found in previously generated specs', () => {
     const legacy = spec(`    let dialogTriggered = false;
     let dialogMessage = '';

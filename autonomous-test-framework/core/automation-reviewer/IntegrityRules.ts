@@ -159,8 +159,10 @@ function hasTopLevelComma(selector: string): boolean {
   return false;
 }
 
-function checkSelector(value: string, line: number | undefined, findings: Finding[]): void {
+function checkSelector(value: string, line: number | undefined, findings: Finding[], declared: ReadonlySet<string>): void {
   const selector = value.trim();
+  // A selector the AUT profile declares was written by a person for this application, not guessed by the generator
+  if (declared.has(selector)) return;
   if (/^(\(?\/\/|xpath=)/i.test(selector)) {
     findings.push(make('INT-011', `XPath selector "${selector}" is brittle.`, 'Use a verified role/test-id/label locator from the page contract.', line));
   }
@@ -212,7 +214,7 @@ function isDefaultModeOnly(node: any): boolean {
   return key === 'mode' && LITERAL_TYPES.has(property.value?.type) && property.value.value === 'default';
 }
 
-function checkMemberCall(node: any, isSpec: boolean, findings: Finding[]): void {
+function checkMemberCall(node: any, isSpec: boolean, findings: Finding[], declared: ReadonlySet<string>): void {
   const { callee } = node;
   if (callee.type !== 'MemberExpression') return;
   const name = propName(callee) || '';
@@ -242,7 +244,7 @@ function checkMemberCall(node: any, isSpec: boolean, findings: Finding[]): void 
     findings.push(make('INT-011', `Positional locator .${name}() depends on element order.`, 'Use a unique locator.', line, isSpec ? FINDING_SEVERITY.BLOCKER : FINDING_SEVERITY.MAJOR));
   }
   if (name === 'locator' && isLiteral(node.arguments[0]) && typeof node.arguments[0].value === 'string') {
-    checkSelector(node.arguments[0].value, line, findings);
+    checkSelector(node.arguments[0].value, line, findings, declared);
   }
   if (name === 'includes' && literalArrayOfAtLeastTwo(callee.object)) {
     findings.push(make('INT-006', 'Accept-any-of check over a list of literal values.', 'Assert the single expected value from the test case.', line));
@@ -260,11 +262,11 @@ function countExpectCalls(fnNode: any): number {
   return count;
 }
 
-function checkCall(path: any, isSpec: boolean, findings: Finding[]): void {
+function checkCall(path: any, isSpec: boolean, findings: Finding[], declared: ReadonlySet<string>): void {
   const { node } = path;
   if (isExpectCall(node)) checkExpectCall(path, findings);
   checkAssertionShape(node, findings);
-  checkMemberCall(node, isSpec, findings);
+  checkMemberCall(node, isSpec, findings, declared);
   if (node.callee.type === 'Identifier' && node.callee.name === 'setTimeout') {
     findings.push(make('INT-008', 'setTimeout() introduces an arbitrary wait.', 'Use web-first assertions that auto-wait.', node.loc?.start.line));
   }
@@ -297,11 +299,14 @@ function dedupe(findings: Finding[]): Finding[] {
  * Collects integrity findings from a parsed TypeScript AST. K6 scripts are not checked.
  * @param {any} ast - recast AST (TypeScript parser)
  * @param {FILE_TYPE} fileType
+ * @param {Iterable<string>} [declaredSelectors] - Selectors the AUT profile declares (discovery.extraLocators); a page
+ *   object that uses one verbatim is not flagged for that selector's form. Specs get no such exemption.
  * @returns {Finding[]}
  */
-export function collectIntegrityFindings(ast: any, fileType: FILE_TYPE): Finding[] {
+export function collectIntegrityFindings(ast: any, fileType: FILE_TYPE, declaredSelectors: Iterable<string> = []): Finding[] {
   if (fileType === FILE_TYPE.K6) return [];
   const isSpec = fileType === FILE_TYPE.SPEC;
+  const declared: ReadonlySet<string> = new Set(fileType === FILE_TYPE.POM ? [...declaredSelectors].map((selector) => selector.trim()) : []);
   const findings: Finding[] = [];
   const checkForce = (path: any) => {
     const { node } = path;
@@ -312,7 +317,7 @@ export function collectIntegrityFindings(ast: any, fileType: FILE_TYPE): Finding
   };
 
   recast.visit(ast, {
-    visitCallExpression(path: any) { checkCall(path, isSpec, findings); this.traverse(path); },
+    visitCallExpression(path: any) { checkCall(path, isSpec, findings, declared); this.traverse(path); },
     visitTryStatement(path: any) {
       if (isSpec) findings.push(make('INT-003', 'try/catch in a test can swallow failures.', 'Let failures propagate.', path.node.loc?.start.line));
       this.traverse(path);
