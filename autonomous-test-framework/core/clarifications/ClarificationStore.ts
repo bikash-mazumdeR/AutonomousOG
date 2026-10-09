@@ -166,6 +166,42 @@ export class ClarificationStore {
     return this.get(id);
   }
 
+  /**
+   * Merges fields into a clarification's context (how an answer was taken in, what was auto-filled). Never changes
+   * the status or the answer.
+   * @param {string} id
+   * @param {Record<string, unknown>} patch
+   * @returns {Clarification | null}
+   */
+  setContext(id: string, patch: Record<string, unknown>): Clarification | null {
+    const existing = this.get(id);
+    if (!existing) return null;
+    stateDb.prepare('UPDATE project_clarifications SET context_json = ? WHERE id = ? AND project_id = ?')
+      .run(JSON.stringify({ ...existing.context, ...patch }), id, this._projectId);
+    return this.get(id);
+  }
+
+  /**
+   * Reopens an answered question whose recorded answer turned out not to be one (an agreement, a comment), so it is
+   * asked again. The refused answer is kept on the context for the human to see; no round is consumed, because the
+   * answer never reached the test case.
+   * @param {string} id
+   * @param {string} reason - Why the answer was refused
+   * @returns {Clarification | null}
+   */
+  reopenWithReason(id: string, reason: string): Clarification | null {
+    const existing = this.get(id);
+    if (!existing) return null;
+    const context = {
+      ...existing.context,
+      rejectedAnswer: { answer: existing.answer ?? null, reason, answeredBy: existing.answeredBy ?? null, answeredAt: existing.answeredAt ?? null },
+      previousAnswer: existing.answer ?? existing.context.previousAnswer,
+    };
+    stateDb.prepare(`UPDATE project_clarifications SET status = ?, context_json = ?, answer = NULL, answered_by = NULL, answered_at = NULL
+      WHERE id = ? AND project_id = ?`).run(CLARIFICATION_STATUS.OPEN, JSON.stringify(context), id, this._projectId);
+    return this.get(id);
+  }
+
   /** Clarification by id (within this project). */
   get(id: string): Clarification | null {
     const row = stateDb.prepare('SELECT * FROM project_clarifications WHERE id = ? AND project_id = ?').get(id, this._projectId);

@@ -14,7 +14,7 @@ import { isEnvVarName, toEnvVarName } from '../../core/aut/envVarNames';
 import { RUNTIME_TYPE, VALUE_SOURCE } from './constants';
 import {
   ARBITRARY_WORDS, CASE_WORDS, NEGATIVE_WORDS, RUNTIME_SENTINEL, VALUE_CLASS, ValueClass,
-  classifyPlaceholder, deriveGenericValue, resolveByIntent, splitPlaceholderWords,
+  classifyPlaceholder, deriveGenericValue, isDeliberateInput, resolveByIntent, splitPlaceholderWords,
 } from './placeholderIntent';
 import {
   AnswerIndex, OverrideIndex, RequirementValue, answerFor, overrideFor, requirementValueFor, statedUsername,
@@ -169,10 +169,23 @@ function boundToEnvironment(key: string, valueClass: ValueClass, ctx: PolicyCont
   return { valueClass, entry: runtimeEntry(envVar, VALUE_SOURCE.REQUIREMENT, valueClass, note), envIssue };
 }
 
+/**
+ * A requirement value for a deliberate input ("invalidPassword", "wrongEmail") that the analysis marked sensitive: it
+ * is a value that must be refused by the application, not a secret, so it is used as stated — or generated when the
+ * requirement names it without stating it — and never bound to an ARIA_INVALID_* environment variable.
+ */
+function deliberateRequirementValue(key: string, valueClass: ValueClass, stated: RequirementValue, where: string): PolicyResult | null {
+  if (valueClass !== VALUE_CLASS.GENERATABLE || !isDeliberateInput(key) || stated.envVar) return null;
+  if (stated.value === undefined) return null;
+  return { valueClass, entry: literalEntry(key, stated.value, VALUE_SOURCE.REQUIREMENT, valueClass, `Copied from ${where}`) };
+}
+
 function fromRequirement(key: string, valueClass: ValueClass, ctx: PolicyContext): PolicyResult | null {
   const stated = requirementValueFor(ctx.requirementValues, key, ctx.tc);
   if (!stated) return null;
   const where = stated.sourceRef || 'the requirement';
+  // A deliberately wrong input is never a secret, whatever the analysis says: stated → copied, unstated → generated
+  if (valueClass === VALUE_CLASS.GENERATABLE && isDeliberateInput(key) && !stated.envVar) return deliberateRequirementValue(key, valueClass, stated, where);
   // A project that declares an environment variable for a placeholder has decided where its value comes from:
   // the requirement may state the value for readers, but the fixture must still reference the variable.
   const declaredByProject = Boolean(declaredEnvVar(key, ctx.profile)) && !ctx.profile?.credentialsInFixture;

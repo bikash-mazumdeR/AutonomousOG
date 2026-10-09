@@ -94,9 +94,13 @@ function subjectOf(words: string[]): Subject | null {
 
 /**
  * A deliberately made-up input: wrong, arbitrary, case-variant, different from the real value, shortest possible or a
- * boundary string. Such a value is generated, never read from the environment as a secret — even when it is a password.
+ * boundary string. Such a value is generated, never read from the environment as a secret — even when it is a password,
+ * and even when the requirement calls it sensitive: "invalidPassword" is a value that must fail, not a secret.
+ * @param {string | string[]} keyOrWords - Placeholder name without braces, or its words
+ * @returns {boolean}
  */
-function isDeliberateInput(words: string[]): boolean {
+export function isDeliberateInput(keyOrWords: string | string[]): boolean {
+  const words = Array.isArray(keyOrWords) ? keyOrWords : splitPlaceholderWords(keyOrWords);
   return hasAny(words, NEGATIVE_WORDS) || hasAny(words, ARBITRARY_WORDS) || hasAny(words, CASE_WORDS)
     || hasAny(words, DIFFERENT_WORDS) || hasAny(words, SHORT_WORDS) || hasPhrase(words, ['too', 'long'])
     // "long" alone is no boundary: a "longLivedToken" is a real secret, a "tooLongPassword" is made up.

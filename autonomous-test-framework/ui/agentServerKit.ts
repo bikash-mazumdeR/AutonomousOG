@@ -31,6 +31,8 @@ import { memoryEngine } from '../core/project-memory/MemoryEngine';
 import { Logger } from '../core/logger/Logger';
 import { isAutomationApproved } from '../core/types';
 import { resolveProjectId as resolveProjectIdShared } from '../core/state-manager/projectResolver';
+import { PreflightReport, formatPreflight, runPreflight } from '../core/pipeline/preflight';
+import { AGENT05_STAGE_ID, autoRerunBlocker } from '../core/pipeline/answerRerun';
 
 /** Framework root (the parent of ui/). */
 export const FRAMEWORK_DIR = path.resolve(__dirname, '..');
@@ -268,6 +270,90 @@ export function createAgentRunner(options: {
   };
 }
 
+// ─── Scoped Agent 05 re-run after answers ─────────────────────────────────────
+
+/** How long the UI waits after the last answer before it starts Agent 05, so a burst of answers makes one run. */
+export const RERUN_DEBOUNCE_MS = 15000;
+
+const AGENT05_AGENT_PATH = path.join(FRAMEWORK_DIR, 'agents', '05-playwright-script-generator', 'agent.ts');
+
+/** The one pending scoped run per UI process: keys merge until the timer fires. */
+let pendingRerun: { keys: Set<string>; timer: NodeJS.Timeout } | null = null;
+
+/** Handle on a scheduled run. */
+export interface ScheduledRerun {
+  keys: string[];
+  cancel(): void;
+}
+
+/**
+ * Starts Agent 05 for the named test cases, unless the pipeline state forbids it (review not approved, Agent 05
+ * running, automatic re-runs disabled). The child's output goes to the logger; the Agent 05 UI shows the result
+ * through the pipeline state as it does for any run.
+ * @param {string[]} keys
+ * @param {Logger} logger
+ * @returns {Promise<ChildProcess | null>} Null when the run was not started
+ */
+export async function startScopedAgent05Run(keys: string[], logger: Logger): Promise<ChildProcess | null> {
+  const only = onlyArgument(keys);
+  if (!only.arg) return null;
+  await ensureStateReady();
+  const state = await stateManager.getFullState();
+  const blocker = autoRerunBlocker(state.stages as any);
+  if (blocker) {
+    logger.info('Scoped Agent 05 run not started', { keys, reason: blocker });
+    return null;
+  }
+  const projectId = stateManager.getProjectId();
+  await stateManager.markStageRunning(AGENT05_STAGE_ID);
+  const child = spawn(process.execPath, ['-r', 'ts-node/register', AGENT05_AGENT_PATH, `--project=${projectId}`, only.arg], {
+    cwd: FRAMEWORK_DIR, env: { ...process.env }, stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  logger.info('Scoped Agent 05 run started after answers', { project: projectId, keys });
+  const splitter = createLineSplitter();
+  child.stdout?.on('data', (chunk: Buffer) => splitter.push(chunk).forEach((line) => logger.info(`[agent05] ${line}`)));
+  child.stderr?.on('data', (chunk: Buffer) => splitter.push(chunk).forEach((line) => logger.warn(`[agent05] ${line}`)));
+  child.on('close', (code: number) => logger.info('Scoped Agent 05 run exited', { code, keys }));
+  child.on('error', (err: Error) => logger.error('Scoped Agent 05 run failed to spawn', { error: err.message }));
+  return child;
+}
+
+/**
+ * Schedules a scoped Agent 05 run for the keys, debounced: keys given within the window merge into one run.
+ * @param {string[]} keys
+ * @param {Logger} logger
+ * @param {{ debounceMs?: number, start?: (keys: string[], logger: Logger) => Promise<unknown> }} [options] - The
+ *   starter is injectable for tests
+ * @returns {ScheduledRerun | null} Null when no key was given
+ */
+export function scheduleScopedAgent05Run(
+  keys: string[],
+  logger: Logger,
+  options: { debounceMs?: number; start?: (keys: string[], logger: Logger) => Promise<unknown> } = {},
+): ScheduledRerun | null {
+  const valid = onlyArgument(keys).keys;
+  if (valid.length === 0) return null;
+  const start = options.start || startScopedAgent05Run;
+  const merged = new Set([...(pendingRerun?.keys || []), ...valid]);
+  if (pendingRerun) clearTimeout(pendingRerun.timer);
+  const timer = setTimeout(() => {
+    const due = [...merged].sort();
+    pendingRerun = null;
+    start(due, logger).catch((err: any) => logger.error('Scoped Agent 05 run could not be started', { error: err?.message || String(err) }));
+  }, options.debounceMs ?? RERUN_DEBOUNCE_MS);
+  timer.unref?.();
+  pendingRerun = { keys: merged, timer };
+  return {
+    keys: [...merged].sort(),
+    cancel: () => {
+      if (pendingRerun?.timer === timer) {
+        clearTimeout(timer);
+        pendingRerun = null;
+      }
+    },
+  };
+}
+
 // ─── Project resolution ───────────────────────────────────────────────────────
 
 /**
@@ -278,6 +364,22 @@ export function createAgentRunner(options: {
 export function resolveProjectId(requested?: string): string {
   // Re-exported, never reimplemented: the UI routes and the agent CLIs must answer this identically.
   return resolveProjectIdShared(requested);
+}
+
+/**
+ * The preflight a run route runs before spawning an agent: the project's profile (scaffolded when missing), base URL
+ * and credentials. On failure the route answers 400 with the report and spawns nothing, so the operator sees the
+ * exact instruction instead of a stage that dies in its first seconds.
+ * @param {string} projectId
+ * @param {Response} res
+ * @param {{ requirementText?: string }} [options]
+ * @returns {Promise<PreflightReport | null>} The report, or null when the response was already sent (400)
+ */
+export async function preflightGate(projectId: string, res: Response, options: { requirementText?: string } = {}): Promise<PreflightReport | null> {
+  const report = await runPreflight({ projectId, requirementText: options.requirementText });
+  if (report.ok) return report;
+  res.status(400).json({ error: `Preflight failed for project "${projectId}": ${report.errors.join(' | ')}`, preflight: report, banner: formatPreflight(report) });
+  return null;
 }
 
 /**

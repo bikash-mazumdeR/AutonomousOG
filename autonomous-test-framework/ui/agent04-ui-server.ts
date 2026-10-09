@@ -10,6 +10,7 @@ import { llmClient } from '../core/llm/LLMClient';
 import { memoryEngine } from '../core/project-memory/MemoryEngine';
 import { Logger } from '../core/logger/Logger';
 import { registerAgent04DataRoutes } from './agent04DataRoutes';
+import { preflightGate } from './agentServerKit';
 import { projectPaths } from '../core/aut/projectPaths';
 import path from 'path';
 import fs from 'fs';
@@ -104,6 +105,9 @@ app.post('/api/agent04/run', async (req: Request, res: Response) => {
     } catch (_) {}
   }
   projectName = projectName || 'ARIA Project';
+
+  // Profile, base URL and credentials first: a failed preflight answers 400 and spawns nothing.
+  if (!(await preflightGate(projectName, res))) return;
 
   try {
     await stateManager.initialize(projectName);

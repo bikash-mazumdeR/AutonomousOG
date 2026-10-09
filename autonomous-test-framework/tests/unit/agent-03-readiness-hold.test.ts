@@ -189,20 +189,20 @@ describe('Agent 03 human review decisions', () => {
     expect(store.listOpen({ tcKeys: ['TC-021'] })).toEqual([]);
   });
 
-  it('requires a decision instead of another answer once answers keep failing to clear the gap', () => {
+  it('requires a decision instead of another answer once answers keep failing to clear the gap', async () => {
     const store = new ClarificationStore(`${PROJECT}-h`);
     const tc = testCase('TC-022');
     holdUnreadyTestCases([tc], store);
     const { id } = tc.openClarifications[0];
-    expect(applyClarificationDecision(store, { id: 'missing', answer: 'x' }).outcome).toBe('NOT_FOUND');
-    expect(applyClarificationDecision(store, { id, answer: '  ' }).outcome).toBe('INVALID');
+    expect((await applyClarificationDecision(store, { id: 'missing', answer: 'x' })).outcome).toBe('NOT_FOUND');
+    expect((await applyClarificationDecision(store, { id, answer: '  ' })).outcome).toBe('INVALID');
 
     for (let round = 0; round <= MAX_ASK_ROUNDS; round += 1) {
       store.answer(id, 'not applied', 'qa-lead');
       holdUnreadyTestCases([tc], store);
     }
-    expect(applyClarificationDecision(store, { id, answer: 'one more try' })).toMatchObject({ outcome: 'INVALID' });
-    expect(applyClarificationDecision(store, { id, action: 'mark_manual' })).toMatchObject({ outcome: 'UPDATED', clarification: { status: 'MANUAL' } });
+    expect(await applyClarificationDecision(store, { id, answer: 'one more try' })).toMatchObject({ outcome: 'INVALID' });
+    expect(await applyClarificationDecision(store, { id, action: 'mark_manual' })).toMatchObject({ outcome: 'UPDATED', clarification: { status: 'MANUAL' } });
     holdUnreadyTestCases([tc], store);
     expect(tc.reviewStatus).toBe('MANUAL');
   });

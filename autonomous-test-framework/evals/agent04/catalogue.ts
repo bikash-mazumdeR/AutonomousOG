@@ -80,3 +80,51 @@ export const CLASSIFICATION: ClassificationCase[] = [
   { name: 'validFirstName', ...madeUp('a synthetic personal name') },
   { name: 'randomEmail', ...madeUp('an arbitrary synthetic address') },
 ];
+
+/** How a requirement value for a placeholder must be resolved. */
+export interface RequirementValueCase {
+  name: string;
+  /** The testDataValues entry Agent 01 wrote, as it arrives. */
+  stated: { value?: string; sensitive?: boolean; sourceRef: string };
+  /** The manifest entry a correct policy produces. */
+  expected: { source: 'requirement' | 'generated' | 'runtime'; value?: string; envVar?: string; sensitive: boolean };
+  /** No ARIA_* environment variable may be asked for. */
+  envIssue: boolean;
+  why: string;
+}
+
+/**
+ * Values the requirement states, and what Agent 04 does with them. A deliberately wrong input the analysis marked
+ * sensitive is the nexolvi-new regression: {{invalidPassword}} became ARIA_INVALID_PASSWORD (unset) and every negative
+ * sign-in test was parked before discovery.
+ */
+export const REQUIREMENT_VALUES: RequirementValueCase[] = [
+  {
+    name: 'invalidPassword',
+    stated: { sensitive: true, sourceRef: 'AC-2' },
+    expected: { source: 'generated', sensitive: false },
+    envIssue: false,
+    why: 'a wrong password is a value that must fail, not a secret: generated, never an ARIA_INVALID_PASSWORD variable',
+  },
+  {
+    name: 'invalidPassword',
+    stated: { value: 'WrongPass!1', sensitive: true, sourceRef: 'AC-2' },
+    expected: { source: 'requirement', value: 'WrongPass!1', sensitive: false },
+    envIssue: false,
+    why: 'the requirement states the wrong password; it is copied as a literal even though the analysis called it sensitive',
+  },
+  {
+    name: 'invalidEmail',
+    stated: { value: 'not-an-email', sensitive: false, sourceRef: 'AC-3' },
+    expected: { source: 'requirement', value: 'not-an-email', sensitive: false },
+    envIssue: false,
+    why: 'a malformed email stated in the requirement is used as written',
+  },
+  {
+    name: 'validPassword',
+    stated: { sensitive: true, sourceRef: 'AC-1' },
+    expected: { source: 'runtime', envVar: 'APP_PASSWORD', sensitive: true },
+    envIssue: false,
+    why: 'the real password stays an environment variable reference',
+  },
+];

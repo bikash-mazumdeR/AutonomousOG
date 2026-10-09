@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { policyValueClass } from '../../agents/04-test-data-generator/valuePolicy';
 import { TestDataGeneratorAgent } from '../../agents/04-test-data-generator/agent';
-import { CATALOGUE_ENV, CATALOGUE_PROFILE, CLASSIFICATION } from '../../evals/agent04/catalogue';
+import { CATALOGUE_ENV, CATALOGUE_PROFILE, CLASSIFICATION, REQUIREMENT_VALUES } from '../../evals/agent04/catalogue';
 
 jest.mock('p-retry', () => ({ __esModule: true, default: jest.fn(), AbortError: class extends Error {} }), { virtual: true });
 jest.mock('../../core/llm/LLMClient', () => ({ llmClient: { chat: jest.fn(), getStageUsage: jest.fn(), getCallTraces: jest.fn(() => []) } }));
@@ -138,5 +138,33 @@ describe('Agent 04 catalogue — safe inputs and real answers only', () => {
     expect(result.perTCData['TC-001']).not.toHaveProperty('boundaryData');
     // A value one test case uses is keyed by that test case.
     expect(Object.keys(result.fixture)).toEqual(['TC001_tooLongPassword']);
+  });
+});
+
+describe('Agent 04 catalogue — requirement values: deliberate inputs are never secrets', () => {
+  it.each(REQUIREMENT_VALUES.map((c) => [c.name, c.stated.sensitive ? 'sensitive' : 'plain', c.stated.value ?? '(unstated)', c] as const))(
+    '{{%s}} %s %s', (name, _sensitivity, _value, c) => {
+      const result = resolve([testCase('TC-001', [[`the user enters ${name}`, `{{${name}}}`]])], analysisWith([{ name, ...c.stated }]));
+      expect(input(result, 'TC-001', name)).toMatchObject(c.expected);
+      expect(result.envIssues.length > 0).toBe(c.envIssue);
+      expect(result.envIssues.some((issue: any) => /^ARIA_INVALID_/.test(issue.envVar))).toBe(false);
+    },
+  );
+
+  it('generates a synthetic wrong password that is neither empty nor the real one', () => {
+    const result = resolve([testCase('TC-001', [['the user enters a wrong password', '{{invalidPassword}}']])],
+      analysisWith([{ name: 'invalidPassword', sensitive: true, sourceRef: 'AC-2' }]));
+    const entry = input(result, 'TC-001', 'invalidPassword');
+    expect(entry).toMatchObject({ source: 'generated', sensitive: false });
+    expect(String(entry.value)).toMatch(/^Aria_Wrong_[0-9a-f]+!$/);
+    expect(String(entry.value)).not.toBe(CATALOGUE_ENV.APP_PASSWORD);
+  });
+
+  it('retires a value answered in a clarification the human has since dismissed', () => {
+    const testCases = [testCase('TC-001', [['the user opens the protected page', '{{protectedSubPageUrl}}']])];
+    const analysis = analysisWith([{ name: 'protectedSubPageUrl', value: '/login', sourceRef: 'CLARIFICATION', clarificationId: 'clar-dismissed' }]);
+    expect(input(resolve(testCases, analysis), 'TC-001', 'protectedSubPageUrl')).toMatchObject({ source: 'requirement', value: '/login' });
+    const retired = agent.resolveForEval({ testCases, analysis, profile: CATALOGUE_PROFILE, env: CATALOGUE_ENV, retiredClarificationIds: ['clar-dismissed'] });
+    expect(input(retired, 'TC-001', 'protectedSubPageUrl')).toMatchObject({ source: 'unresolved' });
   });
 });

@@ -1994,6 +1994,8 @@
           <td>
             <a href="javascript:void(0)" class="tc-name-link" data-key="${tc.key}" style="font-weight: 600; color: var(--text);" id="name-${tc.key}" title="Click to inspect & edit">${escapeHtml(tc.name)}</a>
             ${holdReasons.length > 0 ? `<div class="hold-reason-inline">⏸ Held: ${escapeHtml(describeHoldReason(holdReasons[0]))}${holdReasons.length > 1 ? ` (+${holdReasons.length - 1} more)` : ''}</div>` : ''}
+            ${capabilityReasonHtml(tc)}
+            ${capabilityBadgesHtml(tc)}
             <div class="tc-preview-text" id="preview-${tc.key}">
               ${renderGherkinPreviewHtml(tc)}
             </div>
@@ -2073,6 +2075,38 @@
 
     function heldReasonsOf(tc) {
       return tc && tc.reviewStatus === 'HELD' && Array.isArray(tc.openClarifications) ? tc.openClarifications : [];
+    }
+
+    // ── Capability routing (Agent 03 capabilityVerdict) ───────────────────
+    // Badges name what the test needs beyond the page; a MANUAL card shows why the harness cannot run it; a
+    // "Disagreement" chip means Agent 02's tags and the wording did not agree (the union decided the lane).
+    const capTag = (c) => `@cap-${String(c).toLowerCase().replace(/_/g, '-')}`;
+    function capabilityBadgesHtml(tc) {
+      const verdict = tc && tc.capabilityVerdict;
+      const caps = (verdict ? verdict.capabilities : tc && tc.capabilities || []).filter(c => c !== 'UI_DOM');
+      const unsupported = new Set((verdict && verdict.unsupported) || []);
+      const badges = caps.map(c => `<span class="findings-chip ${unsupported.has(c) ? 'danger' : ''}" title="${unsupported.has(c) ? 'Not supported by the harness' : 'Supported by the harness'}">${escapeHtml(capTag(c))}</span>`);
+      if (verdict && verdict.lane) badges.push(`<span class="findings-chip ${verdict.lane === 'MANUAL' ? 'warn' : ''}" title="Automation lane">lane: ${escapeHtml(verdict.lane)}</span>`);
+      if (verdict && Array.isArray(verdict.disagreement) && verdict.disagreement.length > 0) {
+        badges.push(`<span class="findings-chip warn" title="${escapeHtml(verdict.disagreement.join('\n'))}">Disagreement</span>`);
+      }
+      return badges.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${badges.join('')}</div>` : '';
+    }
+    function capabilityReasonHtml(tc) {
+      const verdict = tc && tc.capabilityVerdict;
+      if (!verdict || verdict.lane !== 'MANUAL' || tc.reviewStatus !== 'MANUAL' || !verdict.reason) return '';
+      return `<div class="hold-reason-inline" title="Routed to manual verification by the capability gate">🛈 Manual: ${escapeHtml(verdict.reason)}</div>`;
+    }
+    function capabilityCardHtml(tc) {
+      const verdict = tc && tc.capabilityVerdict;
+      if (!verdict) return '';
+      const lines = [
+        `Lane: <strong>${escapeHtml(verdict.lane)}</strong> · needs ${verdict.capabilities.filter(c => c !== 'UI_DOM').map(c => escapeHtml(capTag(c))).join(', ') || 'only the page'}`,
+        verdict.reason ? `Reason: ${escapeHtml(verdict.reason)}` : '',
+        ...(verdict.disagreement || []).map(line => `Disagreement: ${escapeHtml(line)}`),
+        `Agent 02 tagged: ${verdict.llmDerived.filter(c => c !== 'UI_DOM').map(capTag).join(', ') || 'nothing beyond the page'} · wording demands: ${verdict.ruleDerived.filter(c => c !== 'UI_DOM').map(capTag).join(', ') || 'nothing beyond the page'}`,
+      ].filter(Boolean);
+      return `<div class="finding-card finding-${verdict.lane === 'MANUAL' ? 'INFO' : 'INFO'}"><div style="font-weight:600;margin-bottom:4px">Capability routing</div>${lines.map(l => `<div style="font-size:12px;margin-top:2px">${l}</div>`).join('')}</div>`;
     }
 
     function describeHoldReason(reason) {
@@ -2184,18 +2218,23 @@
           body: JSON.stringify({ id: reason.id, ...decision }),
         });
         const data = await resp.json().catch(() => ({}));
+        // A refused answer (an agreement, a comment, a line that still has the gap) comes back as 400 with what to write instead
         if (!resp.ok) throw new Error(data.error || `Failed to record the decision (HTTP ${resp.status})`);
 
         await reloadReviewReport();
         const updated = allTestCases.find(t => t.key === tcKey);
         openInspectionModal(tcKey);
         const remaining = heldReasonsOf(updated).length;
+        // The answer is rewritten into the line the step carries; show the reviewer what was recorded
+        const recorded = decision.action === 'ANSWER' && data.recorded && data.recorded !== decision.answer ? ` Recorded as: “${data.recorded}”.` : '';
+        const rerun = data.agent05Rerun && data.agent05Rerun.keys && data.agent05Rerun.keys.length
+          ? ` Agent 05 will regenerate ${data.agent05Rerun.keys.join(', ')}.` : '';
         if (updated && updated.reviewStatus !== 'HELD') {
-          showModalAlert(`✅ All questions resolved. ${tcKey} is now ${updated.reviewStatus}.`, 'success');
+          showModalAlert(`✅ All questions resolved. ${tcKey} is now ${updated.reviewStatus}.${recorded}${rerun}`, 'success');
         } else if (decision.action === 'ANSWER' && remaining > 0 && heldReasonsOf(updated).some(r => r.id === reason.id)) {
-          showModalAlert(`⚠️ The answer was recorded but did not clear this gap: ${describeHoldReason(reason)}. Refine the answer, or fix the steps directly and save.`, 'warning');
+          showModalAlert(`⚠️ The answer was recorded but did not clear this gap: ${describeHoldReason(reason)}.${recorded} Refine the answer, or fix the steps directly and save.`, 'warning');
         } else {
-          showModalAlert(`✅ Decision recorded. ${remaining} open question${remaining === 1 ? '' : 's'} remain for ${tcKey}.`, 'success');
+          showModalAlert(`✅ Decision recorded.${recorded} ${remaining} open question${remaining === 1 ? '' : 's'} remain for ${tcKey}.${rerun}`, 'success');
         }
       } catch (err) {
         DOM.modalError.textContent = `❌ ${err.message}`;
@@ -2237,7 +2276,7 @@
 
       // Annotations/Findings for this test case
       const annotations = (reviewedOutput?.reviewAnnotations || []).filter(a => a.tcKey === tc.key);
-      DOM.modalFindingsContainer.innerHTML = '';
+      DOM.modalFindingsContainer.innerHTML = capabilityCardHtml(tc);
       if (annotations.length > 0) {
         annotations.forEach(a => {
           const card = document.createElement('div');

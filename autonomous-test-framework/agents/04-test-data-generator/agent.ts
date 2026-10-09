@@ -21,13 +21,13 @@ import { FRAMEWORK_CONFIG } from '../../config/framework.config';
 import { isAutomationApproved, reviewExclusionReason } from '../../core/types';
 import { buildFlatTestData, syncFixturesFileFromTestData } from '../../core/state-manager/FixtureSync';
 import { projectPaths } from '../../core/aut/projectPaths';
-import { ClarificationStore } from '../../core/clarifications/ClarificationStore';
+import { CLARIFICATION_STATUS, ClarificationStore } from '../../core/clarifications/ClarificationStore';
 import { CREDENTIAL_STORAGE, loadAutProfile } from '../../core/aut/AutProfile';
 import { STAGE_ID, VALUE_SOURCE } from './constants';
 import { VALUE_CLASS } from './placeholderIntent';
 import { ProfileValues, resolvePlaceholder } from './valuePolicy';
 import {
-  collectEndpoints, bindSecretValues, collectRequirementValues, indexAnswers, indexOverrides, literalRequirementValues,
+  collectEndpoints, bindSecretValues, collectRequirementValues, indexAnswers, indexOverrides, literalRequirementValues, withoutRetiredAnswers,
 } from './valueSources';
 import {
   EnvironmentIssue, UnresolvedPlaceholder, describeDataClarifications, syncDataClarifications,
@@ -37,6 +37,7 @@ import { llmClient } from '../../core/llm/LLMClient';
 import { buildStagePromptTrace } from '../../core/llm/stagePromptTrace';
 import { savePromptTrace } from '../../core/state-manager/promptTraceStore';
 import { LATEST_PROJECT_SQL } from '../../core/state-manager/projectResolver';
+import { assertPreflight } from '../../core/pipeline/preflight';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -239,6 +240,7 @@ class TestDataGeneratorAgent {
       answers: store.listResolvedFor(STAGE_ID),
       overrides: indexOverrides(input.previousTestData, approved),
       memory: this._loadMemoryPatterns(memoryContext),
+      retiredClarificationIds: store.list({ statuses: [CLARIFICATION_STATUS.DISMISSED, CLARIFICATION_STATUS.STALE] }).map((c) => c.id),
     });
   }
 
@@ -247,17 +249,19 @@ class TestDataGeneratorAgent {
    * @private
    */
   _sourcesFrom({
-    seedBase, analysis, profile, env, answers, overrides, memory,
+    seedBase, analysis, profile, env, answers, overrides, memory, retiredClarificationIds = [],
   }: {
     seedBase: string; analysis: any; profile: ProfileValues | null; env: Record<string, string | undefined>;
     answers: any[]; overrides: any; memory: Record<string, unknown>;
+    /** Agent 01 questions dismissed or stale: values answered in them are no longer used. */
+    retiredClarificationIds?: string[];
   }): any {
     return {
       seedBase,
       answers: indexAnswers(answers),
       overrides,
       // A value the requirement states that is really a secret is bound to its variable before anything can use it.
-      requirementValues: bindSecretValues(collectRequirementValues(analysis), profile, env),
+      requirementValues: bindSecretValues(withoutRetiredAnswers(collectRequirementValues(analysis), retiredClarificationIds), profile, env),
       endpoints: collectEndpoints(analysis),
       profile,
       memory,
@@ -269,14 +273,16 @@ class TestDataGeneratorAgent {
    * Resolution exactly as the stage performs it — the value policy for every placeholder, the requirement values kept
    * for the fixture and the flat fixture itself — from an explicit profile, environment and answers, without the
    * clarification store, memory, disk or approval gate. Used by the Agent 04 catalogue.
-   * @param {{ testCases: any[], analysis: any, profile: ProfileValues | null, env: Record<string, string | undefined>, answers?: any[] }} input
+   * @param {{ testCases: any[], analysis: any, profile: ProfileValues | null, env: Record<string, string | undefined>, answers?: any[], retiredClarificationIds?: string[] }} input
    * @returns {{ perTCData: Record<string, any>, unresolved: any[], envIssues: any[], requirementValues: Record<string, string>, fixture: Record<string, any> }}
    */
   resolveForEval({
-    testCases, analysis, profile, env, answers = [],
-  }: { testCases: any[]; analysis: any; profile: ProfileValues | null; env: Record<string, string | undefined>; answers?: any[] }) {
+    testCases, analysis, profile, env, answers = [], retiredClarificationIds = [],
+  }: {
+    testCases: any[]; analysis: any; profile: ProfileValues | null; env: Record<string, string | undefined>; answers?: any[]; retiredClarificationIds?: string[];
+  }) {
     const sources = this._sourcesFrom({
-      seedBase: 'catalogue', analysis, profile, env, answers, overrides: new Map(), memory: {},
+      seedBase: 'catalogue', analysis, profile, env, answers, overrides: new Map(), memory: {}, retiredClarificationIds,
     });
     const resolution = this._resolveAll(testCases, sources);
     const requirementValues = literalRequirementValues(
@@ -650,6 +656,8 @@ if (require.main === module) {
     }
     activeProjectId = activeProjectId || FRAMEWORK_CONFIG.projectId;
 
+    // The project's AUT profile, base URL and credentials are checked before any state is touched (--skip-preflight to bypass).
+    await assertPreflight(activeProjectId);
     await stateManager.initialize(activeProjectId);
     // This process works on one run from here on, whatever other processes open meanwhile
     await stateManager.pinRun();

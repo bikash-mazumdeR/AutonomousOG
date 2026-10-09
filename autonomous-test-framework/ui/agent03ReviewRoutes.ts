@@ -21,10 +21,16 @@ import { refreshReviewReadiness } from '../agents/03-test-case-reviewer/readines
 import {
   DECISION_OUTCOME, DecisionOutcome, applyClarificationDecision, applyReviewOverride,
 } from '../agents/03-test-case-reviewer/readiness/reviewOverrides';
+import {
+  AGENT05_STAGE_ID, Agent05Rerun, autoRerunBlocker, pendingAgent05Keys, rerunRecord,
+} from '../core/pipeline/answerRerun';
+import { scheduleScopedAgent05Run } from './agentServerKit';
 
 const REVIEW_ARTIFACT = 'reviewedTestCases';
 const SURVEY_ARTIFACT = 'applicationSurvey';
 const REQUIREMENTS_ARTIFACT = 'analyzedRequirements';
+const SCRIPTS_ARTIFACT = 'playwrightScripts';
+const RERUN_ARTIFACT = 'agent05Rerun';
 
 const HTTP_STATUS_FOR: Readonly<Record<DecisionOutcome, number>> = Object.freeze({
   [DECISION_OUTCOME.UPDATED]: 200,
@@ -54,6 +60,8 @@ interface ReviewSession {
   store: ClarificationStore;
   ctx: ReviewReadinessContext;
   reviewedOutput: any;
+  /** The application's origin, for answers that paste absolute addresses; null without a usable profile. */
+  baseURL: string | null;
 }
 
 async function openReviewSession(): Promise<ReviewSession> {
@@ -63,8 +71,11 @@ async function openReviewSession(): Promise<ReviewSession> {
   const { runId } = await stateManager.getFullState();
   const projectId = stateManager.getProjectId();
   let thresholdEnv: string | undefined;
+  let baseURL: string | null = null;
   try {
-    thresholdEnv = loadAutProfile(projectId).performance?.thresholdEnv;
+    const profile = loadAutProfile(projectId);
+    thresholdEnv = profile.performance?.thresholdEnv;
+    baseURL = profile.baseURL;
   } catch (_) {
     thresholdEnv = undefined;
   }
@@ -72,7 +83,35 @@ async function openReviewSession(): Promise<ReviewSession> {
     store: new ClarificationStore(projectId, runId),
     ctx: { thresholdEnv },
     reviewedOutput: await stateManager.getPipelineArtifact(REVIEW_ARTIFACT),
+    baseURL,
   };
+}
+
+/**
+ * Records which test cases Agent 05 must generate again now that the review changed, and — when the review is
+ * approved, no Agent 05 run is in flight and automatic re-runs are on — starts that scoped run after a short wait.
+ * Never fails the caller: the review was already saved.
+ * @param {ClarificationStore} store
+ * @param {any} reviewedOutput - The review as just saved
+ * @param {Logger} logger
+ * @returns {Promise<Agent05Rerun | null>} The pending selection
+ */
+export async function scheduleRerunAfterReview(store: ClarificationStore, reviewedOutput: any, logger: Logger): Promise<Agent05Rerun | null> {
+  try {
+    const state = await stateManager.getFullState();
+    const scripts = await stateManager.getPipelineArtifact(SCRIPTS_ARTIFACT);
+    const keys = pendingAgent05Keys(store, reviewedOutput, scripts, { generatedAt: state.stages[AGENT05_STAGE_ID]?.completedAt });
+    const record = rerunRecord(keys);
+    await stateManager.setPipelineArtifact(RERUN_ARTIFACT, record);
+    if (!record) return null;
+    const blocker = autoRerunBlocker(state.stages as any);
+    if (blocker) logger.info('Agent 05 re-run pending; not started automatically', { keys, reason: blocker });
+    else scheduleScopedAgent05Run(keys, logger);
+    return record;
+  } catch (err: any) {
+    logger.warn('Could not schedule the Agent 05 re-run after the review changed', { error: err.message });
+    return null;
+  }
 }
 
 /** Secret values the project's AUT profile names; none when the project has no profile. */
@@ -126,8 +165,9 @@ function updateTestCaseHandler(logger: Logger) {
         });
       }
       await saveReview(result.reviewedOutput, logger);
+      const agent05Rerun = await scheduleRerunAfterReview(store, result.reviewedOutput, logger);
       logger.info(`Reviewed test case ${body.key} updated via Agent 03 UI override`, { reviewStatus: result.testCase.reviewStatus });
-      return res.json({ ok: true, testCase: result.testCase, ...reviewCounts(result.reviewedOutput) });
+      return res.json({ ok: true, testCase: result.testCase, agent05Rerun, ...reviewCounts(result.reviewedOutput) });
     } catch (err: any) {
       logger.error('Error overriding reviewed test case', { error: err.message });
       return res.status(500).json({ error: err.message });
@@ -139,15 +179,20 @@ function clarifyHandler(logger: Logger) {
   return async (req: Request, res: Response) => {
     const body = req.body || {};
     try {
-      const { store, ctx, reviewedOutput } = await openReviewSession();
-      const result = applyClarificationDecision(store, body);
+      const {
+        store, ctx, reviewedOutput, baseURL,
+      } = await openReviewSession();
+      const result = await applyClarificationDecision(store, body, { reviewedOutput, baseURL });
       if (result.outcome !== DECISION_OUTCOME.UPDATED) return res.status(HTTP_STATUS_FOR[result.outcome]).json({ error: result.message });
-      if (!hasReview(reviewedOutput)) return res.json({ ok: true, clarification: result.clarification });
+      if (!hasReview(reviewedOutput)) return res.json({ ok: true, clarification: result.clarification, recorded: result.recorded, intake: result.intake });
       refreshReviewReadiness(reviewedOutput, store, ctx);
       await saveReview(reviewedOutput, logger);
+      const agent05Rerun = await scheduleRerunAfterReview(store, reviewedOutput, logger);
       const testCase = reviewedOutput.reviewedZephyrExport.testCases.find((tc: any) => tc.key === result.clarification?.tcKey);
-      logger.info(`Clarification ${body.id} decided via Agent 03 UI`, { action: body.action, tcKey: testCase?.key, reviewStatus: testCase?.reviewStatus });
-      return res.json({ ok: true, clarification: result.clarification, testCase, ...reviewCounts(reviewedOutput) });
+      logger.info(`Clarification ${body.id} decided via Agent 03 UI`, { action: body.action, tcKey: testCase?.key, reviewStatus: testCase?.reviewStatus, recorded: result.recorded });
+      return res.json({
+        ok: true, clarification: result.clarification, recorded: result.recorded, intake: result.intake, testCase, agent05Rerun, ...reviewCounts(reviewedOutput),
+      });
     } catch (err: any) {
       logger.error('Error recording clarification decision', { error: err.message });
       return res.status(500).json({ error: err.message });

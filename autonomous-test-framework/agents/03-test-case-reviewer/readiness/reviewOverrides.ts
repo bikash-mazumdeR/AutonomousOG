@@ -2,12 +2,17 @@
 
 /**
  * @fileoverview Human decisions on a stored Agent 03 review: test case edits and status overrides (which may not approve
- * a test case whose readiness questions are still open) and answers to clarification questions.
+ * a test case whose readiness questions are still open) and answers to clarification questions. An answer is taken in
+ * before it is recorded: an agreement, a comment or a declined reply is refused and asked again; a step line or an
+ * instruction is rewritten into the one line the test case carries, and that line is what is recorded.
  */
 
 import { Clarification, ClarificationStore } from '../../../core/clarifications/ClarificationStore';
-import { isNonAnswer, nonAnswerMessage } from '../../../core/clarifications/answerQuality';
+import {
+  REWRITE_TARGET, REWRITTEN_RULES, RewriteTarget, acceptAnswer, rewriteTargetFor,
+} from '../../../core/clarifications/answerQuality';
 import { REVIEW_STATUS } from '../../../core/types';
+import { ChatFn, RewriteRequest, rewriteAnswer } from './answerRewrite';
 import { ReviewReadinessContext } from './holdReview';
 import { EDITABLE_FIELDS, recordHumanEdit } from './humanEdits';
 import { OpenReviewClarification, collectOpenClarifications, refreshReviewReadiness } from './reviewReadiness';
@@ -30,6 +35,8 @@ export const CLARIFY_ACTION = Object.freeze({
 
 /** Recorded decider when the UI does not name one. */
 export const DEFAULT_DECIDER = 'review-ui';
+
+export { REWRITTEN_RULES };
 
 const APPROVING_STATUSES: ReadonlySet<string> = new Set([REVIEW_STATUS.PASSED, REVIEW_STATUS.FLAGGED, REVIEW_STATUS.REWRITTEN]);
 const SETTABLE_STATUSES: ReadonlySet<string> = new Set(Object.values(REVIEW_STATUS).filter((status) => status !== REVIEW_STATUS.HELD));
@@ -67,11 +74,28 @@ export interface ClarifyDecision {
   decidedBy?: string;
 }
 
+/** How an answer was taken in: what the human wrote and what was recorded. */
+export interface AnswerIntake {
+  original: string;
+  rewritten: string;
+  summary: string;
+}
+
+/** What the answer intake may use: the review (to find the step), the application's origin and the model call. */
+export interface AnswerIntakeOptions {
+  reviewedOutput?: any;
+  baseURL?: string | null;
+  chat?: ChatFn;
+}
+
 /** Outcome of a clarification decision. */
 export interface ClarifyResult {
   outcome: DecisionOutcome;
   message?: string;
   clarification?: Clarification;
+  /** The text recorded as the answer, when it differs from what was typed. */
+  recorded?: string;
+  intake?: AnswerIntake;
 }
 
 /**
@@ -141,14 +165,79 @@ export function applyReviewOverride(reviewedOutput: any, body: ReviewOverride, s
   return { outcome: DECISION_OUTCOME.UPDATED, reviewedOutput: draft, testCase: tc };
 }
 
+/** The step a question is about, as the rewrite needs it. */
+function stepContext(tc: any, stepIndex: unknown): RewriteRequest['step'] | undefined {
+  const index = Number(stepIndex);
+  const step = Number.isInteger(index) && index > 0 ? tc?.testSteps?.[index - 1] : undefined;
+  if (!step) return undefined;
+  return {
+    action: String(step.description || '').trim(),
+    expected: String(step.expectedResult || '').split('\n').map((line: string) => line.trim()).filter(Boolean),
+    testData: String(step.testData || '').trim(),
+  };
+}
+
+/** The line the answer replaces: the subject when it is such a line, else the step part the target names. */
+function originalLineFor(existing: Clarification, target: RewriteTarget, tc: any, step?: RewriteRequest['step']): string | undefined {
+  const subject = typeof existing.context.subject === 'string' ? existing.context.subject : undefined;
+  if (target === REWRITE_TARGET.PRECONDITION) return subject || (tc?.precondition ? String(tc.precondition) : undefined);
+  if (target === REWRITE_TARGET.ACTION) return subject || step?.action;
+  return subject && (step?.expected || []).includes(subject) ? subject : undefined;
+}
+
+/**
+ * The rewrite request for an answer: the question, the original line and the step it belongs to.
+ * @param {Clarification} existing
+ * @param {string} answer
+ * @param {AnswerIntakeOptions} options
+ * @returns {RewriteRequest}
+ */
+export function rewriteRequestFor(existing: Clarification, answer: string, options: AnswerIntakeOptions): RewriteRequest {
+  const tc = (options.reviewedOutput?.reviewedZephyrExport?.testCases || []).find((candidate: any) => candidate.key === existing.tcKey);
+  const target = rewriteTargetFor(existing.ruleId);
+  const step = stepContext(tc, existing.context.stepIndex);
+  return {
+    answer,
+    ruleId: existing.ruleId,
+    question: existing.question,
+    subject: originalLineFor(existing, target, tc, step),
+    stepIndex: Number(existing.context.stepIndex) || undefined,
+    tcKey: existing.tcKey,
+    step,
+    precondition: tc?.precondition ? String(tc.precondition) : undefined,
+    baseURL: options.baseURL ?? null,
+  };
+}
+
+/**
+ * Takes an answer in: refuses what is not an answer, records a data value as it is, and rewrites a step line or an
+ * instruction into the line the test case carries. Nothing is stored when the answer is refused.
+ * @private
+ */
+async function takeInAnswer(store: ClarificationStore, existing: Clarification, answer: string, by: string, options: AnswerIntakeOptions): Promise<ClarifyResult> {
+  const verdict = acceptAnswer(answer, existing.ruleId);
+  if (!verdict.ok) return { outcome: DECISION_OUTCOME.INVALID, message: verdict.reask };
+  let intake: AnswerIntake = { original: answer, rewritten: verdict.normalized ?? answer, summary: `Recorded as: ${verdict.normalized ?? answer}` };
+  if (verdict.needsRewrite && existing.ruleId && REWRITTEN_RULES.has(existing.ruleId)) {
+    const rewrite = await rewriteAnswer(rewriteRequestFor(existing, answer, options), options.chat);
+    if (!rewrite.ok) return { outcome: DECISION_OUTCOME.INVALID, message: rewrite.reask };
+    intake = { original: answer, rewritten: rewrite.rewritten, summary: rewrite.summary };
+  }
+  store.answer(existing.id, intake.rewritten, by);
+  const clarification = store.setContext(existing.id, { answerIntake: intake });
+  return { outcome: DECISION_OUTCOME.UPDATED, clarification: clarification ?? undefined, recorded: intake.rewritten, intake };
+}
+
 /**
  * Records a human decision on a clarification: an answer, a manual-test decision or a dismissal. A question already
- * answered MAX_ASK_ROUNDS times without clearing the gap needs a decision instead of another answer.
+ * answered MAX_ASK_ROUNDS times without clearing the gap needs a decision instead of another answer. An answer that is
+ * refused consumes no round: the question stays open with the re-ask message.
  * @param {ClarificationStore} store
  * @param {ClarifyDecision} decision
- * @returns {ClarifyResult}
+ * @param {AnswerIntakeOptions} [options] - The review (to find the step), the application's origin and the model call
+ * @returns {Promise<ClarifyResult>}
  */
-export function applyClarificationDecision(store: ClarificationStore, decision: ClarifyDecision): ClarifyResult {
+export async function applyClarificationDecision(store: ClarificationStore, decision: ClarifyDecision, options: AnswerIntakeOptions = {}): Promise<ClarifyResult> {
   const existing = decision.id ? store.get(decision.id) : null;
   if (!existing) return { outcome: DECISION_OUTCOME.NOT_FOUND, message: `Clarification ${decision.id ?? ''} not found.` };
   const by = decision.decidedBy?.trim() || DEFAULT_DECIDER;
@@ -158,14 +247,12 @@ export function applyClarificationDecision(store: ClarificationStore, decision: 
   if (action === CLARIFY_ACTION.ANSWER) {
     const answer = decision.answer?.trim();
     if (!answer) return { outcome: DECISION_OUTCOME.INVALID, message: 'An answer is required.' };
-    if (isNonAnswer(answer)) {
-      return { outcome: DECISION_OUTCOME.INVALID, message: nonAnswerMessage(answer, 'dismiss the question if it does not apply, or mark the test case manual') };
-    }
     if (existing.context.requiresDecision) {
       return { outcome: DECISION_OUTCOME.INVALID, message: 'Earlier answers did not resolve this question: mark the test case manual, dismiss the question or reject the test case.' };
     }
-    clarification = store.answer(existing.id, answer, by);
-  } else if (action === CLARIFY_ACTION.MARK_MANUAL) {
+    return takeInAnswer(store, existing, answer, by, options);
+  }
+  if (action === CLARIFY_ACTION.MARK_MANUAL) {
     clarification = store.markManual(existing.id, by);
   } else if (action === CLARIFY_ACTION.DISMISS) {
     clarification = store.dismiss(existing.id, decision.reason?.trim() || DISMISSED_REASON, by);

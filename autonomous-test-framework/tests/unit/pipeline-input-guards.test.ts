@@ -150,13 +150,13 @@ describe('Clarifications: declined replies are not answers', () => {
     },
   );
 
-  it('refuses to record "Skip" at review and never applies an old declined reply', () => {
+  it('refuses to record "Skip" at review and never applies an old declined reply', async () => {
     const store = new ClarificationStore(`${PROJECT}-a`);
     const question = store.raise({
       sourceStage: '03-test-case-reviewer', owningStage: '03-test-case-reviewer', kind: 'EXPECTED_RESULT', ruleId: 'UNQUOTED_TEXT',
       tcKey: 'TC-001', stepIndex: 1, subject: 'the error message is displayed', question: 'What is the exact text?', subjectHash: 'h1',
     });
-    expect(applyClarificationDecision(store, { id: question.id, action: 'ANSWER', answer: 'Skip' })).toMatchObject({
+    expect(await applyClarificationDecision(store, { id: question.id, action: 'ANSWER', answer: 'Skip' })).toMatchObject({
       outcome: 'INVALID', message: expect.stringMatching(/"Skip" does not answer the question/),
     });
     expect(store.get(question.id)?.status).toBe('OPEN');
