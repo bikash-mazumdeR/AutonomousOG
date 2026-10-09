@@ -97,16 +97,21 @@ describe('Agent 02 capabilities — tags and the simulated-gateway contract', ()
     expect(errors).toMatch(/unknown capability tag\(s\) @cap-teleport — valid capability tags: @cap-network-observe/);
   });
 
-  it('requires @cap-network-simulate and the simulated Given on a scenario citing a UI-SIM criterion', () => {
-    const untagged = validate(COMPLETE.replace('@cap-network-simulate ', '')).errors.join('\n');
-    expect(untagged).toMatch(/cites AC-2, observed only with a simulated gateway response: tag the scenario @cap-network-simulate/);
-    const noGiven = validate(COMPLETE.replace('Given the gateway is simulated to answer 200 with an empty body', 'Given the user is on the sign-in page')).errors.join('\n');
-    expect(noGiven).toMatch(/must open with the Given "Given the gateway is simulated to answer <status> with <body>"/);
+  it('adds @cap-network-simulate for a scenario citing a UI-SIM criterion and notes a missing simulated Given', () => {
+    const untagged = validate(COMPLETE.replace('@cap-network-simulate ', ''));
+    expect(untagged.errors).toEqual([]);
+    expect(untagged.scenarios[1].capabilities).toEqual(['UI_DOM', 'NETWORK_SIMULATE']);
+    expect(untagged.warnings.join('\n')).toMatch(/cites AC-2, observed only with a simulated gateway response: tagged @cap-network-simulate/);
+    const noGiven = validate(COMPLETE.replace('Given the gateway is simulated to answer 200 with an empty body', 'Given the user is on the sign-in page'));
+    expect(noGiven.errors).toEqual([]);
+    expect(noGiven.warnings.join('\n')).toMatch(/should open with the Given "Given the gateway is simulated to answer <status> with <body>"/);
   });
 
-  it('rejects wording that needs a capability without its tag, naming the tag', () => {
-    const errors = validate(COMPLETE.replace('@cap-network-observe ', '')).errors.join('\n');
-    expect(errors).toMatch(/its wording needs NETWORK_OBSERVE beyond the page: tag the scenario @cap-network-observe/);
+  it('adds the capability the wording demands when the tag is missing, and says so', () => {
+    const result = validate(COMPLETE.replace('@cap-network-observe ', ''));
+    expect(result.errors).toEqual([]);
+    expect(result.scenarios[2].capabilities).toEqual(['UI_DOM', 'NETWORK_OBSERVE']);
+    expect(result.warnings.join('\n')).toMatch(/its wording needs NETWORK_OBSERVE beyond the page: tagged @cap-network-observe/);
   });
 
   it('turns a scenario that cites only code-only criteria into an UNCOVERED declaration, and refuses a false declaration', () => {

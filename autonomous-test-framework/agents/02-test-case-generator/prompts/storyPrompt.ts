@@ -45,7 +45,7 @@ export const AUTOMATION_CAPABILITY_RULES: readonly string[] = Object.freeze([
   `  ${tag('NETWORK_SIMULATE')} — the gateway response is shaped by the test (a simulated status, body, delay or failure). Required for every criterion marked {evidence: UI-SIM}.`,
   `- A simulated-gateway scenario opens with EXACTLY this Given, stating the response it needs: "${SIMULATED_GATEWAY_GIVEN_FORM}"`
     + ' (e.g. "Given the gateway is simulated to answer 500 with an empty body"). It is reviewed as a manual test — generated tests never mock — so write it anyway: the routing must be explicit.',
-  '- Wording that needs a capability without its tag is rejected; a tag without such wording is a warning. Prefer the page: when the same outcome is visible on screen, assert the screen and drop the capability.',
+  '- Wording that needs a capability is tagged for you when you omit the tag, and the reviewer sees the note; still write the tag yourself so the routing is explicit. Prefer the page: when the same outcome is visible on screen, assert the screen and drop the capability.',
   '- A criterion or business rule marked {evidence: CODE → not observable} (or UNKNOWN) gets NO scenario. Write the line "# UNCOVERED AC-N: @code-only" (or "# UNCOVERED BR-N: @code-only", or "@unknown") for it instead.',
   '- An item marked {evidence: UI+CODE → partly observable} was partly read in code: cover what a page shows; when nothing it states can be observed from a page (a token lifetime, a server-side 401), write "# UNCOVERED BR-N: @unobservable" instead — the reviewer sees the declaration.',
   '- Write every address of the application as its PATH ("/login", "/dashboard?tab=1"), never with a host. Keep an absolute URL only for another system (a CDN, a mail link).',

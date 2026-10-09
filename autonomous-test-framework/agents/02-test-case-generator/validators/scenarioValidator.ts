@@ -98,6 +98,8 @@ interface StoryIssues {
 
 interface ScenarioOutcome {
   errors: string[];
+  /** Notes about an accepted scenario (capabilities added for it, a missing simulated Given). */
+  warnings?: string[];
   scenario?: ValidatedScenario;
   excludedTypeTag?: string;
 }
@@ -188,8 +190,24 @@ function absoluteAutUrlsIn(scenario: ParsedScenario, autOrigin: string | undefin
  * @param {ScenarioContext} ctx
  * @returns {string[]}
  */
-export function capabilityErrors(scenario: ParsedScenario, tags: Pick<TagBuckets, 'refs' | 'capabilities' | 'unknownCapabilities'>, ctx: ScenarioContext): string[] {
+/** What the capability contract found on one scenario: hard errors, notes, and the capabilities it must carry. */
+export interface CapabilityIssues {
+  errors: string[];
+  warnings: string[];
+  /** Capabilities the wording or the cited criteria demand beyond the scenario's own tags. */
+  capabilities: Capability[];
+}
+
+/**
+ * Applies the capability contract to one scenario. A capability the wording demands but the tags omit is ADDED, not
+ * refused: the deterministic classifier is the source of truth downstream (Agent 03 unions tags and wording), and
+ * asking the model to re-tag only churned correction rounds. Only an unknown tag, a scenario citing nothing but
+ * code-only criteria, and an absolute application address remain errors.
+ */
+export function capabilityIssues(scenario: ParsedScenario, tags: Pick<TagBuckets, 'refs' | 'capabilities' | 'unknownCapabilities'>, ctx: ScenarioContext): CapabilityIssues {
   const errors: string[] = [];
+  const warnings: string[] = [];
+  const added: Capability[] = [];
   if (tags.unknownCapabilities.length > 0) {
     errors.push(`unknown capability tag(s) ${tags.unknownCapabilities.map((t) => `@${t}`).join(' ')} — valid capability tags: ${CAPABILITY_TAG_LIST}`);
   }
@@ -198,16 +216,16 @@ export function capabilityErrors(scenario: ParsedScenario, tags: Pick<TagBuckets
   const simulated = cited.filter((ref) => observability[ref] === OBSERVABILITY.UI_SIMULATED);
   const tagged = new Set(tags.capabilities);
   if (simulated.length > 0 && !tagged.has(CAPABILITY.NETWORK_SIMULATE)) {
-    errors.push(`cites ${simulated.join(', ')}, observed only with a simulated gateway response: tag the scenario @${capabilityTag(CAPABILITY.NETWORK_SIMULATE)} `
-      + `and open it with "${SIMULATED_GATEWAY_GIVEN_FORM}"`);
+    added.push(CAPABILITY.NETWORK_SIMULATE);
+    warnings.push(`cites ${simulated.join(', ')}, observed only with a simulated gateway response: tagged @${capabilityTag(CAPABILITY.NETWORK_SIMULATE)} (reviewed as a manual test)`);
   }
   if ((simulated.length > 0 || tagged.has(CAPABILITY.NETWORK_SIMULATE)) && !hasSimulatedGatewayGiven(scenario)) {
-    errors.push(`a simulated-gateway scenario must open with the Given "${SIMULATED_GATEWAY_GIVEN_FORM}" stating the response it needs`);
+    warnings.push(`a simulated-gateway scenario should open with the Given "${SIMULATED_GATEWAY_GIVEN_FORM}" stating the response it needs`);
   }
-  const demanded = capabilityDemandsOf(scenario).filter((c) => !tagged.has(c));
+  const demanded = capabilityDemandsOf(scenario).filter((c) => !tagged.has(c) && !added.includes(c));
   if (demanded.length > 0) {
-    errors.push(`its wording needs ${demanded.join(', ')} beyond the page: tag the scenario ${demanded.map((c) => `@${capabilityTag(c)}`).join(' ')}, `
-      + 'or reword it to what the page shows');
+    added.push(...demanded);
+    warnings.push(`its wording needs ${demanded.join(', ')} beyond the page: tagged ${demanded.map((c) => `@${capabilityTag(c)}`).join(' ')} (the review routes it)`);
   }
   if (cited.length > 0 && cited.every((ref) => observability[ref] === OBSERVABILITY.CODE_ONLY)) {
     errors.push(`cites only ${cited.join(', ')}, which cannot be observed through the application: write "# UNCOVERED ${cited[0]}: @code-only" instead of a scenario`);
@@ -215,7 +233,15 @@ export function capabilityErrors(scenario: ParsedScenario, tags: Pick<TagBuckets
   absoluteAutUrlsIn(scenario, ctx.autOrigin).forEach((url) => {
     errors.push(`writes the application's address ${url}: write the path (${toAutPath(url, ctx.autOrigin).path}) instead`);
   });
-  return errors;
+  return { errors, warnings, capabilities: added };
+}
+
+/**
+ * Hard errors of the capability contract (see capabilityIssues).
+ * @deprecated Use capabilityIssues, which also returns the notes and the capabilities to add.
+ */
+export function capabilityErrors(scenario: ParsedScenario, tags: Pick<TagBuckets, 'refs' | 'capabilities' | 'unknownCapabilities'>, ctx: ScenarioContext): string[] {
+  return capabilityIssues(scenario, tags, ctx).errors;
 }
 
 function sortRefs(refs: string[]): string[] {
@@ -387,17 +413,19 @@ function validateScenario(scenario: ParsedScenario, ctx: ScenarioContext): Scena
     ...checkOutOfScope(scenario, ctx.story),
     ...checkSecrets(scenario, ctx.secrets || []),
     ...checkExpectedWording(scenario, ctx),
-    ...capabilityErrors(scenario, tags, ctx),
   );
+  const capability = capabilityIssues(scenario, tags, ctx);
+  errors.push(...capability.errors);
   const api = resolveApi(typeTag, tags, ctx, errors);
   const performance = resolvePerformance(typeTag, tags, ctx, errors);
   if (errors.length > 0) return { errors };
 
   const labels = Object.keys(LABEL_TAGS).filter((tag) => tags.labels.includes(tag)).map((tag) => LABEL_TAGS[tag]);
   // An API scenario calls the API directly; its type tag says so, no @cap-api-direct is needed.
-  const capabilities = uniqueCapabilities([...tags.capabilities, ...(typeTag === 'api' ? [CAPABILITY.API_DIRECT] : [])]);
+  const capabilities = uniqueCapabilities([...tags.capabilities, ...capability.capabilities, ...(typeTag === 'api' ? [CAPABILITY.API_DIRECT] : [])]);
   return {
     errors,
+    warnings: capability.warnings,
     scenario: {
       ...scenario, type: TYPE_TAGS[typeTag], labels, requirementRefs: sortRefs(tags.refs), capabilities, api, performance,
     },
@@ -660,6 +688,7 @@ export function validateStoryScenarios(
       warnings.push(`[${ctx.story.id}] Dropped ${label}: exceeds the limit of ${maxPerType} ${outcome.scenario.type} scenarios per story`);
     } else {
       accepted.push(outcome.scenario);
+      warnings.push(...(outcome.warnings || []).map((note) => `[${ctx.story.id}] ${label}: ${note}`));
     }
   }
 
