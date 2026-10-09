@@ -37,6 +37,20 @@ const RULE_QUESTIONS: Readonly<Record<string, QuestionTemplate>> = Object.freeze
   [RULE.BROWSER_UNSUPPORTED]: (item) => `${item.detail} Reword the test case for a supported browser, or mark it manual.`,
   [RULE.BROWSER_NOT_CONFIGURED]: (item) => `${item.detail} Add the browser to "browsers" in the AUT profile, or reword the test case or mark it manual.`,
   [RULE.AUT_BASE_URL]: (item) => `${item.detail} Which application URL should the automation run against?`,
+  [RULE.LOCATOR_NOT_FOUND]: (item) => `${item.detail} Give the element's visible text or label exactly as the page shows it, or reword the action to use an element the page has.`,
+  [RULE.STATE_NOT_REACHED]: (item) => `${item.detail} Which verified actions reach this state, or how should the step be reworded?`,
+  [RULE.PRECONDITION_NOT_ESTABLISHED]: (item) => `${item.detail} What state must the application and the user be in before the first step, written as something the automation can establish?`,
+  [RULE.DATA_VALUE_MISSING]: (item) => `${item.detail} What value should be used?`,
+  [RULE.FIXTURE_SEMANTIC_MISMATCH]: (item) => `${item.detail} Which value matches what the step says?`,
+  [RULE.CAPABILITY_NOT_GRANTED]: (item) => `${item.detail} Should the step state that condition explicitly, or be reworded to what the page shows?`,
+  [RULE.CAPABILITY_UNSUPPORTED]: (item) => `${item.detail} This test case is kept manual unless it is reworded to what a browser test can observe.`,
+  [RULE.VALIDATION_CONTRADICTION]: (item) => `${item.detail} How should the expected result read so that one assertion satisfies it?`,
+  [RULE.PARTIAL_LINE_UNASSERTED]: (item) => `${item.detail} Which property and exact value verify it, or should that clause be dropped?`,
+  [RULE.APPLICATION_DIVERGENCE]: (item) => `${item.detail} The test asserts the application's text; confirm the test case wording or the application should change.`,
+  [RULE.MODEL_EXPECTED_RESULT]: (item) => `${item.detail} What exactly should be observed (${EXACT_OBSERVABLE})?`,
+  [RULE.MODEL_LOCATOR]: (item) => `${item.detail} How can this element be identified on the page (its visible text, label or role), or should the step be reworded?`,
+  [RULE.MODEL_STATE]: (item) => `${item.detail} Which steps or data reach this state, or should the test case be reworded?`,
+  [RULE.PROFILE_FIELD]: (item) => `${item.detail} Which value should the AUT profile use?`,
 });
 
 const KIND_QUESTIONS: Readonly<Record<MissingKind, QuestionTemplate>> = Object.freeze({

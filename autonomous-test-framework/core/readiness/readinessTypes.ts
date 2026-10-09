@@ -38,6 +38,32 @@ export interface MissingItem {
    * step writes it. They make the gap something that can be looked up, in the application or by a person.
    */
   names?: string[];
+  /** What would close the gap without a human, when code knows it. */
+  fixHint?: FixHint;
+}
+
+/** @enum {string} Kinds of automatic fix a gap can carry. */
+export const FIX_HINT_KIND = Object.freeze({
+  DATA: 'DATA', WORDING: 'WORDING', LOCATOR: 'LOCATOR', CAPABILITY: 'CAPABILITY', MANUAL: 'MANUAL', ENV: 'ENV', RERUN: 'RERUN',
+} as const);
+
+export type FixHintKind = typeof FIX_HINT_KIND[keyof typeof FIX_HINT_KIND];
+
+/** Machine-readable hint about how a readiness gap can be closed. */
+export interface FixHint {
+  kind: FixHintKind;
+  /** The data token the fix concerns, e.g. "{{invalidPassword}}". */
+  binding?: string;
+  /** True when a stage can produce the value without asking anyone. */
+  generatable: boolean;
+  /** The value to apply when it is already known (an observed href, a path discovery verified). */
+  value?: unknown;
+  /** Which stage or mechanism produces the value. */
+  source?: 'agent04' | 'discovery' | 'harness';
+  /** Plain-language suggestion shown at the gate. */
+  suggestion?: string;
+  /** Test cases the same fix would unblock. */
+  affectedTcKeys?: string[];
 }
 
 /** Automation mode of a test case. */
@@ -55,6 +81,12 @@ export interface ReadinessContext {
   browsers?: readonly string[];
   /** Defaults to GENERATION. */
   phase?: ReadinessPhase;
+  /**
+   * Capabilities the harness supports (core/capabilities CAPABILITY values, e.g. "STORAGE_READ", "NETWORK_OBSERVE").
+   * An expected result whose only unsupported-looking subject is a supported capability is assertable after all.
+   * Agent 03 and Agent 05 pass the keys of SUPPORTED_CAPABILITIES; without it the rules assume the DOM alone.
+   */
+  supportedCapabilities?: readonly string[];
 }
 
 /** How a step's data token is supplied at runtime. */

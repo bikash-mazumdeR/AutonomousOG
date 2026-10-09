@@ -6,6 +6,9 @@
  * @version 2.0.0
  */
 
+import { AutomationLane, Capability, CapabilityDemand, CapabilityVerdict } from './capabilities/capabilities';
+import { FixHint } from './readiness/readinessTypes';
+
 // ─── Stage & Approval Status ──────────────────────────────────────────────────
 
 export type StageStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'AWAITING' | 'APPROVED' | 'REJECTED' | 'FAILED' | 'SKIPPED';
@@ -186,6 +189,12 @@ export interface TestCase {
   openQuestions?: Array<{ ambiguityId: string; question: string; clarificationId?: string }>;
   /** Names a criterion this test case covers quotes that the application survey did not find as written. */
   applicationDifferences?: ApplicationDifference[];
+  /** Capabilities the test demands, as Agent 02 tagged them (@cap-*); absent on artifacts generated before the model. */
+  capabilities?: Capability[];
+  capabilityDemands?: CapabilityDemand[];
+  /** Agent 03's routing decision; present on every test case reviewed since the capability model. */
+  capabilityVerdict?: CapabilityVerdict;
+  automationLane?: AutomationLane;
   [key: string]: any;
 }
 
@@ -213,6 +222,8 @@ export interface TestCasesArtifact {
     /** Requirement names the application survey did not find as written; absent when no survey ran. */
     applicationDifferences?: ApplicationDifference[];
     surveySummary?: SurveySummary;
+    /** Whether the application survey ran for this generation and, when it did not, why (shown at the gate and in the UI). */
+    surveyStatus?: { taken: boolean; expected: boolean; reason?: string };
   };
 }
 
@@ -413,7 +424,8 @@ export interface StageState {
 /** Agent 05 outcome for one approved (or excluded) test case. */
 export interface AutomationTestCaseResult {
   tcKey: string;
-  status: 'GENERATED' | 'NEEDS_CONTEXT' | 'BLOCKED' | 'EXCLUDED';
+  /** MANUAL: routed out by capability (needs something the harness does not support), not a generation failure. */
+  status: 'GENERATED' | 'NEEDS_CONTEXT' | 'BLOCKED' | 'EXCLUDED' | 'MANUAL';
   /** Framework-root-relative file containing the generated test. */
   file?: string;
   testTitle?: string;
@@ -424,9 +436,15 @@ export interface AutomationTestCaseResult {
   provenance?: Array<{ stepIndex: number; assertion: string; state: string; urlPath: string }>;
   /** Missing information, with the stage it was asked of and the clarification id once written back. */
   missing?: Array<{
-    kind: string; detail: string; ruleId?: string; stepIndex?: number; subject?: string; owningStage?: string; clarificationId?: string;
+    kind: string; detail: string; ruleId?: string; stepIndex?: number; subject?: string; owningStage?: string; clarificationId?: string; fixHint?: FixHint;
   }>;
   reason?: string;
+  /** Quoted texts the body asserts as the application writes them (case, spacing, punctuation differ). */
+  applicationDifferences?: ApplicationDifference[];
+  /** Clauses of expected-result lines the body could not assert while the rest of the line was. */
+  unasserted?: Array<{ stepIndex: number; clause: string; reason: string }>;
+  /** Capabilities the test case carried when it was generated or routed. */
+  capabilities?: Capability[];
   /** The test's code was carried over from the previous run and validated again, not regenerated (scoped run). */
   reused?: boolean;
 }
@@ -446,6 +464,8 @@ export interface PlaywrightScriptsArtifact {
   clarifications?: { raised: number; environment: number; resolved: number };
   /** Why this run must not replace the previous files (nothing generated, previously generated tests lost). */
   blockers?: string[];
+  /** What the feedback loop filled in and regenerated before the gate (one line per fix, from describeAutoFixes). */
+  autoFixes?: string[];
   /** The prompts this run used, per mode (UI, API, K6, DISCOVERY): skill version and a fingerprint of the full text. */
   promptVersions?: Record<string, { skillVersion: string | null; fingerprint: string }>;
 }
@@ -468,6 +488,8 @@ export interface PipelineArtifacts {
   reviewedTestCases: Record<string, any> | null;
   testData: Record<string, any> | null;
   playwrightScripts: PlaywrightScriptsArtifact | null;
+  /** Test cases Agent 05 must regenerate (`--only`) because their questions were answered after the last generation. */
+  agent05Rerun?: { keys: string[]; requestedAt: string } | null;
   reviewedScripts: Record<string, string> | null;
   executionResults: ExecutionResults | null;
   bugReports: BugReportOutput | null;

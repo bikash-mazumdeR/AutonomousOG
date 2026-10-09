@@ -33,6 +33,34 @@ export const READINESS_RULE = Object.freeze({
   WORDING_AUDIT: 'WORDING_AUDIT',
   /** Agent 05: discovery was interrupted by the network, the application or the model service, not by the test case. */
   DISCOVERY_INTERRUPTED: 'DISCOVERY_INTERRUPTED',
+  /** Agent 05 discovery: an element the step names has no verified locator in the state the step runs in. */
+  LOCATOR_NOT_FOUND: 'LOCATOR_NOT_FOUND',
+  /** Agent 05 discovery: the planner could not reach the state the step needs from verified elements. */
+  STATE_NOT_REACHED: 'STATE_NOT_REACHED',
+  /** Agent 05 discovery: the precondition could not be established (wrong auth phase, no verified logout...). */
+  PRECONDITION_NOT_ESTABLISHED: 'PRECONDITION_NOT_ESTABLISHED',
+  /** Agent 05: a data value the step needs has no resolved value. */
+  DATA_VALUE_MISSING: 'DATA_VALUE_MISSING',
+  /** Agent 05 discovery: a fixture value does not mean what the step says (a "protected" address that is the login page). */
+  FIXTURE_SEMANTIC_MISMATCH: 'FIXTURE_SEMANTIC_MISMATCH',
+  /** Agent 05: the body used a helper or operation the test case's capabilities do not grant. */
+  CAPABILITY_NOT_GRANTED: 'CAPABILITY_NOT_GRANTED',
+  /** The test case needs a capability the harness does not support; it is routed to a manual or API lane. */
+  CAPABILITY_UNSUPPORTED: 'CAPABILITY_UNSUPPORTED',
+  /** Agent 05: the validator rejected the same body twice for the same reasons: the wording and the rules contradict. */
+  VALIDATION_CONTRADICTION: 'VALIDATION_CONTRADICTION',
+  /** Agent 05 (warning): one clause of an expected-result line could not be asserted; the rest was. */
+  PARTIAL_LINE_UNASSERTED: 'PARTIAL_LINE_UNASSERTED',
+  /** Agent 05 (warning): the application's text differs from the quoted text only by case, spacing or punctuation. */
+  APPLICATION_DIVERGENCE: 'APPLICATION_DIVERGENCE',
+  /** Agent 05: the model reported an expected result it could not implement with the contract. */
+  MODEL_EXPECTED_RESULT: 'MODEL_EXPECTED_RESULT',
+  /** Agent 05: the model reported an element missing from the contract. */
+  MODEL_LOCATOR: 'MODEL_LOCATOR',
+  /** Agent 05: the model reported a state missing from the contract. */
+  MODEL_STATE: 'MODEL_STATE',
+  /** Preflight: an AUT profile field could not be inferred and must be supplied. */
+  PROFILE_FIELD: 'PROFILE_FIELD',
 } as const);
 
 export const K6_SCENARIOS: readonly string[] = Object.freeze(['load', 'stress', 'spike', 'soak']);
@@ -76,6 +104,9 @@ export const UI_TARGET_NOUNS = /\b(page|screen|view|dialog|message|button|field|
 /** Observations a browser-level UI test cannot make. */
 /** Local storage: the one unsupported-looking subject the storage helpers can actually poll, by key. */
 export const LOCAL_STORAGE = /\blocal ?storage\b/i;
+
+/** Accessibility facts the DOM exposes; a line about assistive technology that names one is assertable after all. */
+export const A11Y_ATTRIBUTE = /\b(?:alt text|aria-[a-z]+|role\s*=|hidden from assistive|programmatically associated|label(?:led)? for|accessible name)\b/i;
 
 export const UNSUPPORTED_OBSERVATION = /\b(local ?storage|session ?storage|cookies?|database|db record|e-?mail (?:is )?sent|inbox|server logs?|log files?|backend|audit log|screen ?readers?|assistive technolog(?:y|ies)|(?:native|browser)(?: browser)? tooltips?)\b/i;
 

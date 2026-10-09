@@ -1,0 +1,1166 @@
+{
+  "_comment": "Frozen wording of the nexolvi-new Login run of 2026-10-08 (run_1791472633997), used to pin the capability classifier. Expected capabilities exclude UI_DOM. TC-003/013/016 carry pasted review answers as they were in that run.",
+  "cases": [
+    {
+      "key": "TC-NEXOLVIADMINPANEL-001",
+      "name": "Unauthenticated user visiting the login URL sees the sign-in screen at that URL",
+      "input": {
+        "precondition": "the user has no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the session state is unauthenticated"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user navigates to \"https://admin.nexolvi.ai/login\"",
+            "expected": [
+              "the sign-in screen is displayed and the address bar still shows \"https://admin.nexolvi.ai/login\""
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-002",
+      "name": "Sign-in screen initial state shows correct fields and default values",
+      "input": {
+        "precondition": "the user has no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the session state is unauthenticated"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user navigates to \"https://admin.nexolvi.ai/login\"",
+            "expected": [
+              "the Work email field is focused and empty, the Password field is empty and masked, the 'Remember me for 30 days' checkbox is checked, the Sign In button is disabled, no error banner is shown, and the 'Forgot password?' button is not rendered"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-003",
+      "name": "Successful sign-in with Remember me checked stores token in local storage and navigates to Dashboard",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field and {{validPassword}} in the Password field, leaves 'Remember me for 30 days' checked, and clicks 'Sign In'",
+            "expected": [
+              "Yes reword it"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-004",
+      "name": "Successful sign-in with Remember me unchecked stores token in session storage",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, unchecks 'Remember me for 30 days', and clicks 'Sign In'",
+            "expected": [
+              "the access token and currentUser record are stored in session storage with no expiry stamp, and nothing authentication-related is written to local storage for the session"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "STORAGE_READ"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-005",
+      "name": "Clicking Cancel in the logout dialog keeps the session and returns to the current page",
+      "input": {
+        "precondition": "the user is signed in and on the Dashboard",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the Dashboard is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user clicks 'Logout' in the avatar menu",
+            "expected": [
+              "the native browser confirmation dialog is shown with the message 'Are you sure you want to log out? Any unsaved changes will be lost.' and buttons labelled 'Cancel' and 'Logout'"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 3,
+            "action": "the user clicks 'Cancel' in the dialog",
+            "expected": [
+              "the dialog is dismissed and the user remains on the Dashboard with the session intact"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-006",
+      "name": "Failed sign-in shows Login failed banner and preserves field values",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{invalidEmail}} in the Work email field, {{invalidPassword}} in the Password field, and clicks 'Sign In'",
+            "expected": [
+              "the error banner containing the text 'Login failed' is displayed, the Sign In button returns to its enabled state, both field values are preserved, the URL remains \"https://admin.nexolvi.ai/login\", and nothing is stored"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "STORAGE_READ"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-007",
+      "name": "Non-2xx response with a message field displays that message verbatim in the error banner",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway returns a non-2xx response whose body contains a top-level string message field with value {{serverErrorMessage}}",
+            "expected": [
+              "the error banner displays the text {{serverErrorMessage}} verbatim"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_SIMULATE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-008",
+      "name": "Non-2xx response with an empty body displays Login failed in the error banner",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway returns a non-2xx response with an empty body",
+            "expected": [
+              "the error banner displays the text 'Login failed'"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_SIMULATE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-009",
+      "name": "2xx response with an empty body displays Empty response from server in the error banner",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway returns a 2xx response with an empty body",
+            "expected": [
+              "the error banner displays the text 'Empty response from server'"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_SIMULATE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-010",
+      "name": "2xx response with a non-JSON body displays Invalid JSON response from server in the error banner",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway returns a 2xx response with a non-JSON body",
+            "expected": [
+              "the error banner displays the text 'Invalid JSON response from server'"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_SIMULATE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-011",
+      "name": "2xx JSON response with no recognised token field displays Access token not found in the error banner",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway returns a 2xx JSON response that contains no recognised token field",
+            "expected": [
+              "the error banner displays the text 'Access token not found in login response'"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_SIMULATE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-012",
+      "name": "Network failure displays the browser network error text in the error banner and the form remains usable",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway is unreachable",
+            "expected": [
+              "the error banner displays the browser's own network error text and the Work email field, Password field, and Sign In button remain usable with the text \"This site can’t be reached\""
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_SIMULATE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-013",
+      "name": "Sign In button is disabled when both fields are empty and Enter sends no request",
+      "input": {
+        "precondition": "the user is on the sign-in screen with both fields empty",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the Sign In button is disabled"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user presses Enter while the Sign In button is disabled",
+            "expected": [
+              "with test data \"User does not enter any value since we are validating both fields are empty and Enter sends no request\"",
+              "no request is sent and no message is displayed with the text \"We should assert that only Sign in button remains disabled if no data is entered in both fields\""
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_OBSERVE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-014",
+      "name": "Whitespace-only values in both fields enable the Sign In button and are sent untrimmed",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters a whitespace-only value in the Work email field and a whitespace-only value in the Password field",
+            "expected": [
+              "with test data \"space\"",
+              "the Sign In button becomes enabled"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 3,
+            "action": "the user clicks 'Sign In'",
+            "expected": [
+              "the values are sent to the gateway exactly as typed with no trimming"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_OBSERVE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-015",
+      "name": "While sign-in request is in flight the button is disabled with label Signing in… and fields remain editable",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In' while the request is in flight",
+            "expected": [
+              "the Sign In button is disabled with its label changed to 'Signing in…', and the Work email field, Password field, and 'Remember me for 30 days' checkbox remain editable"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_SIMULATE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-016",
+      "name": "Confirming logout clears local storage, navigates to login, and shows the sign-in screen in its initial state",
+      "input": {
+        "precondition": "the user is signed in and on the Dashboard",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the Dashboard is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user clicks 'Logout' in the avatar menu",
+            "expected": [
+              "Check that the current URL is \"https://admin.nexolvi.ai/login\""
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 3,
+            "action": "the user clicks 'Logout' in the dialog",
+            "expected": [
+              "local storage is cleared completely, the application navigates to /login without a page reload, and the sign-in screen is shown with no banner, empty fields, and the 'Remember me for 30 days' checkbox checked"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 4,
+            "action": "the user presses the browser Back button",
+            "expected": [
+              "the address bar changes to \"/\" but the sign-in screen is still displayed"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "STORAGE_READ"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-017",
+      "name": "Access-context call failure after valid token still lands the user on the Dashboard",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, clicks 'Sign In', and the access-context call fails after a valid token is received",
+            "expected": [
+              "the user is navigated to \"/\" with no error shown to the user"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_SIMULATE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-018",
+      "name": "App load with an expired remembered session clears the token and shows the sign-in screen",
+      "input": {
+        "precondition": "the user has a remembered session in local storage whose auth_expires_at is in the past",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the local storage contains the token, currentUser, and auth_expires_at entries"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the application loads",
+            "expected": [
+              "the token, currentUser, and auth_expires_at entries are removed from local storage and the sign-in screen is shown"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "STORAGE_READ",
+        "STORAGE_SEED",
+        "CLOCK"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-019",
+      "name": "Keystroke in Work email field removes the error banner but toggling checkbox does not",
+      "input": {
+        "precondition": "the user is on the sign-in screen and an error banner is visible",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the error banner is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user types a character in the Work email field",
+            "expected": [
+              "the error banner is removed immediately"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 3,
+            "action": "the user toggles the 'Remember me for 30 days' checkbox while a banner is visible",
+            "expected": [
+              "the error banner remains visible"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-020",
+      "name": "Sign In button becomes enabled only when both fields contain at least one character",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the Sign In button is disabled"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field and leaves the Password field empty",
+            "expected": [
+              "the Sign In button remains disabled"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 3,
+            "action": "the user clears the Work email field and enters {{validPassword}} in the Password field",
+            "expected": [
+              "the Sign In button remains disabled"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 4,
+            "action": "the user enters {{validEmail}} in the Work email field",
+            "expected": [
+              "the Sign In button becomes enabled"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-021",
+      "name": "Sign-in screen layout at wide and narrow viewports",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user views the screen at a viewport width of 1150 px or wider",
+            "expected": [
+              "the card displays two columns: a brand panel on the left at approximately 48% width and a form panel on the right with a max-width of 424 px"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 3,
+            "action": "the user views the screen at a viewport width below 1150 px",
+            "expected": [
+              "the card is edge-to-edge with the brand panel stacked above the form panel and no horizontal overflow"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "VIEWPORT",
+        "CSS_STYLE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-022",
+      "name": "Brand panel and form panel contain the documented content",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user views the brand panel",
+            "expected": [
+              "the Nexolvi logo with alt text 'Nexolvi' is displayed (not a link), the H1 'One platform. Every business connection.' is shown with the second sentence in light blue, and the three highlights 'Grow and retain revenue', 'Publish and serve every customer', and 'Measure and govern it all' are present"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 3,
+            "action": "the user views the form panel",
+            "expected": [
+              "the H2 'Welcome to Nexolvi', the subtitle 'Sign in to access your Nexolvi workspace.', the Work email field labelled 'WORK EMAIL' with placeholder 'you@company.com', the Password field labelled 'PASSWORD' with placeholder 'Enter your password', the 'Remember me for 30 days' checkbox, the Sign In button, download links, and the footer are all present"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "CSS_STYLE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-023",
+      "name": "Work email field is auto-focused and Password field is masked on page load",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user observes the initial field states",
+            "expected": [
+              "the Work email field is focused and carries the autofill hint 'username' and mobile keyboard hint 'email', and the Password field is masked by default"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-024",
+      "name": "Show/hide password icon toggles mask without submitting the form",
+      "input": {
+        "precondition": "the user is on the sign-in screen and has entered a value in the Password field",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the Password field is masked and the icon button is labelled 'Show password'"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user clicks the show/hide password icon button",
+            "expected": [
+              "the Password field is unmasked and the icon button label changes to 'Hide password' and the form is not submitted"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 3,
+            "action": "the user clicks the show/hide password icon button again",
+            "expected": [
+              "the Password field is masked again and the icon button label changes to 'Show password'"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_OBSERVE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-025",
+      "name": "Remember me checkbox is checked by default and toggles on click of box or label",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the 'Remember me for 30 days' checkbox is checked by default"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user clicks the checkbox",
+            "expected": [
+              "the checkbox becomes unchecked"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 3,
+            "action": "the user clicks the checkbox label text",
+            "expected": [
+              "the checkbox becomes checked again"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-026",
+      "name": "Tab order with empty form follows the documented sequence",
+      "input": {
+        "precondition": "the user is on the sign-in screen with both fields empty",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user tabs through the focusable elements",
+            "expected": [
+              "the tab order is: Work email → Password → 'Remember me for 30 days' checkbox → 'For macOS' → 'For Windows' → 'Contact your administrator', and the Sign In button is not in the tab sequence"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "KEYBOARD_NAV"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-027",
+      "name": "Footer links and download links contain the correct targets",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user inspects the footer and download links",
+            "expected": [
+              "the footer contains 'One login. Your entire Nexolvi workspace.' and 'Don't have access? Contact your administrator' where 'Contact your administrator' is a mailto:info@nexolvi.ai link that is underlined on hover, the 'For macOS' link points to \"http://cdn.nexolvi.ai/dmg/Nexolvi%20Admin%20Panel-1.0.0-universal.dmg\" and opens in the same tab, and the 'For Windows' link points to the corresponding .exe URL and opens in the same tab"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "CSS_STYLE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-028",
+      "name": "Browser tab title is Nexolvi on a fresh load of the sign-in screen",
+      "input": {
+        "precondition": "the user has no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the session state is unauthenticated"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user navigates to \"https://admin.nexolvi.ai/login\"",
+            "expected": [
+              "the browser tab title is 'Nexolvi'"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-029",
+      "name": "403 from access-levels call after sign-in has no visible effect and user stays on Dashboard",
+      "input": {
+        "precondition": "the user is on the sign-in screen with no active session",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, clicks 'Sign In', and the GET /users/tenants/{tenantId}/levels call returns 403",
+            "expected": [
+              "no error is shown and the user remains on the Dashboard at \"/\""
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_SIMULATE",
+        "NETWORK_OBSERVE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-030",
+      "name": "Clicking show/hide password icon while a banner is visible does not remove the banner",
+      "input": {
+        "precondition": "the user is on the sign-in screen and an error banner is visible and a value is present in the Password field",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the error banner is displayed with the text \"Login failed\""
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user clicks the show/hide password icon button",
+            "expected": [
+              "the error banner remains visible with the text \"Login failed\""
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-031",
+      "name": "Sign In button is full-width dark navy and appears faded with not-allowed cursor when disabled",
+      "input": {
+        "precondition": "the user is on the sign-in screen with both fields empty",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the Sign In button is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user views the Sign In button state",
+            "expected": [
+              "the Sign In button is full-width and dark navy and appears faded with a not-allowed cursor"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "CSS_STYLE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-032",
+      "name": "Error banner has correct role, styling, and shake animation when sign-in fails",
+      "input": {
+        "precondition": "the user is on the sign-in screen",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{invalidEmail}} in the Work email field and {{invalidPassword}} in the Password field and clicks Sign In",
+            "expected": [
+              "the error banner is displayed as a pink box with a red warning icon and dark red message text, appears above the form, has no close button, plays a short shake animation, and carries role='alert'"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "CSS_STYLE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-033",
+      "name": "Accessibility attributes are present on the sign-in screen elements",
+      "input": {
+        "precondition": "the user is on the sign-in screen",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user views the sign-in screen",
+            "expected": [
+              "the Nexolvi logo has alt text 'Nexolvi', the decorative logos inside the download links are hidden from assistive technology, and the Work email and Password labels are programmatically associated with their respective input fields"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-034",
+      "name": "Clicking Sign In with valid credentials sends exactly one POST to the login endpoint",
+      "input": {
+        "precondition": "the user is on the sign-in screen",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field and {{validPassword}} in the Password field and clicks Sign In",
+            "expected": [
+              "exactly one POST is sent to https://api.nexolvi.ai/auth/login with body { \"login_id\": \"{{validEmail}}\", \"password\": \"{{validPassword}}\" }"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_OBSERVE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-035",
+      "name": "Successful sign-in issues access-context requests and navigates to the Dashboard",
+      "input": {
+        "precondition": "the user is on the sign-in screen",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user enters {{validEmail}} in the Work email field and {{validPassword}} in the Password field and clicks Sign In",
+            "expected": [
+              "the application issues two GET requests to https://api.nexolvi.ai/users/me/access/compact bearing the Bearer token and the user is navigated to /"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": [
+        "NETWORK_OBSERVE"
+      ]
+    },
+    {
+      "key": "TC-NEXOLVIADMINPANEL-036",
+      "name": "After logout navigating directly to a protected URL shows the sign-in screen",
+      "input": {
+        "precondition": "the user has completed logout and the sign-in screen is displayed at /login",
+        "steps": [
+          {
+            "index": 1,
+            "action": "",
+            "expected": [
+              "the sign-in screen is displayed"
+            ],
+            "testData": "",
+            "data": []
+          },
+          {
+            "index": 2,
+            "action": "the user navigates directly to {{protectedSubPageUrl}}",
+            "expected": [
+              "the sign-in screen is shown rather than any protected content"
+            ],
+            "testData": "",
+            "data": []
+          }
+        ]
+      },
+      "expectedCapabilities": []
+    }
+  ]
+}
