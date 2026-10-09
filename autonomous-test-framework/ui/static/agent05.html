@@ -703,6 +703,8 @@
           </svg>
         </button>
       </div>
+      <!-- Answers recorded after the last generation made a scoped re-run pending: a run started here takes it up -->
+      <div id="pendingRerunHint" class="hidden" style="margin-top: 10px; font-size: 12px; color: var(--text-muted);"></div>
     </div>
 
     <!-- Phase 2: Running Progress & SSE Logs -->
@@ -1148,16 +1150,27 @@
         : (scripts.k6Files || []).map(f => ({ name: f.split(/[\\/]/).pop(), relativePath: f }));
       const helperFiles = diskFiles.helperFiles || [];
 
-      // Per-test-case outcomes (GENERATED / NEEDS_CONTEXT / BLOCKED / EXCLUDED)
+      // Per-test-case outcomes (GENERATED / NEEDS_CONTEXT / BLOCKED / MANUAL / EXCLUDED)
       const tcResults = Array.isArray(scripts.testCases) ? scripts.testCases : [];
       const countStatus = (status) => tcResults.filter(r => r.status === status).length;
 
-      // "Re-generate parked only" regenerates the approved test cases that were not generated and reuses the rest
-      parkedTcKeys = tcResults.filter(r => r.status !== 'GENERATED' && r.status !== 'EXCLUDED').map(r => r.tcKey);
+      // "Re-generate parked only" regenerates the approved test cases that were not generated and reuses the rest.
+      // A test case routed MANUAL needs a capability the harness does not have; regenerating it changes nothing.
+      parkedTcKeys = tcResults.filter(r => r.status !== 'GENERATED' && r.status !== 'EXCLUDED' && r.status !== 'MANUAL').map(r => r.tcKey);
       const parkedBtn = document.getElementById('regenerateParkedBtn');
       if (parkedBtn) {
         parkedBtn.classList.toggle('hidden', parkedTcKeys.length === 0);
         parkedBtn.disabled = parkedTcKeys.length === 0;
+      }
+
+      // A scoped re-run the answers made pending: "Generate" takes it up, "Re-generate Scripts" runs everything
+      const pendingRerun = Array.isArray(data.pendingRerun) ? data.pendingRerun : [];
+      const rerunHint = document.getElementById('pendingRerunHint');
+      if (rerunHint) {
+        rerunHint.classList.toggle('hidden', pendingRerun.length === 0);
+        rerunHint.textContent = pendingRerun.length > 0
+          ? `Pending scoped re-run: ${pendingRerun.join(', ')} — "Generate" regenerates these and reuses the generated code of the others.`
+          : '';
       }
 
       // Scorecards
@@ -1165,7 +1178,7 @@
       document.getElementById('resPomCount').textContent = pomFiles.length;
       document.getElementById('resApprovedTcs').textContent = tcResults.length ? countStatus('GENERATED') : approvedCount;
       document.getElementById('resExcludedTcs').textContent = tcResults.length
-        ? `${countStatus('NEEDS_CONTEXT') + countStatus('BLOCKED')} / ${countStatus('EXCLUDED')}`
+        ? `${countStatus('NEEDS_CONTEXT') + countStatus('BLOCKED')} / ${countStatus('EXCLUDED')}${countStatus('MANUAL') ? ` / ${countStatus('MANUAL')} manual` : ''}`
         : excludedCount;
 
       // Token usage
@@ -1180,9 +1193,10 @@
         advisoryCard.classList.remove('hidden');
         advisoryChips.innerHTML = notGenerated.map(r => {
           const detail = r.status === 'NEEDS_CONTEXT'
-            ? (r.missing || []).map(m => `${m.kind}: ${m.detail}`).join('; ')
+            ? (r.missing || []).map(m => `${m.ruleId ? `[${m.ruleId}] ` : ''}${m.kind}: ${m.detail}`).join('; ')
             : (r.reason || '');
-          return `<span class="advisory-chip" title="${esc(detail)}">${esc(r.tcKey)} · ${esc(r.status)}: ${esc(detail)}</span>`;
+          const label = r.status === 'MANUAL' ? 'MANUAL (routed by capability)' : r.status;
+          return `<span class="advisory-chip" title="${esc(detail)}">${esc(r.tcKey)} · ${esc(label)}: ${esc(detail)}</span>`;
         }).join('');
       } else {
         advisoryCard.classList.add('hidden');
@@ -1352,11 +1366,13 @@
     });
 
     // ── Run / Re-generate Agent 05 ───────────────────────────────────────────
-    // `only`: test case keys to regenerate while the others are reused. Called as a click handler it receives the
-    // event instead, which regenerates everything.
+    // `only`: test case keys to regenerate while the others are reused; null regenerates everything explicitly.
+    // Called as a click handler it receives the event instead: the server then takes up the pending scoped re-run,
+    // if any, and regenerates everything otherwise.
     async function triggerGeneration(only) {
       const projectName = document.getElementById('projectNameInput')?.value?.trim() || '';
       const onlyKeys = Array.isArray(only) ? only : [];
+      const everything = only === null;
 
       document.getElementById('inputPhase').classList.add('hidden');
       document.getElementById('resultsPhase').classList.add('hidden');
@@ -1373,7 +1389,7 @@
         const res = await fetch('/api/agent05/run', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(onlyKeys.length > 0 ? { projectName, only: onlyKeys } : { projectName })
+          body: JSON.stringify(onlyKeys.length > 0 ? { projectName, only: onlyKeys } : everything ? { projectName, only: null } : { projectName })
         });
         if (!res.ok) throw new Error('Failed to initiate Agent 05');
         startStatePolling();
@@ -1386,7 +1402,7 @@
 
     document.getElementById('runBtn').addEventListener('click', triggerGeneration);
     const regBtn = document.getElementById('regenerateBtn');
-    if (regBtn) regBtn.addEventListener('click', triggerGeneration);
+    if (regBtn) regBtn.addEventListener('click', () => triggerGeneration(null));
     const parkedBtn = document.getElementById('regenerateParkedBtn');
     if (parkedBtn) parkedBtn.addEventListener('click', () => { if (parkedTcKeys.length > 0) triggerGeneration(parkedTcKeys); });
 

@@ -6,6 +6,8 @@
  */
 
 import * as path from 'path';
+import { FRAMEWORK_CONFIG } from '../../config/framework.config';
+import { CAPABILITY, Capability } from '../../core/capabilities/capabilities';
 
 export const STAGE_ID = '05-playwright-script-generator';
 export const STAGE_NAME = 'Playwright Script Generator';
@@ -43,8 +45,9 @@ export const PROJECT_LEARNINGS_FILES: Readonly<Record<GenerationMode, string>> =
 
 export const LLM_SETTINGS = Object.freeze({ TEMPERATURE: 0, MAX_TOKENS: 16384 });
 
-/** Maximum approved test cases per generation call. */
-export const MAX_TCS_PER_CALL = 6;
+/** Maximum approved test cases per generation call (SPEC_BATCH_SIZE; a malformed value falls back to 6). */
+export const MAX_TCS_PER_CALL = Number.isFinite(FRAMEWORK_CONFIG.specBatchSize) && FRAMEWORK_CONFIG.specBatchSize > 0
+  ? Math.floor(FRAMEWORK_CONFIG.specBatchSize) : 6;
 
 /** @enum {string} Per-test-case outcome of Agent 05. */
 export const TC_OUTCOME = Object.freeze({
@@ -52,6 +55,8 @@ export const TC_OUTCOME = Object.freeze({
   NEEDS_CONTEXT: 'NEEDS_CONTEXT',
   BLOCKED: 'BLOCKED',
   EXCLUDED: 'EXCLUDED',
+  /** Routed out by capability: the test case needs something the harness does not support (never a generation failure). */
+  MANUAL: 'MANUAL',
 } as const);
 
 export type TcOutcomeStatus = typeof TC_OUTCOME[keyof typeof TC_OUTCOME];
@@ -68,6 +73,10 @@ export const ENV_FUNCTION = 'env';
 export const SIGN_IN_METHOD = 'signIn';
 /** Page-object method that returns a still signed-in page to the signed-in state, so tests sharing one page sign in once. */
 export const RESUME_SESSION_METHOD = 'resumeSession';
+/** Page-object method that performs the failed sign-in the auth probe verified (values that match no account). */
+export const FAIL_SIGN_IN_METHOD = 'failSignIn';
+/** Page-object method that performs the sign-out discovery verified. */
+export const SIGN_OUT_METHOD = 'signOut';
 export const POM_ENV_FUNCTION = 'requireEnv';
 
 /**
@@ -92,6 +101,12 @@ export const ACCOUNT_IDENTIFIER_MEMBER = 'accountIdentifierText';
 export const GOTO_OPERATION = 'goto';
 
 /**
+ * Operation of a precondition action the page object performs as one method — the verified sign-out or the failed
+ * sign-in discovery recorded — rendered as `await featurePage.<member>()`.
+ */
+export const METHOD_OPERATION = 'method';
+
+/**
  * Operation that gives a file input its file — Playwright's own method name, so a recorded action renders and is
  * matched in a test body exactly as it was performed. Its value is a path to a fixture file, relative to the
  * directory the tests run from.
@@ -102,15 +117,64 @@ export const UPLOAD_OPERATION = 'setInputFiles';
  * Browser-storage accessors generated tests may call for application state that no locator can observe.
  * A body that uses one gets the helper import; the storage key always comes from the approved test case.
  */
-export const STORAGE_HELPERS: readonly string[] = Object.freeze(['storedValue', 'storedDaysFromNow']);
+export const STORAGE_HELPERS: readonly string[] = Object.freeze(['storedValue', 'storedDaysFromNow', 'storageKeys', 'seedStorage']);
+
+/** Argument position of the storage key in each storage helper; absent when the helper takes no key. */
+export const STORAGE_HELPER_KEY_ARG: Readonly<Record<string, number>> = Object.freeze({ storedValue: 1, storedDaysFromNow: 1, seedStorage: 2 });
+
+/** The storage areas a helper may name. */
+export const STORAGE_AREAS: readonly string[] = Object.freeze(['local', 'session']);
 export const K6_ENV_FUNCTION = 'requireEnv';
 
 /**
- * `page` members a UI test body may use (everything else goes through the page object).
- * Limited to browser/viewport-level controls that have no meaningful page-object equivalent —
- * DOM interaction and content assertions must still go through `featurePage` locators.
+ * `page` members a UI test body may use (everything else goes through the page object). Limited to browser-level
+ * controls with no page-object equivalent; keyboard, viewport and clock go through the page object's capability
+ * delegates so the validator can gate them by the test case's capabilities.
  */
-export const UI_PAGE_API: ReadonlySet<string> = new Set(['reload', 'goBack', 'goForward', 'keyboard', 'setViewportSize']);
+export const UI_PAGE_API: ReadonlySet<string> = new Set(['reload', 'goBack', 'goForward']);
+
+/** How a capability helper is reached from a test body. */
+export type CapabilityHelperKind = 'member' | 'function' | 'matcher' | 'browser' | 'endpoint';
+
+/** One helper the harness provides and the capability a test case must carry to use it. */
+export interface CapabilityHelper {
+  capability: Capability;
+  kind: CapabilityHelperKind;
+}
+
+/**
+ * Validator allow-list: every helper a UI body may use beyond the DOM, and the capability that licenses it. A body
+ * that uses one of these for a test case without that capability is rejected (CAPABILITY_NOT_GRANTED). The
+ * endpoint members the page object renders from observed requests are gated through `endpoint`. There is no entry
+ * for NETWORK_SIMULATE: mocking, delaying or failing a gateway is never done inside a generated test.
+ */
+export const CAPABILITY_HELPERS: Readonly<Record<string, CapabilityHelper>> = Object.freeze({
+  recordRequests: { capability: CAPABILITY.NETWORK_OBSERVE, kind: 'member' },
+  storedValue: { capability: CAPABILITY.STORAGE_READ, kind: 'function' },
+  storedDaysFromNow: { capability: CAPABILITY.STORAGE_READ, kind: 'function' },
+  storageKeys: { capability: CAPABILITY.STORAGE_READ, kind: 'function' },
+  seedStorage: { capability: CAPABILITY.STORAGE_SEED, kind: 'function' },
+  installClock: { capability: CAPABILITY.CLOCK, kind: 'member' },
+  travelDays: { capability: CAPABILITY.CLOCK, kind: 'member' },
+  setViewport: { capability: CAPABILITY.VIEWPORT, kind: 'member' },
+  pressTab: { capability: CAPABILITY.KEYBOARD_NAV, kind: 'member' },
+  pressKey: { capability: CAPABILITY.KEYBOARD_NAV, kind: 'member' },
+  toHaveCSS: { capability: CAPABILITY.CSS_STYLE, kind: 'matcher' },
+  openNewTab: { capability: CAPABILITY.MULTI_CONTEXT, kind: 'member' },
+  newContext: { capability: CAPABILITY.MULTI_CONTEXT, kind: 'browser' },
+});
+
+/** Page-object member that locates a text the test case says is absent; usable in negative assertions only. */
+export const ABSENT_MEMBER = 'absent';
+
+/** Matchers that may be applied to `absent(text)`: each passes only when nothing shows the text. */
+export const ABSENT_MATCHERS: ReadonlySet<string> = new Set(['toHaveCount', 'toBeHidden']);
+
+/** Page-object members that navigate (`page.reload()` beside the contract's method members). */
+export const RELOAD_METHOD = 'reload';
+
+/** Error prefix for two identical navigation statements in a row (the second one re-opens the page the test is on). */
+export const DUPLICATE_NAVIGATION = 'DUPLICATE_NAVIGATION';
 
 export const API_TYPES: ReadonlySet<string> = new Set(['api', 'integration', 'contract']);
 export const PERF_TYPES: ReadonlySet<string> = new Set(['performance', 'load', 'stress', 'spike', 'soak']);
@@ -183,7 +247,64 @@ export const DISCOVERY_SETTINGS = Object.freeze({
   ARIA_SNAPSHOT_TIMEOUT_MS: 2000,
   /** Poll interval while a client-rendered sign-in form finishes mounting before the bootstrap judges it. */
   SIGN_IN_FORM_POLL_MS: 250,
+  /** Viewport height set with a `setViewport` whose step names a width only. */
+  DEFAULT_VIEWPORT_HEIGHT: 800,
+  /** Verified elements inspected to find the one that holds focus after a Tab press. */
+  MAX_FOCUS_SCAN: 60,
+  /** How long an auth probe record stays valid before the failed sign-in is performed again (24 h). */
+  PROBE_TTL_MS: 24 * 60 * 60 * 1000,
+  /** Budget for an alert to disappear after a keystroke, when the probe checks what dismisses it. */
+  ALERT_DISMISS_WAIT_MS: 1500,
 });
+
+/** Environment variable the CLI sets for --reprobe: run the auth probe again whatever its record's age. */
+export const DISCOVERY_REPROBE_ENV = 'ARIA_DISCOVERY_REPROBE';
+
+/** Element operations the discovery planner may use (Playwright method names, so a recorded action renders as performed). */
+export const ELEMENT_OP = Object.freeze({
+  FILL: 'fill',
+  CLEAR: 'clear',
+  CLICK: 'click',
+  DBLCLICK: 'dblclick',
+  HOVER: 'hover',
+  FOCUS: 'focus',
+  CHECK: 'check',
+  UNCHECK: 'uncheck',
+  SELECT_OPTION: 'selectOption',
+  PRESS: 'press',
+  SET_INPUT_FILES: UPLOAD_OPERATION,
+} as const);
+
+/** Page operations the discovery planner may use; they take no element. */
+export const PAGE_OP = Object.freeze({
+  RELOAD: 'reload',
+  GO_BACK: 'goBack',
+  GO_FORWARD: 'goForward',
+  PRESS_KEY: 'pressKey',
+  SET_VIEWPORT: 'setViewport',
+  OPEN_NEW_TAB: 'openNewTab',
+  CLOSE_TAB: 'closeTab',
+} as const);
+
+/**
+ * Fixture keys (non-secret) of the two values the auth probe signs in with: an identifier that matches no account
+ * and a throwaway password. A generated test performs the same failed sign-in through the page object.
+ */
+export const PROBE_FIXTURE_KEYS = Object.freeze({ IDENTIFIER: 'ariaProbeInvalidEmail', PASSWORD: 'ariaProbeInvalidPassword' } as const);
+
+/** Prefix of the probe's identifier and password; the suffix is a per-run seed. */
+export const PROBE_VALUE_PREFIX = 'aria_probe_';
+/** Domain of the probe's identifier (reserved, never resolves). */
+export const PROBE_IDENTIFIER_DOMAIN = 'example.invalid';
+
+/**
+ * The literal a planner types for a step that says "a value" / "any value" / "some text" without binding one, and
+ * the fixture key it is recorded under so the generated test can reference it.
+ */
+export const ARBITRARY_SAMPLE = 'aria sample';
+export const SAMPLE_FIXTURE_KEY = 'ariaSampleValue';
+/** The literal a planner types for a step that says the field holds whitespace or spaces only. */
+export const WHITESPACE_SAMPLE = '   ';
 
 /**
  * Attribute discovery stamps on the elements it inventories so each can be addressed for its accessibility

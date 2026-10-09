@@ -411,7 +411,7 @@ describe('Agent 05 live DOM discovery', () => {
     expect(result.issues.size).toBe(0);
     expect(result.pageMap.states.map((s) => [s.name, s.urlPath, s.entryPath])).toEqual([['start', '/', '/'], ['dashboard', '/dashboard.html', undefined]]);
     expect(result.pageMap.states[1].elements.map((e) => e.name)).toContain('welcomeHeading');
-    expect(result.pageMap.version).toBe(2);
+    expect(result.pageMap.version).toBe(3);
     expect(result.pageMap.traces).toEqual([{
       tcKey: 'TC-001',
       runs: [{
@@ -460,10 +460,14 @@ describe('Agent 05 live DOM discovery', () => {
       authenticate: true,
     });
 
-    expect(result.pageMap.states.map((s) => s.name)).toEqual(['auth', 'dashboard']);
-    expect(result.pageMap.auth).toEqual({
+    expect(result.pageMap.states.map((s) => [s.name, s.authPhase])).toEqual([['auth', 'signedOut'], ['dashboard', 'signedIn']]);
+    expect(result.pageMap.auth).toMatchObject({
       loginState: 'auth', signedInState: 'dashboard', identifier: 'emailInput', password: 'passwordInput', submit: 'signInButton', identifierEnv: 'SAMPLE_EMAIL', passwordEnv: 'SAMPLE_PASSWORD',
     });
+    // The auth probe ran once the sign-in was recorded: this sample form accepts any values, so no failed sign-in
+    // can be recorded, and the values the probe typed never reach the map
+    expect(result.pageMap.auth?.probe).toBeUndefined();
+    expect(JSON.stringify(result.pageMap)).not.toContain('aria_probe_');
     expect(JSON.stringify(result.pageMap)).not.toContain('s3cret');
   });
 
@@ -488,7 +492,8 @@ describe('Agent 05 live DOM discovery', () => {
       authenticate: true,
     });
 
-    expect(warn).not.toHaveBeenCalled();
+    // The sample form accepts any values, which the auth probe reports; nothing else may warn
+    expect(warn.mock.calls.filter(([message]) => !/Auth probe/.test(String(message)))).toEqual([]);
     expect(result.pageMap.states.map((s) => s.name)).toEqual(['lateAuth', 'dashboard']);
     expect(result.pageMap.auth).toMatchObject({ loginState: 'lateAuth', signedInState: 'dashboard', identifier: 'emailInput', password: 'passwordInput', submit: 'signInButton' });
     const login = result.pageMap.states.find((s) => s.name === 'lateAuth');

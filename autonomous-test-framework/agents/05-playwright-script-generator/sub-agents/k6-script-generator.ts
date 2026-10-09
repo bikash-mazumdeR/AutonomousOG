@@ -40,6 +40,7 @@ export class K6ScriptGenerator {
       testCases: ready,
       systemPrompt: loadGenerationPrompt('K6', ctx.paths.learningsDir),
       priorReviewFindings: ctx.priorReviewFindings,
+      notesByTcKey: ctx.notesByTcKey,
       maxRetries: ctx.maxRetries,
       concurrency: ctx.concurrency,
       trace: ctx.trace,

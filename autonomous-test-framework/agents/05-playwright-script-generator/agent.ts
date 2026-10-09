@@ -29,14 +29,21 @@ import {
   isAutomationApproved, reviewExclusionReason, PlaywrightScriptsArtifact, AutomationTestCaseResult,
 } from '../../core/types';
 import { ClarificationStore } from '../../core/clarifications/ClarificationStore';
+import { notesForTestCase } from '../../core/clarifications/notes';
+import {
+  FeedbackOutcome, applyGeneratableFixes, describeAutoFixes, feedbackRounds,
+} from '../../core/pipeline/agent05Feedback';
+import { assertPreflight } from '../../core/pipeline/preflight';
 import { loadAutProfile, ResolvedAutProfile } from '../../core/aut/AutProfile';
 import {
   FRAMEWORK_ROOT, ProjectPaths, projectPaths, requirementFixtureFile, writeActiveProject,
 } from '../../core/aut/projectPaths';
 
 import {
-  LLM_SETTINGS, NEXT_STAGE, STAGE_ID, STAGE_NAME, STAGE_NUMBER, TC_OUTCOME,
+  LLM_SETTINGS, MAX_TCS_PER_CALL, NEXT_STAGE, STAGE_ID, STAGE_NAME, STAGE_NUMBER, TC_OUTCOME, DISCOVERY_REPROBE_ENV,
 } from './constants';
+import { APPLICATION_DIFFERENCE_STATUS, ApplicationDifference } from '../../core/types';
+import { TextDivergence } from './validation/vocabulary';
 import { ChatMessage, ChatOptions } from './types';
 import {
   AutomationTestCase, FixtureAccumulator, buildAutomationTestCase, modeForType,
@@ -67,13 +74,15 @@ import {
   PromptVersion, loadDiscoveryPrompt, loadGenerationPrompt, promptVersion,
 } from './sub-agents/shared/generation-utils';
 import { inconsistentTwinWarnings } from './output/consistency';
+import { gateSummaryLines, openQuestionCount } from './output/gateSummary';
 
 const PROMPT_TRACE_FILE = 'playwright-script-generation-prompt-trace.json';
 
 /** How Agent 05 uses the LLM, shown in the prompt trace. */
 const LLM_USAGE_NOTES: readonly string[] = Object.freeze([
   'UI features: during live discovery the LLM plans the actions that carry each test case from one verified page state to the next (one "Navigation plan" call per step range; a rejected plan is retried with the validator errors appended).',
-  'Every mode: the LLM writes test bodies as JSON for up to 6 test cases per call. Invalid bodies are retried with their exact validation errors, so a retry re-sends the system prompt and the full request.',
+  `Every mode: the LLM writes test bodies as JSON for up to ${MAX_TCS_PER_CALL} test cases per call (SPEC_BATCH_SIZE). Invalid bodies are retried with their exact validation errors, so a retry re-sends the system prompt and the full request.`,
+  'A test case whose capabilities the harness does not support (a simulated gateway, mail, backend state) is routed MANUAL without a model call.',
   'Page objects, spec files, fixtures and K6 wrappers are rendered by code — they use no tokens.',
 ]);
 
@@ -106,6 +115,34 @@ interface SharedGeneration {
   fingerprints: Map<string, string>;
   /** This requirement's manifest entry as the previous run left it. */
   previousScope?: ManifestScope;
+  /** The results a scoped run carries the generated code of the test cases not named by --only over from. */
+  previousResults: Map<string, AutomationTestCaseResult>;
+  /** What a human told this stage about each test case (reviewer notes, recorded answers), by tcKey. */
+  notesByTcKey: Map<string, string[]>;
+  /** Id of the pipeline run, stamped on what discovery captures. */
+  runId?: string;
+  /** Run the discovery auth probe again whatever the age of its record (--reprobe). */
+  reprobe: boolean;
+}
+
+/** What every generation round of one run shares. */
+interface RunBase {
+  /** Pipeline artifacts and options; a feedback round refreshes the test data in it. */
+  input: any;
+  projectId: string;
+  profile: ResolvedAutProfile;
+  paths: ProjectPaths;
+  /** The analyzed requirement behind this run (scopes file names and ownership). */
+  analysis: any;
+  runId: string | null;
+  store: ClarificationStore;
+  reprobe: boolean;
+}
+
+/** One generation round: its persisted output and the test cases it covered. */
+interface GenerationRound {
+  output: PlaywrightScriptsArtifact;
+  testCases: AutomationTestCase[];
 }
 
 /**
@@ -182,6 +219,28 @@ export function attachTestData(reviewed: any[], enriched: any[]): { testCases: a
 }
 const byKey = (a: any, b: any) => String(a.key).localeCompare(String(b.key));
 
+/**
+ * A quoted text the body asserts in the application's spelling, in the shape the survey reports a difference in (the
+ * step travels in `criterionText` as "Step N: <line>", since that shape has no step field).
+ * @param {AutomationTestCase} tc
+ * @param {TextDivergence} divergence
+ * @returns {ApplicationDifference}
+ */
+export function toApplicationDifference(tc: AutomationTestCase, divergence: TextDivergence): ApplicationDifference {
+  const line = tc.steps.find((step) => step.index === divergence.stepIndex)?.expected.find((expected) => expected.includes(divergence.expected));
+  const differentCase = divergence.expected.toLowerCase() === divergence.actual.toLowerCase();
+  return {
+    featureId: tc.featureId,
+    userStoryId: tc.userStoryId,
+    criterionRef: tc.requirementRefs[0] || '',
+    criterionText: `Step ${divergence.stepIndex}: ${line || divergence.expected}`,
+    requirementText: divergence.expected,
+    status: differentCase ? APPLICATION_DIFFERENCE_STATUS.DIFFERENT_CASE : APPLICATION_DIFFERENCE_STATUS.CLOSEST,
+    closest: divergence.actual,
+    page: `step ${divergence.stepIndex} of ${tc.tcKey}`,
+  };
+}
+
 /** Where a run's file snapshot is kept until its gate is settled, one per project. */
 const snapshotJournalFor = (projectId: string): string => statePath('pending', `agent05-files-${projectPaths(projectId).slug}.json`);
 
@@ -240,40 +299,24 @@ class PlaywrightScriptGeneratorAgent {
       const paths = projectPaths(projectId);
       this._secrets = agentSecrets(profile);
       this._snapshot = new FileSnapshot(journal);
+      this._trace = new TraceRecorder();
       this._previousArtifact = input.playwrightScripts ?? await stateManager.getPipelineArtifact('playwrightScripts');
-      const scope = this._resolveScope(input);
-      const fixture = new FixtureAccumulator();
-      const bindings = secretBindingsOf(profile);
-      const testCases = scope.approved.map((tc) => buildAutomationTestCase(tc, scope.rawByKey.get(tc.key), fixture, bindings));
-      const sourceReviewId = input.reviewedTestCases?.reviewId || null;
-      // The requirement behind this run. Feature ids restart at F-01 for every requirement document, so
-      // the scope is what keeps one requirement's specs, page objects and K6 scripts off another's.
-      const analysis = input.analyzedRequirements ?? await stateManager.getPipelineArtifact('analyzedRequirements');
-      const promptVersions = promptVersionsFor(testCases, paths.learningsDir);
-      const requirement = requirementScope(analysis);
-      const shared: SharedGeneration = {
+      const { runId } = await stateManager.getFullState();
+      const base: RunBase = {
+        input,
+        projectId,
         profile,
         paths,
-        scope: requirement,
-        specStem: toSpecStem(String(input.specName || '')),
-        featureStems: featureStemsOf(analysis),
-        authenticate: Boolean(input.authenticate),
-        sourceReviewId,
-        fixtureValues: fixture.toObject(),
-        priorReviewFindings: await this._priorReviewFindings(input, paths, sourceReviewId),
-        promptVersions,
-        only,
-        fingerprints: new Map(testCases.map((tc) => [tc.tcKey, testCaseFingerprint(tc, promptVersions[modeForType(tc.type)]?.fingerprint)])),
-        previousScope: readManifest(paths.manifestFile, paths.slug).scopes[requirement],
+        // The requirement behind this run. Feature ids restart at F-01 for every requirement document, so
+        // the scope is what keeps one requirement's specs, page objects and K6 scripts off another's.
+        analysis: input.analyzedRequirements ?? await stateManager.getPipelineArtifact('analyzedRequirements'),
+        runId: runId || null,
+        store: new ClarificationStore(stateManager.getProjectId(), runId),
+        reprobe: Boolean(input.reprobe) || process.env[DISCOVERY_REPROBE_ENV] === 'true',
       };
-
-      this._logger.info('Generating automation for approved test cases', {
-        project: paths.slug, requirement: shared.scope, approved: testCases.length, excluded: scope.excluded.length, aut: profile.displayName,
-        ...(only.length > 0 ? { only } : {}),
-      });
-      const results = await this._generateFeatures(testCases, shared);
-      const output = this._persistOutputs(results, testCases, scope, shared);
-      await this._writeBackClarifications(output, testCases, only.length > 0);
+      const first = await this._generateRound(base, only, new Map((this._previousArtifact?.testCases || []).map((result) => [result.tcKey, result])));
+      const { round, autoFixes } = await this._feedbackRounds(base, first);
+      const { output, testCases } = round;
       writeActiveProject(projectId);
       await this._savePromptTrace('COMPLETED', { output, approved: testCases.length });
 
@@ -282,7 +325,7 @@ class PlaywrightScriptGeneratorAgent {
       await stateManager.markStageCompleted(STAGE_ID, output, usage);
       const durationMs = Date.now() - startMs;
       this._logger.stage('COMPLETE', STAGE_ID, { durationMs, ...this._counts(output) });
-      return await this._awaitApproval(output, usage, durationMs);
+      return await this._awaitApproval(output, usage, durationMs, autoFixes);
     } catch (error: any) {
       this._logger.error('Agent execution failed', { error: error.message });
       this._restorePreviousFiles('the run failed');
@@ -342,6 +385,98 @@ class PlaywrightScriptGeneratorAgent {
   // ── Generation ───────────────────────────────────────────────────────────
 
   /**
+   * One generation round: the approved test cases are built from the artifacts in `base.input`, generated (scoped to
+   * `only` when given, the others carried over from `previousResults`), persisted, and their gaps written back as
+   * clarifications.
+   * @param {RunBase} base
+   * @param {string[]} only - Keys to regenerate; empty regenerates everything
+   * @param {Map<string, AutomationTestCaseResult>} previousResults - By key, what a scoped round carries the other test cases over from
+   * @returns {Promise<GenerationRound>}
+   * @private
+   */
+  private async _generateRound(base: RunBase, only: string[], previousResults: Map<string, AutomationTestCaseResult>): Promise<GenerationRound> {
+    const scope = this._resolveScope(base.input);
+    const fixture = new FixtureAccumulator();
+    const bindings = secretBindingsOf(base.profile);
+    const testCases = scope.approved.map((tc) => buildAutomationTestCase(tc, scope.rawByKey.get(tc.key), fixture, bindings));
+    const shared = await this._sharedGeneration(base, testCases, fixture.toObject(), only, previousResults);
+    this._logger.info('Generating automation for approved test cases', {
+      project: base.paths.slug, requirement: shared.scope, approved: testCases.length, excluded: scope.excluded.length, aut: base.profile.displayName,
+      ...(only.length > 0 ? { only } : {}),
+    });
+    const results = await this._generateFeatures(testCases, shared);
+    const output = this._persistOutputs(results, testCases, scope, shared);
+    await this._writeBackClarifications(base.store, output, testCases, only.length > 0);
+    return { output, testCases };
+  }
+
+  /** What the sub-agents share for one round: prompts, fingerprints, notes, the previous run's manifest entry and results. */
+  private async _sharedGeneration(
+    base: RunBase, testCases: AutomationTestCase[], fixtureValues: Record<string, unknown>, only: string[], previousResults: Map<string, AutomationTestCaseResult>,
+  ): Promise<SharedGeneration> {
+    const { input, profile, paths, analysis } = base;
+    const sourceReviewId = input.reviewedTestCases?.reviewId || null;
+    const promptVersions = promptVersionsFor(testCases, paths.learningsDir);
+    const requirement = requirementScope(analysis);
+    return {
+      profile,
+      paths,
+      scope: requirement,
+      specStem: toSpecStem(String(input.specName || '')),
+      featureStems: featureStemsOf(analysis),
+      authenticate: Boolean(input.authenticate),
+      sourceReviewId,
+      fixtureValues,
+      priorReviewFindings: await this._priorReviewFindings(input, paths, sourceReviewId),
+      promptVersions,
+      only,
+      fingerprints: new Map(testCases.map((tc) => [tc.tcKey, testCaseFingerprint(tc, promptVersions[modeForType(tc.type)]?.fingerprint)])),
+      previousScope: readManifest(paths.manifestFile, paths.slug).scopes[requirement],
+      previousResults,
+      // The reviewer's notes and the recorded answers to this stage's own questions, read where they were asked
+      notesByTcKey: new Map(testCases.map((tc) => [tc.tcKey, notesForTestCase(base.store, { key: tc.tcKey, reviewNotes: tc.reviewNotes }, STAGE_ID)])),
+      runId: base.runId || undefined,
+      reprobe: base.reprobe,
+    };
+  }
+
+  /**
+   * Closes the gaps code can close (generatable fix hints: a value Agent 04 generates, a path discovery observed) and
+   * generates the affected test cases again in a scoped round, at most feedbackRounds() times, before the gate is
+   * shown — so the human sees one gate with the fixes applied, not a question code could answer.
+   * @param {RunBase} base
+   * @param {GenerationRound} first - The full round
+   * @returns {Promise<{ round: GenerationRound, autoFixes: string[] }>} The last round, and the gate lines describing the fixes
+   * @private
+   */
+  private async _feedbackRounds(base: RunBase, first: GenerationRound): Promise<{ round: GenerationRound; autoFixes: string[] }> {
+    let round = first;
+    let current = base;
+    const outcomes: FeedbackOutcome[] = [];
+    for (let index = 0; index < feedbackRounds(); index += 1) {
+      // eslint-disable-next-line no-await-in-loop -- each round depends on what the previous one left open
+      const outcome = await applyGeneratableFixes(base.projectId, base.runId, { store: base.store, logger: this._logger });
+      const approved = new Set(round.testCases.map((tc) => tc.tcKey));
+      const only = outcome.affectedTcKeys.filter((key) => approved.has(key));
+      if (only.length === 0) break;
+      outcomes.push(outcome);
+      this._logger.info('Regenerating test cases after automatic data fixes', { round: index + 1, only });
+      // The fixes went through Agent 04's edit path: the data artifact changed underneath this run
+      // eslint-disable-next-line no-await-in-loop
+      const testData = await stateManager.getPipelineArtifact('testData');
+      current = { ...current, input: { ...current.input, testData: testData ?? current.input.testData } };
+      // eslint-disable-next-line no-await-in-loop
+      round = await this._generateRound(current, only, new Map(round.output.testCases.map((result) => [result.tcKey, result])));
+    }
+    const autoFixes = describeAutoFixes(outcomes);
+    if (autoFixes.length > 0) {
+      round.output.autoFixes = autoFixes;
+      round.output.warnings.push(...autoFixes);
+    }
+    return { round, autoFixes };
+  }
+
+  /**
    * File stem for one feature of this requirement.
    *
    * --spec-name names the files directly, which is why it drops the feature id when the requirement
@@ -370,7 +505,7 @@ class PlaywrightScriptGeneratorAgent {
     const recorded = (shared.previousScope?.testCases || []).filter((entry) => entry.fingerprint);
     return {
       only: shared.only,
-      previousResults: new Map((this._previousArtifact?.testCases || []).map((result) => [result.tcKey, result])),
+      previousResults: shared.previousResults,
       previousFingerprints: new Map(recorded.map((entry) => [entry.tcKey, entry.fingerprint as string])),
       fingerprints: shared.fingerprints,
     };
@@ -381,7 +516,6 @@ class PlaywrightScriptGeneratorAgent {
     testCases.forEach((tc) => byFeature.set(tc.featureId, [...(byFeature.get(tc.featureId) || []), tc]));
     const results: FeatureGenerationResult[] = [];
     const scoped = this._scopedRegeneration(shared);
-    this._trace = new TraceRecorder();
     for (const [featureId, featureTestCases] of [...byFeature.entries()].sort(([a], [b]) => a.localeCompare(b))) {
       const ctx: FeatureGenerationContext = {
         projectSlug: shared.paths.slug,
@@ -401,6 +535,9 @@ class PlaywrightScriptGeneratorAgent {
         logger: this._logger,
         trace: this._trace,
         scoped,
+        notesByTcKey: shared.notesByTcKey,
+        runId: shared.runId,
+        reprobe: shared.reprobe,
       };
       const ofMode = (mode: string) => featureTestCases.filter((tc) => modeForType(tc.type) === mode);
       // Discovery rewrites the page map long before the other files are written; a run that does not stand restores it too
@@ -434,7 +571,7 @@ class PlaywrightScriptGeneratorAgent {
       projectName: stateManager.getProjectId(),
       overview: {
         'Approved test cases': run.approved ?? '—',
-        ...(counts ? { Generated: counts.generated, 'Needs context': counts.needsContext, Blocked: counts.blocked } : {}),
+        ...(counts ? { Generated: counts.generated, 'Needs context': counts.needsContext, Blocked: counts.blocked, 'Routed manual': counts.manual } : {}),
         ...Object.fromEntries(Object.entries(run.output?.promptVersions || {})
           .map(([mode, version]) => [`Prompt ${mode}`, `${version.skillVersion ?? 'unversioned'} · ${version.fingerprint}`])),
       },
@@ -450,7 +587,7 @@ class PlaywrightScriptGeneratorAgent {
 
   private _toResult(tc: AutomationTestCase, outcome: TestOutcome | undefined, file: string | undefined): AutomationTestCaseResult {
     if (!outcome) return { tcKey: tc.tcKey, status: TC_OUTCOME.BLOCKED, reason: 'No generation outcome was produced.' };
-    const result: AutomationTestCaseResult = { tcKey: tc.tcKey, status: outcome.status };
+    const result: AutomationTestCaseResult = { tcKey: tc.tcKey, status: outcome.status, capabilities: outcome.capabilities || tc.capabilities };
     if (outcome.status === TC_OUTCOME.GENERATED) {
       result.file = file ? toRelative(FRAMEWORK_ROOT, file) : undefined;
       result.testTitle = renderTestTitle(tc);
@@ -458,8 +595,11 @@ class PlaywrightScriptGeneratorAgent {
       if (outcome.reused) result.reused = true;
       if (outcome.sharedSetup) result.sharedSetup = outcome.sharedSetup;
       if (outcome.provenance) result.provenance = outcome.provenance;
+      if (outcome.divergences?.length) result.applicationDifferences = outcome.divergences.map((divergence) => toApplicationDifference(tc, divergence));
+      if (outcome.unasserted?.length) result.unasserted = outcome.unasserted;
     }
-    if (outcome.status === TC_OUTCOME.NEEDS_CONTEXT) result.missing = outcome.missing;
+    if (outcome.status === TC_OUTCOME.NEEDS_CONTEXT || outcome.status === TC_OUTCOME.MANUAL) result.missing = outcome.missing;
+    if (outcome.status === TC_OUTCOME.MANUAL) result.reason = outcome.reason;
     if (outcome.status === TC_OUTCOME.BLOCKED) result.reason = (outcome.errors || []).slice(0, 5).join(' | ');
     return result;
   }
@@ -614,17 +754,20 @@ class PlaywrightScriptGeneratorAgent {
 
   /**
    * Routes NEEDS_CONTEXT gaps back as clarifications to the owning stage and logs why each test case was not generated.
+   * @param {ClarificationStore} store - This run's clarification store
    * @param {PlaywrightScriptsArtifact} output - Annotated in place
    * @param {AutomationTestCase[]} testCases
    * @param {boolean} scoped - The run executed only some test cases against the application (--only)
    */
-  private async _writeBackClarifications(output: PlaywrightScriptsArtifact, testCases: AutomationTestCase[], scoped: boolean): Promise<void> {
-    const { runId } = await stateManager.getFullState();
-    output.clarifications = writeBackClarifications(new ClarificationStore(stateManager.getProjectId(), runId), output.testCases, testCases, { scoped });
+  private async _writeBackClarifications(store: ClarificationStore, output: PlaywrightScriptsArtifact, testCases: AutomationTestCase[], scoped: boolean): Promise<void> {
+    output.clarifications = writeBackClarifications(store, output.testCases, testCases, { scoped });
     output.testCases
       .filter((result) => result.status === TC_OUTCOME.NEEDS_CONTEXT || result.status === TC_OUTCOME.BLOCKED)
       .forEach((result) => this._logger.warn(`${result.tcKey} ${result.status}: ${result.reason
         || (result.missing || []).map((gap) => `${gap.kind}: ${gap.detail}`).join('; ')}`));
+    output.testCases
+      .filter((result) => result.status === TC_OUTCOME.MANUAL)
+      .forEach((result) => this._logger.info(`${result.tcKey} routed manual: ${result.reason}`));
     this._logger.info('Clarifications written back', output.clarifications);
   }
 
@@ -636,6 +779,7 @@ class PlaywrightScriptGeneratorAgent {
       generated: count(TC_OUTCOME.GENERATED),
       needsContext: count(TC_OUTCOME.NEEDS_CONTEXT),
       blocked: count(TC_OUTCOME.BLOCKED),
+      manual: count(TC_OUTCOME.MANUAL),
       excluded: count(TC_OUTCOME.EXCLUDED),
     };
   }
@@ -656,12 +800,19 @@ class PlaywrightScriptGeneratorAgent {
     if (restored.length > 0 && this._previousArtifact) await stateManager.setPipelineArtifact('playwrightScripts', this._previousArtifact);
   }
 
-  private async _awaitApproval(output: PlaywrightScriptsArtifact, usage: any, durationMs: number): Promise<any> {
+  /**
+   * Shows the gate: the counts, and one grouped block — generated, routed manual (with reasons), auto-fixed and
+   * regenerated, open questions by rule with their test cases — instead of one line per gap.
+   * @param {PlaywrightScriptsArtifact} output
+   * @param {any} usage
+   * @param {number} durationMs
+   * @param {string[]} [autoFixes] - What the feedback loop filled in and regenerated (describeAutoFixes lines)
+   * @private
+   */
+  private async _awaitApproval(output: PlaywrightScriptsArtifact, usage: any, durationMs: number, autoFixes: string[] = []): Promise<any> {
     const counts = this._counts(output);
-    const clarifications = output.testCases
-      .filter((r) => r.status === TC_OUTCOME.NEEDS_CONTEXT)
-      .map((r) => `${r.tcKey} — ${(r.missing || [])
-        .map((m) => `${m.kind}: ${m.detail}${m.owningStage ? ` → asked of ${m.owningStage} (${m.clarificationId})` : ''}`).join('; ')}`);
+    const clarifications = gateSummaryLines(output, autoFixes);
+    this._logger.info('Generation summary', { lines: clarifications });
     const agentResult: any = {
       agentId: STAGE_ID,
       stageNumber: STAGE_NUMBER,
@@ -681,7 +832,10 @@ class PlaywrightScriptGeneratorAgent {
       nextStageName: NEXT_STAGE,
       summary: {
         Project: output.projectSlug,
-        'Generated TCs': counts.generated,
+        Generated: counts.generated,
+        'Routed manual': counts.manual,
+        'Auto-fixed and regenerated': autoFixes.length,
+        'Open questions': openQuestionCount(output.testCases),
         'Needs Context': counts.needsContext,
         Blocked: counts.blocked,
         Excluded: counts.excluded,
@@ -701,7 +855,7 @@ class PlaywrightScriptGeneratorAgent {
     agentResult.approvalStatus = gateResult.status;
     agentResult.approvalComment = gateResult.comment;
     await this._settleFiles(gateResult.status);
-    await memoryEngine.recordApprovalFeedback(STAGE_ID, gateResult.status, gateResult.comment, `Generated: ${counts.generated}, Needs context: ${counts.needsContext}, Blocked: ${counts.blocked}`);
+    await memoryEngine.recordApprovalFeedback(STAGE_ID, gateResult.status, gateResult.comment, `Generated: ${counts.generated}, Needs context: ${counts.needsContext}, Blocked: ${counts.blocked}, Routed manual: ${counts.manual}`);
     return agentResult;
   }
 }
@@ -745,6 +899,8 @@ if (require.main === module) {
   (async () => {
     const opts = parseCliArgs(process.argv.slice(2));
     const projectId = resolveProjectId(opts);
+    // The project's AUT profile, base URL and credentials are checked before any state is touched (--skip-preflight to bypass).
+    await assertPreflight(projectId);
     await stateManager.initialize(projectId);
     // This process works on one run from here on, whatever other processes open meanwhile
     await stateManager.pinRun();
@@ -761,6 +917,8 @@ if (require.main === module) {
       console.error('❌ No reviewed test cases found. Run Agents 02–04 first.');
       process.exit(1);
     }
+    // --reprobe performs the discovery auth probe again whatever the age of its record (Workstream B: read by discoverFeature).
+    if (opts.reprobe) process.env[DISCOVERY_REPROBE_ENV] = 'true';
     const result = await new PlaywrightScriptGeneratorAgent().run({
       projectId,
       // --spec-name=Logout names the generated files Logout.spec.ts / LogoutPage.ts.
@@ -769,6 +927,7 @@ if (require.main === module) {
       authenticate: Boolean(opts.authenticate),
       // --only=TC-004,TC-023 regenerates those test cases and reuses the generated code of the others.
       only: opts.only,
+      reprobe: Boolean(opts.reprobe),
       reviewedTestCases,
       testData: await stateManager.getPipelineArtifact('testData'),
       reviewedScripts: await stateManager.getPipelineArtifact('reviewedScripts'),
@@ -776,7 +935,8 @@ if (require.main === module) {
     });
     const { output } = result;
     const count = (status: string) => output.testCases.filter((r: any) => r.status === status).length;
-    console.log(`\n✅ Agent 05 complete — generated ${count('GENERATED')}, needs context ${count('NEEDS_CONTEXT')}, blocked ${count('BLOCKED')}, excluded ${count('EXCLUDED')}.`);
+    console.log(`\n✅ Agent 05 complete — generated ${count('GENERATED')}, needs context ${count('NEEDS_CONTEXT')}, blocked ${count('BLOCKED')}, routed manual ${count('MANUAL')}, excluded ${count('EXCLUDED')}.`);
+    (result.clarifications || []).forEach((line: string) => console.log(`   ${line}`));
     console.log('👉 Next Step: Run Agent 06 to review the generated scripts:\n   npm run agent:06\n');
     process.exit(result.approvalStatus === 'APPROVED' ? 0 : 1);
   })().catch((err) => {

@@ -17,19 +17,24 @@ import {
 } from '../rendering/pomRenderer';
 import { UiSpecParams, importPath, renderUiSpec } from '../rendering/specRenderer';
 import { hoistCommonPrefix, leadingMethodCall } from '../rendering/hookHoister';
-import { ISOLATED_SESSION_LABEL, PAGE_FIXTURE, SESSION_MIN_TESTS } from '../constants';
+import {
+  ISOLATED_SESSION_LABEL, PAGE_FIXTURE, SESSION_MIN_TESTS, TC_OUTCOME,
+} from '../constants';
 import {
   BodyGenerationRequest, generateTestBodies, TestOutcome, validationContextFor,
 } from '../generation/testBodyGenerator';
 import { ReuseSource, keysToCrawl, partitionForReuse } from '../generation/testReuse';
 import { discoveryProvenance, validateGeneratedTest } from '../validation/integrityValidator';
+import { KnownOrigins } from '../validation/normalize';
+import { GapFacts, hrefFactsFrom } from '../validation/gapClassifier';
 import { readSpecBodies } from '../rendering/specReader';
-import { loadPageMap, PageMap } from '../discovery/pageMap';
+import { loadPageMap, locatorSignature, PageMap } from '../discovery/pageMap';
 import { toRelative } from '../output/manifest';
 import { analyzeWithAST, FILE_TYPE, FINDING_SEVERITY } from '../../../core/automation-reviewer/ReviewRules';
 import {
   FRAMEWORK_BASE_PAGE, FRAMEWORK_ENV_HELPER, FRAMEWORK_FIXTURE_FILES_HELPER, FRAMEWORK_ROOT, FRAMEWORK_STORAGE_HELPER,
 } from '../../../core/aut/projectPaths';
+import { CAPABILITY } from '../../../core/capabilities/capabilities';
 import { auditWording, mergeAuditFindings } from '../generation/wordingAudit';
 import { loadDiscoveryPrompt, loadGenerationPrompt, loadWordingAuditPrompt } from './shared/generation-utils';
 import {
@@ -44,6 +49,40 @@ export interface DiscoveryBindings {
   verifiedStatesByTcKey: Map<string, Record<number, { state: string; urlPath: string }>>;
   preconditionActionsByTcKey: Map<string, PreconditionAction[]>;
   navigationsByTcKey: Map<string, StepNavigation[]>;
+  /** Live-region texts discovery captured after each step (page map v3; empty for older maps). */
+  verifiedTextsByTcKey: Map<string, Record<number, string[]>>;
+  /** Verified members in the order focus visited them during each step's Tab presses (page map v3). */
+  verifiedFocusOrderByTcKey: Map<string, Record<number, string[]>>;
+}
+
+/**
+ * The origins a body may name without naming an environment: the application's own, and the gateways discovery
+ * observed requests to.
+ * @param {PageMap} pageMap
+ * @param {string | null | undefined} baseURL
+ * @returns {KnownOrigins}
+ */
+export function knownOrigins(pageMap: PageMap, baseURL: string | null | undefined): KnownOrigins {
+  const aut = (() => {
+    try {
+      return baseURL ? new URL(baseURL).origin : undefined;
+    } catch {
+      return undefined;
+    }
+  })();
+  const gateways = [...new Set((pageMap.network ?? []).map((request) => request.origin).filter((origin) => origin && origin !== aut))];
+  return { aut, gateways };
+}
+
+/** Facts the gap classifier fills fix hints from: the hrefs discovery observed on links. */
+export function gapFactsFrom(pageMap: PageMap): GapFacts {
+  return { hrefByName: hrefFactsFrom(pageMap.states) };
+}
+
+/** Element names focus visited, as the member names the page object renders them under. */
+function focusOrderMembers(order: Record<number, string[]> | undefined, pageMap: PageMap, memberBySignature: Map<string, string>): Record<number, string[]> {
+  const byName = new Map(pageMap.states.flatMap((state) => state.elements.map((element) => [element.name, memberBySignature.get(locatorSignature(element))])));
+  return Object.fromEntries(Object.entries(order || {}).map(([step, names]) => [step, names.map((name) => byName.get(name) || name)]));
 }
 
 /**
@@ -85,6 +124,8 @@ export function discoveryBindings(
     verifiedStatesByTcKey: new Map(testCases.map((tc) => [tc.tcKey, verifiedStatesFor(traces.get(tc.tcKey), discovery.pageMap)])),
     preconditionActionsByTcKey,
     navigationsByTcKey: new Map(testCases.map((tc) => [tc.tcKey, stepNavigationsFor(traces.get(tc.tcKey), pom.navigationByState)])),
+    verifiedTextsByTcKey: new Map(testCases.map((tc) => [tc.tcKey, traces.get(tc.tcKey)?.verifiedTexts ?? {}])),
+    verifiedFocusOrderByTcKey: new Map(testCases.map((tc) => [tc.tcKey, focusOrderMembers(traces.get(tc.tcKey)?.verifiedFocusOrder, discovery.pageMap, pom.memberBySignature)])),
   };
 }
 
@@ -98,19 +139,27 @@ interface SpecGroups {
 
 const labelKey = (label: string) => String(label).toLowerCase().replace(/[^a-z0-9]/g, '');
 
-/** Whether review marked the test case to run on its own page, outside the shared session. */
-function isIsolated(tc: AutomationTestCase): boolean {
-  return (tc.labels || []).some((label) => labelKey(label) === labelKey(ISOLATED_SESSION_LABEL));
+/** Capabilities whose tests change the page itself (its clock, its tabs), so they never share a page with another test. */
+const PAGE_ALTERING: ReadonlySet<string> = new Set([CAPABILITY.CLOCK, CAPABILITY.MULTI_CONTEXT]);
+const ALTERS_PAGE = /\b(?:installClock|travelDays|openNewTab|newContext)\s*\(/;
+
+/**
+ * Whether review marked the test case to run on its own page, outside the shared session, or its body alters the
+ * page (a travelled clock, a second tab) in a way the next test must not inherit.
+ */
+function isIsolated(tc: AutomationTestCase, body = ''): boolean {
+  if ((tc.labels || []).some((label) => labelKey(label) === labelKey(ISOLATED_SESSION_LABEL))) return true;
+  return (tc.capabilities || []).some((capability) => PAGE_ALTERING.has(capability)) || ALTERS_PAGE.test(body);
 }
 
 /**
  * Splits off the tests that start by signing in, so they can share one signed-in page. A test case labelled
- * ISOLATED_SESSION_LABEL keeps its own page. Too few tests to share a page, or a page object without a sign-in,
- * leaves every test with a fresh page.
+ * ISOLATED_SESSION_LABEL, or one that travels in time or opens another tab, keeps its own page. Too few tests to
+ * share a page, or a page object without a sign-in, leaves every test with a fresh page.
  */
 function groupBySession(tests: SpecTest[], sessionEntryMethods: string[]): SpecGroups {
   const entries = new Set(sessionEntryMethods);
-  const session = tests.filter((test) => !isIsolated(test.tc) && entries.has(leadingMethodCall(test.body, PAGE_FIXTURE) || ''));
+  const session = tests.filter((test) => !isIsolated(test.tc, test.body) && entries.has(leadingMethodCall(test.body, PAGE_FIXTURE) || ''));
   if (session.length < SESSION_MIN_TESTS) return { fresh: tests, session: [] };
   return { fresh: tests.filter((test) => !session.includes(test)), session };
 }
@@ -167,6 +216,17 @@ function tracedKeys(map: PageMap | null, ctx: FeatureGenerationContext): Set<str
 }
 
 /**
+ * The storage keys a body may read: those the AUT profile declares, extended with the keys discovery saw the
+ * application write (page map v3). A key nobody declared and discovery never saw stays unreadable.
+ * @param {FeatureGenerationContext} ctx
+ * @param {PageMap} pageMap
+ * @returns {string[]}
+ */
+export function declaredStorageKeys(ctx: Pick<FeatureGenerationContext, 'profile'>, pageMap: PageMap): string[] {
+  return [...new Set([...(ctx.profile.storageKeys || []), ...(pageMap.storage ?? []).map((entry) => entry.key)])];
+}
+
+/**
  * What the previous run left for this feature's spec: the test bodies in the file on disk — the file is what was
  * approved, review edits included — and the results that belong to that file.
  * @param {FeatureGenerationContext} ctx - A scoped run's context
@@ -177,13 +237,16 @@ export function reuseSourceFor(ctx: FeatureGenerationContext, files: { specPath:
   const { scoped } = ctx;
   if (!scoped) return null;
   const specFile = toRelative(FRAMEWORK_ROOT, files.specPath);
+  const pageMap = loadPageMap(files.pageMapFile, ctx.profile.testIdAttribute);
   return {
     only: new Set(scoped.only),
     bodies: fs.existsSync(files.specPath) ? readSpecBodies(fs.readFileSync(files.specPath, 'utf-8')) : new Map(),
     previousResults: new Map([...scoped.previousResults].filter(([, result]) => result.file === specFile)),
     previousFingerprints: scoped.previousFingerprints,
     fingerprints: scoped.fingerprints,
-    tracedKeys: tracedKeys(loadPageMap(files.pageMapFile, ctx.profile.testIdAttribute), ctx),
+    tracedKeys: tracedKeys(pageMap, ctx),
+    // A trace the schema migration dropped is gone with its state: the test case is crawled and written again
+    droppedTraceKeys: new Set(pageMap?.migration?.droppedTraces ?? []),
   };
 }
 
@@ -249,20 +312,26 @@ export class UIScriptGenerator {
       headless: ctx.headless,
       authenticate: ctx.authenticate,
       crawlKeys,
+      runId: ctx.runId,
+      reprobe: ctx.reprobe,
     });
 
     const pageObject = pageObjectClassName(ctx.featureKey);
     const pomPath = path.join(ctx.paths.pagesDir, `${pageObject}.ts`);
+    const origins = knownOrigins(discovery.pageMap, ctx.profile.baseURL);
     const pom = renderPom(discovery.pageMap, {
       className: pageObject,
       projectSlug: ctx.projectSlug,
       basePageImport: importPath(ctx.paths.pagesDir, FRAMEWORK_BASE_PAGE),
       envHelperImport: importPath(ctx.paths.pagesDir, FRAMEWORK_ENV_HELPER),
+      fixtureValues: ctx.fixtureValues,
+      autOrigin: origins.aut ?? undefined,
     });
+    const gapFacts = gapFactsFrom(discovery.pageMap);
     const hasLocators = pom.contract.members.some((member) => member.kind === MEMBER_KIND.LOCATOR);
     const blocked: TestOutcome[] = ready
       .filter((tc) => !hasLocators || discovery.issues.has(tc.tcKey))
-      .map((tc) => needsContextOutcome(tc.tcKey, missingForTestCase(discovery.issues, tc.tcKey)));
+      .map((tc) => needsContextOutcome(tc.tcKey, missingForTestCase(discovery.issues, tc.tcKey), 'discovery', gapFacts));
     const discovered = ready.filter((tc) => hasLocators && !discovery.issues.has(tc.tcKey));
     const preconditions = preconditionBindings(discovery, pom, discovered);
     blocked.push(...preconditions.unrenderable);
@@ -277,11 +346,15 @@ export class UIScriptGenerator {
       contract: pom.contract,
       systemPrompt: loadGenerationPrompt('UI', ctx.paths.learningsDir),
       priorReviewFindings: ctx.priorReviewFindings,
-      storageKeys: ctx.profile.storageKeys,
+      notesByTcKey: ctx.notesByTcKey,
+      storageKeys: declaredStorageKeys(ctx, discovery.pageMap),
       maxRetries: ctx.maxRetries,
       concurrency: ctx.concurrency,
       trace: ctx.trace,
       secrets: credentialSecrets(ctx.profile),
+      origins,
+      authNotes: ctx.profile.auth.loginStateDescription || undefined,
+      gapFacts,
       ...discoveryBindings(discovery, pom, generatable, preconditions.byTcKey),
       renderHarness: (tc, body) => renderUiSpec({ ...base, tests: [{ tc, body }] }),
     }, source, ctx);
@@ -305,7 +378,8 @@ export class UIScriptGenerator {
    * @returns {Promise<TestOutcome[]>}
    */
   private async _withWordingGaps(parked: TestOutcome[], testCases: AutomationTestCase[], ctx: FeatureGenerationContext): Promise<TestOutcome[]> {
-    const parkedKeys = new Set(parked.map((outcome) => outcome.tcKey));
+    // A test case routed MANUAL is not waiting on its wording; auditing it would only raise questions nobody needs answered
+    const parkedKeys = new Set(parked.filter((outcome) => outcome.status === TC_OUTCOME.NEEDS_CONTEXT).map((outcome) => outcome.tcKey));
     const toAudit = testCases.filter((tc) => parkedKeys.has(tc.tcKey));
     if (toAudit.length === 0) return parked;
     const found = await auditWording({

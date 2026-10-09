@@ -19,17 +19,35 @@ import {
 } from '../../../core/automation-reviewer/IntegrityRules';
 import { AutomationTestCase } from '../contracts/automationTestCase';
 import { MISSING_KINDS, MissingItem } from '../../../core/readiness/readinessTypes';
+import { TEXT_NOUNS } from '../../../core/readiness/readinessConstants';
+import { Capability } from '../../../core/capabilities/capabilities';
 import { FlowArg, FlowUsage, PreconditionAction, StepNavigation } from '../discovery/flowExtractor';
 import { MEMBER_KIND, PageContract } from '../rendering/pomRenderer';
 import {
-  DATA_FIXTURE, ENV_FUNCTION, GOTO_OPERATION, GenerationMode, K6_ENV_FUNCTION, MIN_STATE_WORD_LENGTH, PAGE_FIXTURE,
-  PRECONDITION_STEP_INDEX, SIGN_IN_METHOD, STORAGE_HELPERS, UI_PAGE_API,
+  ABSENT_MEMBER, CAPABILITY_HELPERS, DATA_FIXTURE, ENV_FUNCTION, GOTO_OPERATION, GenerationMode, K6_ENV_FUNCTION, METHOD_OPERATION,
+  MIN_STATE_WORD_LENGTH, PAGE_FIXTURE, PRECONDITION_STEP_INDEX, SIGN_IN_METHOD, STORAGE_AREAS, STORAGE_HELPERS, STORAGE_HELPER_KEY_ARG, UI_PAGE_API,
 } from '../constants';
+import {
+  KnownOrigins, isAbsoluteAddress, normalizeQuotedTexts, unescapePaths, withNormalizedAddresses,
+} from './normalize';
+import {
+  TextDivergence, fuzzyEquals, sameDivergence, semanticValueAccepted, statesNumber,
+} from './vocabulary';
+import {
+  capabilityErrors, contextCapabilities, focusOrderErrors, orderingErrors,
+} from './capabilityChecks';
 
 /** Assertions the LLM claims verify a step. */
 export interface StepAssertionMap {
   stepIndex: number;
   assertions: string[];
+}
+
+/** A clause of an expected-result line the body could not assert while the rest of the line was. */
+export interface UnassertedClause {
+  stepIndex: number;
+  clause: string;
+  reason: string;
 }
 
 /** One LLM response entry. */
@@ -39,6 +57,9 @@ export interface GeneratedTest {
   body?: string;
   stepAssertions?: StepAssertionMap[];
   missing?: MissingItem[];
+  /** Quoted texts the body asserts in the application's spelling (reported by the model; checked against the validator's own). */
+  divergences?: TextDivergence[];
+  unasserted?: UnassertedClause[];
 }
 
 /** Validation context for one test case. */
@@ -60,6 +81,23 @@ export interface ValidationContext {
   secrets?: Array<{ name: string; value: string }>;
   /** UI: local-storage keys the AUT profile declares, the only keys a storage helper may read. */
   storageKeys?: string[];
+  /** Capabilities the test case carries; classified from its wording when absent. */
+  capabilities?: Capability[];
+  /** The application's origin and the gateway origins discovery observed: an address on one of them is asserted as its path. */
+  origins?: KnownOrigins;
+  /** UI: live-region texts discovery captured after each step (step index → texts), assertable for an unquoted message. */
+  verifiedTexts?: Record<number, string[]>;
+  /** UI: verified members in the order focus visited them during a step's Tab presses. */
+  verifiedFocusOrder?: Record<number, string[]>;
+}
+
+/** Everything validation found: the errors that reject the entry, and what it accepted with a note. */
+export interface ValidationReport {
+  errors: string[];
+  /** Quoted texts accepted in the application's spelling. */
+  divergences: TextDivergence[];
+  /** Clauses the model declared unasserted, kept when they are a proper part of a line that was asserted. */
+  unasserted: UnassertedClause[];
 }
 
 interface AssertionStatement {
@@ -68,7 +106,17 @@ interface AssertionStatement {
   node: any;
 }
 
+/** Where a validation pass records what it accepted with a note. */
+interface Collector {
+  divergences: TextDivergence[];
+}
+
+/** Start of the error a leaked credential value produces; the generator blocks on it and never retries. */
+export const SECRET_LEAK_ERROR = 'A string literal contains the value of the credential environment variable';
+
 const VALUE_AT_SECOND_ARG: ReadonlySet<string> = new Set(['toHaveCSS', 'toHaveAttribute', 'toHaveJSProperty']);
+const TEXT_MATCHERS: ReadonlySet<string> = new Set(['toHaveText', 'toContainText']);
+const EQUALITY_MATCHERS: ReadonlySet<string> = new Set(['toEqual', 'toStrictEqual', 'toMatchObject']);
 const ALLOWED_OPTION_KEYS: ReadonlySet<string> = new Set(['exact', 'ignoreCase', 'useInnerText', 'timeout']);
 const TIMEOUT_OPTION = 'timeout';
 const URL_MATCHER = 'toHaveURL';
@@ -172,7 +220,21 @@ function needsContextClaimErrors(item: MissingItem, idx: number, ctx: Validation
   [...String(item.detail || '').matchAll(STEP_REFERENCE)].map((match) => Number(match[1]))
     .filter((index) => index !== PRECONDITION_STEP_INDEX && !steps.has(index))
     .forEach((index) => errors.push(`missing[${idx}].detail refers to step ${index}, which ${ctx.tc.tcKey} does not have.`));
+  errors.push(...subjectErrors(item, idx, ctx));
   return errors;
+}
+
+/**
+ * An EXPECTED_RESULT gap is a question about one line of one step, so it must quote that line as its `subject`: the
+ * answer replaces the line, and a gap about no line in particular cannot be applied to anything.
+ */
+function subjectErrors(item: MissingItem, idx: number, ctx: ValidationContext): string[] {
+  if (item.kind !== 'EXPECTED_RESULT') return [];
+  const subject = String(item.subject || '').trim();
+  if (!subject) return [`missing[${idx}]: an EXPECTED_RESULT gap must give "subject": the expected-result line it is about, copied exactly, and "stepIndex".`];
+  const steps = item.stepIndex !== undefined ? ctx.tc.steps.filter((step) => step.index === Number(item.stepIndex)) : ctx.tc.steps;
+  const found = steps.some((step) => step.expected.includes(subject) || step.action === subject);
+  return found ? [] : [`missing[${idx}].subject "${snippet(subject)}" is not an expected-result line${item.stepIndex !== undefined ? ` of step ${item.stepIndex}` : ''} of ${ctx.tc.tcKey}; copy the line exactly.`];
 }
 
 function validateNeedsContext(gen: GeneratedTest, ctx: ValidationContext): string[] {
@@ -202,11 +264,13 @@ function checkMember(node: any, ctx: ValidationContext, scope: { members: Set<st
   if (objectName === DATA_FIXTURE && (node.computed || !prop || !scope.fixtureKeys.has(prop))) {
     errors.push(`data.${prop ?? '[computed]'} is not a fixture key bound in the test case (${[...scope.fixtureKeys].join(', ') || 'none'}).`);
   }
-  if (ctx.mode === 'UI' && scope.pageObjectVars.has(objectName) && prop && !scope.members.has(prop)) {
+  // The capability delegates and absent() live on BasePage, not in the contract; the capability checks gate them
+  const delegate = prop !== null && (CAPABILITY_HELPERS[prop]?.kind === 'member' || prop === ABSENT_MEMBER);
+  if (ctx.mode === 'UI' && scope.pageObjectVars.has(objectName) && prop && !scope.members.has(prop) && !delegate) {
     errors.push(`${objectName}.${prop} is not a member of the verified page contract.`);
   }
   if (ctx.mode === 'UI' && objectName === 'page' && prop && !UI_PAGE_API.has(prop)) {
-    errors.push(`page.${prop} is not allowed; use page-object members.`);
+    errors.push(`page.${prop} is not allowed; use page-object members (keyboard, viewport, clock and tabs go through ${PAGE_FIXTURE}.pressTab/pressKey/setViewport/installClock/travelDays/openNewTab).`);
   }
   if (ctx.mode === 'API' && objectName === 'apiContext' && prop && !API_CONTEXT_METHODS.has(prop)) {
     errors.push(`apiContext.${prop} is not an allowed request method.`);
@@ -266,23 +330,39 @@ const QUOTED_TEXT = /"([^"\n]{1,160})"|(?:^|[\s(])'([^'\n]{1,160})'(?=$|[\s).,;:
 /**
  * The texts an expected result quotes, minus data-binding tokens. A quoted text is the one part of an expected
  * result that is unambiguous, so a body that asserts the element's presence but not that text has weakened the test.
+ * A quoted address on the application's origin (or a gateway's) is returned as its path, the form an assertion uses.
  * @param {string} expected
+ * @param {KnownOrigins} [origins]
  * @returns {string[]}
  */
-export function quotedTexts(expected: string): string[] {
+export function quotedTexts(expected: string, origins?: KnownOrigins): string[] {
   const texts: string[] = [];
   for (const match of String(expected).matchAll(QUOTED_TEXT)) {
     const text = (match[1] ?? match[2] ?? '').trim();
     if (text && !/^\{\{.*\}\}$/.test(text)) texts.push(text);
   }
-  return [...new Set(texts)];
+  return normalizeQuotedTexts([...new Set(texts)], origins);
+}
+
+/** The string literals an assertion's code holds. */
+function stringLiteralsIn(code: string): string[] {
+  return [...String(code).matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/g)].map((match) => (match[1] ?? match[2] ?? '').replace(/\\(.)/g, '$1'));
 }
 
 /**
- * A positive presence or state assertion on a page-object member: `expect(<fixture>.<member>).toBeVisible()`, or
- * `toBeDisabled()` and the like — each passes only when the member's locator resolves, so each proves its text is shown.
+ * A quoted text the mapped code asserts in a spelling that differs only by case, spacing or punctuation. Accepted —
+ * the application's wording is what the test must check — but recorded, so the difference is raised to a human.
  */
-const VISIBLE_MEMBER = /expect\(\s*\w+\.(\w+)\s*\)\s*\.(?:toBeVisible|toBeDisabled|toBeEnabled|toBeChecked|toBeEditable|toBeFocused)\(/g;
+function fuzzyMatchIn(text: string, mappedCode: string): string | undefined {
+  return stringLiteralsIn(mappedCode).find((literal) => literal !== text && fuzzyEquals(literal, text));
+}
+
+/**
+ * A positive presence, state or attribute assertion on a page-object member: `expect(<fixture>.<member>).toBeVisible()`,
+ * `toBeDisabled()`, `toHaveAttribute('href', …)` and the like — each passes only when the member's locator resolves,
+ * so each proves its text is shown.
+ */
+const VISIBLE_MEMBER = /expect\(\s*\w+\.(\w+)\s*\)\s*\.(?:toBeVisible|toBeDisabled|toBeEnabled|toBeChecked|toBeEditable|toBeFocused|toHaveAttribute|toHaveAccessibleName)\(/g;
 
 /**
  * The texts a step's mapped assertions prove by presence: a member asserted visible whose locator matches a text
@@ -306,13 +386,22 @@ function textsProvenByPresence(mappedCode: string, ctx: ValidationContext): Set<
   return proven;
 }
 
-function quotedTextErrors(step: AutomationTestCase['steps'][number], mappedCode: string, ctx: ValidationContext): string[] {
+function quotedTextErrors(step: AutomationTestCase['steps'][number], mappedCode: string, ctx: ValidationContext, collector: Collector): string[] {
   const proven = textsProvenByPresence(mappedCode, ctx);
-  return quotedTexts(step.expected.join('\n'))
-    .filter((text) => !proven.has(text))
-    .filter((text) => !mappedCode.includes(text) && !hexToRgbVariants(text).some((variant) => mappedCode.includes(variant)))
-    .map((text) => `Step ${step.index}: the expected result quotes "${snippet(text)}" but no assertion mapped to the step checks that text `
+  const searchable = unescapePaths(mappedCode);
+  const errors: string[] = [];
+  for (const text of quotedTexts(step.expected.join('\n'), ctx.origins)) {
+    if (proven.has(text) || searchable.includes(text) || hexToRgbVariants(text).some((variant) => mappedCode.includes(variant))) continue;
+    // A member whose locator text is the quoted text in another spelling proves it just as a literal would
+    const actual = fuzzyMatchIn(text, mappedCode) ?? [...proven].find((provenText) => fuzzyEquals(provenText, text));
+    if (actual !== undefined) {
+      collector.divergences.push({ stepIndex: step.index, expected: text, actual });
+      continue;
+    }
+    errors.push(`Step ${step.index}: the expected result quotes "${snippet(text)}" but no assertion mapped to the step checks that text `
       + '(toHaveText / toContainText / toHaveValue / toHaveAttribute, or toBeVisible / toBeDisabled / toBeEnabled / toBeChecked on a contract member whose matchesText, containsText or envVar is that text).');
+  }
+  return errors;
 }
 
 const URL_ASSERTION = /\.toHaveURL\s*\(/;
@@ -336,7 +425,7 @@ function unchangedUrlOnlyErrors(stepIndex: number, assertions: string[], ctx: Va
     + 'to observe, return NEEDS_CONTEXT with kind STATE.'];
 }
 
-function checkStepMapping(gen: GeneratedTest, statements: AssertionStatement[], ctx: ValidationContext): string[] {
+function checkStepMapping(gen: GeneratedTest, statements: AssertionStatement[], ctx: ValidationContext, collector: Collector): string[] {
   const { tc } = ctx;
   const errors: string[] = [];
   const entries = Array.isArray(gen.stepAssertions) ? gen.stepAssertions : [];
@@ -374,7 +463,7 @@ function checkStepMapping(gen: GeneratedTest, statements: AssertionStatement[], 
     if (count < step.expected.length) {
       errors.push(`Step ${step.index} has ${step.expected.length} expected result(s) ("${snippet(step.expected.join('; '))}") but ${count} mapped assertion(s).`);
     }
-    errors.push(...quotedTextErrors(step, own.flatMap((e) => e.assertions || []).join('\n'), ctx));
+    errors.push(...quotedTextErrors(step, own.flatMap((e) => e.assertions || []).join('\n'), ctx, collector));
     errors.push(...unchangedUrlOnlyErrors(step.index, own.flatMap((e) => e.assertions || []), ctx));
   }
   statements.filter((s) => !mapped.has(s.norm)).forEach((s) => errors.push(`Assertion is not mapped to any step: ${snippet(s.code)}`));
@@ -437,41 +526,96 @@ function regexErrors(arg: any, allowed: string, label: string): string[] {
   return missing.length > 0 ? [`${label}: regular expression text "${missing.join('", "')}" does not appear in the step's expected result.`] : [];
 }
 
-function valueErrors(arg: any, allowed: string, label: string, matcher: string): string[] {
+/** What one expected value is checked against. */
+interface ValueScope {
+  /** The step's expected-result text (plus a verified URL or status code where allowed). */
+  allowed: string;
+  label: string;
+  matcher: string;
+  negated: boolean;
+  /** First argument of toHaveAttribute / toHaveCSS when it is a literal. */
+  attribute?: string;
+  stepIndex: number;
+  /** Texts discovery captured in live regions after the step. */
+  verifiedTexts: string[];
+  collector?: Collector;
+}
+
+/**
+ * A string value the step does not write, accepted all the same: the vocabulary licenses it for the step's wording
+ * (B2), it is a live-region text discovery verified for a message the step names without quoting, or it differs
+ * from a quoted text only by case, spacing or punctuation — recorded as a divergence.
+ */
+function stringValueAccepted(value: string, scope: ValueScope): boolean {
+  if (semanticValueAccepted(scope.allowed, scope.matcher, scope.attribute, value, scope.negated)) return true;
+  if (TEXT_MATCHERS.has(scope.matcher) && scope.verifiedTexts.includes(value) && TEXT_NOUNS.test(scope.allowed)) return true;
+  const quoted = quotedTexts(scope.allowed).find((text) => fuzzyEquals(text, value) && text !== value);
+  if (quoted === undefined) return false;
+  scope.collector?.divergences.push({ stepIndex: scope.stepIndex, expected: quoted, actual: value });
+  return true;
+}
+
+function stringValueErrors(value: string, scope: ValueScope): string[] {
+  const { allowed, matcher, label } = scope;
+  if (value === '' && !semanticValueAccepted(allowed, matcher, scope.attribute, value, scope.negated)) return emptyValueErrors(matcher, allowed, label);
+  if (allowed.includes(value) || (matcher === 'toHaveCSS' && hexToRgbVariants(allowed).includes(value))) return [];
+  if (stringValueAccepted(value, scope)) return [];
+  if (isAbsoluteAddress(value)) return [`${label}: "${snippet(value)}" is an absolute address; assert an address on the application as toHaveURL('<path>'), and another origin's only as a quoted href attribute value.`];
+  return [`${label}: expected value "${snippet(value)}" does not appear in the step's expected result.`];
+}
+
+function numberValueErrors(value: number, scope: ValueScope): string[] {
+  if (statesNumber(scope.allowed, value)) return [];
+  if (semanticValueAccepted(scope.allowed, scope.matcher, scope.attribute, value, scope.negated)) return [];
+  return [`${scope.label}: expected number ${value} does not appear in the step's expected result.`];
+}
+
+function valueErrors(arg: any, scope: ValueScope): string[] {
   if (!arg) return [];
+  const { allowed, label, matcher } = scope;
   const isString = arg.type === 'StringLiteral' || (arg.type === 'Literal' && typeof arg.value === 'string');
-  if (isString) {
-    const value = String(arg.value);
-    if (value === '') return emptyValueErrors(matcher, allowed, label);
-    if (allowed.includes(value) || (matcher === 'toHaveCSS' && hexToRgbVariants(allowed).includes(value))) return [];
-    return [`${label}: expected value "${snippet(value)}" does not appear in the step's expected result.`];
-  }
-  if (arg.type === 'NumericLiteral' || (arg.type === 'Literal' && typeof arg.value === 'number')) {
-    return allowed.includes(String(arg.value)) ? [] : [`${label}: expected number ${arg.value} does not appear in the step's expected result.`];
-  }
+  if (isString) return stringValueErrors(String(arg.value), scope);
+  if (arg.type === 'NumericLiteral' || (arg.type === 'Literal' && typeof arg.value === 'number')) return numberValueErrors(Number(arg.value), scope);
   if (arg.type === 'RegExpLiteral' || arg.regex) return regexErrors(arg, allowed, label);
   if (arg.type === 'TemplateLiteral' && arg.expressions.length === 0) {
-    return valueErrors({ type: 'StringLiteral', value: arg.quasis[0]?.value?.cooked ?? '' }, allowed, label, matcher);
+    return valueErrors({ type: 'StringLiteral', value: arg.quasis[0]?.value?.cooked ?? '' }, scope);
   }
   if (arg.type === 'MemberExpression' && arg.object.type === 'Identifier' && arg.object.name === DATA_FIXTURE) return [];
   if (arg.type === 'CallExpression' && arg.callee.type === 'Identifier' && arg.callee.name === ENV_FUNCTION) return [];
   if (arg.type === 'ObjectExpression') {
+    // An equality matcher's object is the expected shape (a request body): each field value is checked, keys are the shape
+    if (EQUALITY_MATCHERS.has(matcher)) return arg.properties.flatMap((p: any) => (p.value ? valueErrors(p.value, scope) : []));
     const keys = arg.properties.map((p: any) => p.key?.name ?? p.key?.value);
     const invalid = keys.filter((key: string) => !ALLOWED_OPTION_KEYS.has(key));
     return invalid.length > 0 ? [`${label}: assertion option(s) ${invalid.join(', ')} are not allowed.`] : timeoutErrors(arg, allowed, label);
   }
-  return [`${label}: expected value must be a literal from the test case, data.<key> or env(); got ${snippet(recast.print(arg).code)}`];
+  return [`${label}: expected value must be a literal from the test case, data.<key> or env(); got ${snippet(recast.print(arg).code)} (matcher ${matcher}).`];
 }
 
-function assertionProvenanceErrors(statement: AssertionStatement, allowed: string, stepIndex: number, verifiedUrl?: string): string[] {
+/** Facts about the step an assertion's values are checked against. */
+interface ProvenanceFacts {
+  allowed: string;
+  stepIndex: number;
+  verifiedUrl?: string;
+  verifiedTexts?: string[];
+  collector?: Collector;
+}
+
+function assertionProvenanceErrors(statement: AssertionStatement, facts: ProvenanceFacts): string[] {
   const errors: string[] = [];
   recast.visit(statement.node, {
     visitCallExpression(path: any) {
       const assertion = getAssertion(path.node);
       if (assertion) {
+        const [first] = path.node.arguments;
         const args = VALUE_AT_SECOND_ARG.has(assertion.matcher) ? path.node.arguments.slice(1) : path.node.arguments;
-        const scope = assertion.matcher === URL_MATCHER && verifiedUrl ? `${allowed}\n${verifiedUrl}` : allowed;
-        args.forEach((arg: any) => errors.push(...valueErrors(arg, scope, `Step ${stepIndex} ${assertion.matcher}()`, assertion.matcher)));
+        const allowed = assertion.matcher === URL_MATCHER && facts.verifiedUrl ? `${facts.allowed}\n${facts.verifiedUrl}` : facts.allowed;
+        const scope: ValueScope = {
+          allowed, label: `Step ${facts.stepIndex} ${assertion.matcher}()`, matcher: assertion.matcher, negated: assertion.negated,
+          attribute: VALUE_AT_SECOND_ARG.has(assertion.matcher) && isLiteral(first) ? String(first.value) : undefined,
+          stepIndex: facts.stepIndex, verifiedTexts: facts.verifiedTexts || [], collector: facts.collector,
+        };
+        args.forEach((arg: any) => errors.push(...valueErrors(arg, scope)));
       }
       this.traverse(path);
     },
@@ -527,7 +671,9 @@ function nonAssertionLiteralErrors(ast: any, statements: AssertionStatement[], t
       const calleeName = parent?.type === 'CallExpression'
         ? (parent.callee.type === 'Identifier' ? parent.callee.name : propName(parent.callee))
         : null;
-      const exempt = calleeName === 'press' || calleeName === ENV_FUNCTION;
+      // A key name, an environment variable name and a storage area are arguments of the harness, not application facts
+      const storageArea = STORAGE_HELPERS.includes(calleeName || '') && STORAGE_AREAS.includes(node.value);
+      const exempt = calleeName === 'press' || calleeName === 'pressKey' || calleeName === ENV_FUNCTION || storageArea;
       if (!isKey && !exempt && !allText.includes(node.value)) {
         errors.push(`Literal "${snippet(node.value)}" does not appear in the test case; use a data binding.`);
       }
@@ -600,8 +746,9 @@ export function discoveryProvenance(gen: GeneratedTest, ctx: ValidationContext):
     return (entry.assertions || []).filter((assertion) => {
       const node = parseStatement(assertion);
       const statement = { norm: normalizeStatement(assertion), code: assertion, node };
-      return !!node && assertionProvenanceErrors(statement, expected, entry.stepIndex).length > 0
-        && assertionProvenanceErrors(statement, expected, entry.stepIndex, url).length === 0;
+      const facts = { allowed: withNormalizedAddresses(expected, ctx.origins), stepIndex: entry.stepIndex, verifiedTexts: ctx.verifiedTexts?.[entry.stepIndex] };
+      return !!node && assertionProvenanceErrors(statement, facts).length > 0
+        && assertionProvenanceErrors(statement, { ...facts, verifiedUrl: url }).length === 0;
     }).map((assertion) => ({
       stepIndex: entry.stepIndex, assertion, state: verified.state, urlPath: url,
     }));
@@ -683,7 +830,7 @@ function actionToken(statement: any): string | null {
 
 /** The token a verified action (of a flow or a precondition) must appear as in a body. */
 function expectedToken(action: { member?: string; op: string }): string {
-  if (action.op === GOTO_OPERATION) return action.member ?? '';
+  if (action.op === GOTO_OPERATION || action.op === METHOD_OPERATION) return action.member ?? '';
   return `${action.member ?? 'page'}:${action.op}`;
 }
 
@@ -708,7 +855,7 @@ function statementCall(statement: any): any | null {
 function describePrecondition(actions: PreconditionAction[]): string {
   return actions
     .map((action) => {
-      if (action.op === GOTO_OPERATION) return `${PAGE_FIXTURE}.${action.member}()`;
+      if (action.op === GOTO_OPERATION || action.op === METHOD_OPERATION) return `${PAGE_FIXTURE}.${action.member}()`;
       return `${action.member ? `${PAGE_FIXTURE}.${action.member}` : 'page'}.${action.op}(${action.value?.expression ?? ''})`;
     })
     .join('; ');
@@ -805,16 +952,22 @@ function storageKeyErrors(ast: any, ctx: ValidationContext): string[] {
   const declared = ctx.storageKeys || [];
   const caseText = [ctx.tc.title, ctx.tc.precondition, ...ctx.tc.steps.flatMap((s) => [s.action, s.testData, ...s.expected])].join('\n');
   const errors = new Set<string>();
+  const checkKey = (helper: string, arg: any) => {
+    const key = isLiteral(arg) ? String(arg.value) : null;
+    if (key === null) errors.add(`${helper}() must name its storage key as a string literal.`);
+    else if (!declared.includes(key)) {
+      errors.add(`Storage key "${key}" is not declared in the AUT profile (declared: ${declared.join(', ') || 'none'}); `
+        + 'report NEEDS_CONTEXT { "kind": "EXPECTED_RESULT" } instead of reading it.');
+    } else if (!caseText.includes(key)) errors.add(`Storage key "${key}" is declared but the test case never names it.`);
+  };
   recast.visit(ast, {
     visitCallExpression(path: any) {
       const { callee, arguments: args } = path.node;
       if (callee.type === 'Identifier' && STORAGE_HELPERS.includes(callee.name)) {
-        const key = isLiteral(args[1]) ? String(args[1].value) : null;
-        if (key === null) errors.add(`${callee.name}() must name its storage key as a string literal.`);
-        else if (!declared.includes(key)) {
-          errors.add(`Storage key "${key}" is not declared in the AUT profile (declared: ${declared.join(', ') || 'none'}); `
-            + 'report NEEDS_CONTEXT { "kind": "EXPECTED_RESULT" } instead of reading it.');
-        } else if (!caseText.includes(key)) errors.add(`Storage key "${key}" is declared but the test case never names it.`);
+        const keyArg = STORAGE_HELPER_KEY_ARG[callee.name];
+        if (keyArg !== undefined) checkKey(callee.name, args[keyArg]);
+        const area = args.find((arg: any, index: number) => index > 0 && index !== keyArg && isLiteral(arg) && typeof arg.value === 'string');
+        if (area && !STORAGE_AREAS.includes(String(area.value))) errors.add(`${callee.name}(): the storage area must be one of ${STORAGE_AREAS.map((a) => `'${a}'`).join(', ')}.`);
       }
       this.traverse(path);
     },
@@ -830,7 +983,7 @@ function secretLiteralErrors(ast: any, ctx: ValidationContext): string[] {
   const check = (text: string) => {
     const hit = secrets.find((secret) => text.includes(secret.value));
     if (hit) {
-      errors.add(`A string literal contains the value of the credential environment variable ${hit.name}; it must never appear in a test — `
+      errors.add(`${SECRET_LEAK_ERROR} ${hit.name}; it must never appear in a test — `
         + 'assert the contract member that shows it (toBeVisible) or use env().');
     }
   };
@@ -847,7 +1000,7 @@ function secretLiteralErrors(ast: any, ctx: ValidationContext): string[] {
   return [...errors];
 }
 
-function checkProvenance(gen: GeneratedTest, ast: any, statements: AssertionStatement[], ctx: ValidationContext): string[] {
+function checkProvenance(gen: GeneratedTest, ast: any, statements: AssertionStatement[], ctx: ValidationContext, collector: Collector): string[] {
   if (ctx.mode === 'K6') return [];
   const byNorm = new Map(statements.map((statement) => [statement.norm, statement]));
   const errors: string[] = [];
@@ -855,16 +1008,60 @@ function checkProvenance(gen: GeneratedTest, ast: any, statements: AssertionStat
   for (const entry of gen.stepAssertions || []) {
     const expected = ctx.tc.steps.find((s) => s.index === entry.stepIndex)?.expected.join('\n');
     if (expected === undefined) continue;
-    const allowed = ctx.mode === 'API' ? `${expected}\n${ctx.tc.api?.expectedStatusCode ?? ''}` : expected;
+    const allowed = withNormalizedAddresses(ctx.mode === 'API' ? `${expected}\n${ctx.tc.api?.expectedStatusCode ?? ''}` : expected, ctx.origins);
+    const facts: ProvenanceFacts = {
+      allowed, stepIndex: entry.stepIndex, collector, verifiedTexts: ctx.verifiedTexts?.[entry.stepIndex],
+      verifiedUrl: ctx.mode === 'UI' ? verifiedUrlFor(ctx, entry.stepIndex) : undefined,
+    };
     for (const assertion of entry.assertions || []) {
       const statement = byNorm.get(normalizeStatement(assertion));
       if (!statement) continue;
-      errors.push(...assertionProvenanceErrors(statement, allowed, entry.stepIndex, ctx.mode === 'UI' ? verifiedUrlFor(ctx, entry.stepIndex) : undefined));
+      errors.push(...assertionProvenanceErrors(statement, facts));
       errors.push(...polarityErrors(statement, expected, entry.stepIndex));
     }
   }
   if (ctx.mode === 'UI') errors.push(...nonAssertionLiteralErrors(ast, statements, ctx.tc));
   return errors;
+}
+
+/** Divergences without repeats (the same acceptance can be found by the quoted-text check and the value check). */
+function uniqueDivergences(divergences: TextDivergence[]): TextDivergence[] {
+  return divergences.filter((item, index) => divergences.findIndex((other) => sameDivergence(item, other)) === index);
+}
+
+/**
+ * The model's own account of its divergences must match the validator's: a divergence it reports that the validator
+ * did not accept is an invented one, and one the validator accepted that it did not report is a difference it did
+ * not notice. Either is fed back as an error (and so retried), never a reason to block.
+ */
+function divergenceConsistencyErrors(gen: GeneratedTest, found: TextDivergence[]): string[] {
+  const reported = (gen.divergences || []).filter((item) => item && typeof item.expected === 'string' && typeof item.actual === 'string');
+  const errors: string[] = [];
+  reported.filter((item) => !found.some((other) => sameDivergence(item, other)))
+    .forEach((item) => errors.push(`divergences: step ${item.stepIndex} "${snippet(item.expected)}" → "${snippet(item.actual)}" is not a difference the validator found; report only a quoted text the body asserts in a different case, spacing or punctuation.`));
+  found.filter((item) => !reported.some((other) => sameDivergence(item, other)))
+    .forEach((item) => errors.push(`divergences: step ${item.stepIndex} asserts "${snippet(item.actual)}" where the test case quotes "${snippet(item.expected)}"; list it in "divergences" so the difference is raised.`));
+  return errors;
+}
+
+/**
+ * A clause the model declares unasserted must be a proper part of one expected-result line of a step the body does
+ * assert: the whole line unasserted is NEEDS_CONTEXT, and a clause of no line is nothing.
+ */
+function unassertedErrors(gen: GeneratedTest, ctx: ValidationContext): { errors: string[]; unasserted: UnassertedClause[] } {
+  const errors: string[] = [];
+  const unasserted: UnassertedClause[] = [];
+  const mappedSteps = new Set((gen.stepAssertions || []).filter((entry) => (entry.assertions || []).length > 0).map((entry) => entry.stepIndex));
+  for (const item of gen.unasserted || []) {
+    const clause = String(item?.clause || '').trim();
+    const step = ctx.tc.steps.find((candidate) => candidate.index === Number(item?.stepIndex));
+    const line = step?.expected.find((expected) => expected.includes(clause));
+    if (!step || !clause || !line) errors.push(`unasserted: "${snippet(clause)}" is not part of an expected-result line of step ${item?.stepIndex} in ${ctx.tc.tcKey}.`);
+    else if (line.trim() === clause) errors.push(`unasserted: step ${step.index} "${snippet(clause)}" is the whole line; an expected result that cannot be asserted at all is NEEDS_CONTEXT, not a partial line.`);
+    else if (!mappedSteps.has(step.index)) errors.push(`unasserted: step ${step.index} has no mapped assertion; the rest of the line must be asserted for a clause to be left out.`);
+    else unasserted.push({ stepIndex: step.index, clause, reason: String(item?.reason || '').trim() || 'not stated' });
+  }
+  return { errors, unasserted };
 }
 
 /**
@@ -886,24 +1083,41 @@ function redactSecrets(errors: string[], ctx: ValidationContext): string[] {
  * @returns {string[]} Errors; empty when the entry is acceptable
  */
 export function validateGeneratedTest(gen: GeneratedTest, ctx: ValidationContext): string[] {
-  return redactSecrets(validateEntry(gen, ctx), ctx);
+  return validateGeneratedTestDetailed(gen, ctx).errors;
 }
 
-function validateEntry(gen: GeneratedTest, ctx: ValidationContext): string[] {
-  if (gen.status === 'NEEDS_CONTEXT') return validateNeedsContext(gen, ctx);
-  if (gen.status !== 'GENERATED') return ['status must be GENERATED or NEEDS_CONTEXT.'];
-  if (!gen.body || !gen.body.trim()) return ['GENERATED requires a non-empty body.'];
+/**
+ * Validates one generated test entry and reports what it accepted with a note: quoted texts asserted in the
+ * application's spelling, and clauses declared unasserted. Both are empty unless the entry is acceptable.
+ * @param {GeneratedTest} gen
+ * @param {ValidationContext} ctx
+ * @returns {ValidationReport}
+ */
+export function validateGeneratedTestDetailed(gen: GeneratedTest, ctx: ValidationContext): ValidationReport {
+  const report = validateEntry(gen, ctx);
+  const errors = redactSecrets(report.errors, ctx);
+  return errors.length > 0 ? { errors, divergences: [], unasserted: [] } : { ...report, errors };
+}
 
-  let ast: any;
-  try {
-    ast = parseTypeScript(`async function __ariaBody() {\n${gen.body}\n}`);
-  } catch (err: any) {
-    return [`The body is not valid TypeScript: ${err.message}`];
+/** The steps each normalised assertion is listed under. */
+function stepsByAssertion(gen: GeneratedTest): Map<string, number[]> {
+  const stepOf = new Map<string, number[]>();
+  for (const entry of gen.stepAssertions || []) {
+    for (const assertion of entry.assertions || []) {
+      const norm = normalizeStatement(assertion);
+      stepOf.set(norm, [...(stepOf.get(norm) || []), entry.stepIndex]);
+    }
   }
+  return stepOf;
+}
+
+function bodyErrors(gen: GeneratedTest, ast: any, ctx: ValidationContext, collector: Collector): string[] {
   const facts = collectBodyFacts(ast, ctx);
-  const errors = [
+  const capabilities = { tc: ctx.tc, contract: ctx.contract, capabilities: contextCapabilities(ctx) };
+  return [
     ...harnessErrors(ctx),
     ...facts.errors,
+    ...(ctx.mode === 'UI' ? capabilityErrors(ast, capabilities) : []),
     ...flowCallErrors(ast, ctx),
     ...inlineFlowErrors(ast, ctx),
     ...preconditionErrors(ast, facts.statements, ctx),
@@ -911,8 +1125,29 @@ function validateEntry(gen: GeneratedTest, ctx: ValidationContext): string[] {
     ...controlFlowErrors(ast, ctx),
     ...storageKeyErrors(ast, ctx),
     ...secretLiteralErrors(ast, ctx),
-    ...checkStepMapping(gen, facts.statements, ctx),
-    ...checkProvenance(gen, ast, facts.statements, ctx),
+    ...(ctx.mode === 'UI' ? orderingErrors(ast, facts.statements, stepsByAssertion(gen), ctx.contract) : []),
+    ...focusOrderErrors(gen.stepAssertions || [], ctx.verifiedFocusOrder),
+    ...checkStepMapping(gen, facts.statements, ctx, collector),
+    ...checkProvenance(gen, ast, facts.statements, ctx, collector),
   ];
-  return [...new Set(errors)];
+}
+
+function validateEntry(gen: GeneratedTest, ctx: ValidationContext): ValidationReport {
+  const empty = { divergences: [], unasserted: [] };
+  if (gen.status === 'NEEDS_CONTEXT') return { errors: validateNeedsContext(gen, ctx), ...empty };
+  if (gen.status !== 'GENERATED') return { errors: ['status must be GENERATED or NEEDS_CONTEXT.'], ...empty };
+  if (!gen.body || !gen.body.trim()) return { errors: ['GENERATED requires a non-empty body.'], ...empty };
+
+  let ast: any;
+  try {
+    ast = parseTypeScript(`async function __ariaBody() {\n${gen.body}\n}`);
+  } catch (err: any) {
+    return { errors: [`The body is not valid TypeScript: ${err.message}`], ...empty };
+  }
+  const collector: Collector = { divergences: [] };
+  const errors = bodyErrors(gen, ast, ctx, collector);
+  const divergences = uniqueDivergences(collector.divergences);
+  const unasserted = unassertedErrors(gen, ctx);
+  errors.push(...divergenceConsistencyErrors(gen, divergences), ...unasserted.errors);
+  return { errors: [...new Set(errors)], divergences, unasserted: unasserted.unasserted };
 }

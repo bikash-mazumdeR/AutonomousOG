@@ -59,6 +59,13 @@ describe('IntegrityRules — genuine validation safeguards', () => {
     expect(ruleIds(spec(body))).toContain(ruleId);
   });
 
+  it('exempts a quoted other-origin href asserted as an attribute value from INT-013, and nothing else', () => {
+    const href = spec("    await expect(featurePage.termsLink).toHaveAttribute('href', 'https://other.example/terms');");
+    expect(ruleIds(href)).not.toContain('INT-013');
+    expect(ruleIds(spec("    await expect(featurePage.termsLink).toHaveAttribute('title', 'https://other.example/terms');"))).toContain('INT-013');
+    expect(ruleIds(spec("    await featurePage.navigate('https://other.example/terms');\n    await expect(featurePage.a).toBeVisible();"))).toContain('INT-013');
+  });
+
   it('flags unstable selectors in page objects', () => {
     const pom = `import { Page, Locator } from '@playwright/test';
 import { BasePage } from './BasePage';

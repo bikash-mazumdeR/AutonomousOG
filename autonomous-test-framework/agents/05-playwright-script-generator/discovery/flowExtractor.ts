@@ -8,7 +8,7 @@
 
 import * as crypto from 'crypto';
 import {
-  DATA_FIXTURE, ENV_FUNCTION, FLOW_SETTINGS, GOTO_OPERATION, PRECONDITION_STEP_INDEX, UPLOAD_OPERATION,
+  DATA_FIXTURE, ENV_FUNCTION, FLOW_SETTINGS, GOTO_OPERATION, METHOD_OPERATION, PRECONDITION_STEP_INDEX, UPLOAD_OPERATION,
 } from '../constants';
 import { AutomationTestCase } from '../contracts/automationTestCase';
 import {
@@ -33,7 +33,8 @@ export interface FlowMemberRef {
 export interface PreconditionAction {
   /**
    * Page-object member the action targets; undefined for a page operation (reload, goBack, goForward). For `goto`
-   * it is the navigation method that requests the state's address, called with no arguments.
+   * it is the navigation method that requests the state's address, called with no arguments. For `method` it is
+   * the page-object method discovery verified (`signOut`, `failSignIn`), called with no arguments.
    */
   member?: string;
   op: string;
@@ -232,6 +233,11 @@ export function preconditionActionsFor(
         const method = action.target ? navigationByState.get(action.target) : undefined;
         if (!method) return null;
         actions.push({ member: method, op: GOTO_OPERATION });
+        continue;
+      }
+      if (action.op === METHOD_OPERATION) {
+        if (!action.method) return null;
+        actions.push({ member: action.method, op: METHOD_OPERATION });
         continue;
       }
       const element = elementIn(map, action.state, action.element);

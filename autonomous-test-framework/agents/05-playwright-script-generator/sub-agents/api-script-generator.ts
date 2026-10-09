@@ -42,6 +42,7 @@ export class APIScriptGenerator {
       testCases: ready,
       systemPrompt: loadGenerationPrompt('API', ctx.paths.learningsDir),
       priorReviewFindings: ctx.priorReviewFindings,
+      notesByTcKey: ctx.notesByTcKey,
       maxRetries: ctx.maxRetries,
       concurrency: ctx.concurrency,
       trace: ctx.trace,

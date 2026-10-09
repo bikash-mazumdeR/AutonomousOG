@@ -16,7 +16,7 @@ function stepsSignature(tc: AutomationTestCase): string {
   return JSON.stringify(tc.steps.map((step) => [normalize(step.action), step.expected.map(normalize)]));
 }
 
-const DECIDED: ReadonlySet<string> = new Set([TC_OUTCOME.GENERATED, TC_OUTCOME.NEEDS_CONTEXT, TC_OUTCOME.BLOCKED]);
+const DECIDED: ReadonlySet<string> = new Set([TC_OUTCOME.GENERATED, TC_OUTCOME.NEEDS_CONTEXT, TC_OUTCOME.BLOCKED, TC_OUTCOME.MANUAL]);
 
 /**
  * Warnings for groups of identical test cases that did not end with the same outcome.

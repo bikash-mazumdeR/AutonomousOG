@@ -275,6 +275,24 @@ function checkCall(path: any, isSpec: boolean, findings: Finding[], declared: Re
   }
 }
 
+const HREF_ATTRIBUTE = 'href';
+const ATTRIBUTE_MATCHER = 'toHaveAttribute';
+
+/**
+ * The one place an absolute URL belongs in a test: the expected value of `toHaveAttribute('href', '<url>')`, where a
+ * link to another origin is asserted exactly as the test case quotes it. Anywhere else (a navigation, a URL
+ * assertion) it ties the test to one environment and INT-013 stands.
+ * @param {any} path - Path of a string literal
+ * @returns {boolean}
+ */
+function isQuotedHrefValue(path: any): boolean {
+  const call = path.parent?.node;
+  if (call?.type !== 'CallExpression' || call.arguments[1] !== path.node) return false;
+  const assertion = getAssertion(call);
+  const [attribute] = call.arguments;
+  return !!assertion && assertion.matcher === ATTRIBUTE_MATCHER && isLiteral(attribute) && attribute.value === HREF_ATTRIBUTE;
+}
+
 function checkStringValue(value: unknown, line: number | undefined, findings: Finding[]): void {
   if (typeof value !== 'string') return;
   if (ABSOLUTE_URL.test(value)) {
@@ -335,7 +353,10 @@ export function collectIntegrityFindings(ast: any, fileType: FILE_TYPE, declared
     },
     visitProperty(path: any) { checkForce(path); this.traverse(path); },
     visitObjectProperty(path: any) { checkForce(path); this.traverse(path); },
-    visitLiteral(path: any) { checkStringValue(path.node.value, path.node.loc?.start.line, findings); this.traverse(path); },
+    visitLiteral(path: any) {
+      if (!isQuotedHrefValue(path)) checkStringValue(path.node.value, path.node.loc?.start.line, findings);
+      this.traverse(path);
+    },
     visitTemplateLiteral(path: any) {
       const first = path.node.quasis?.[0]?.value?.cooked;
       checkStringValue(first, path.node.loc?.start.line, findings);

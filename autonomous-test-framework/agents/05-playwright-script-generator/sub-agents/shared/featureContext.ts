@@ -7,12 +7,15 @@
 import { ResolvedAutProfile } from '../../../../core/aut/AutProfile';
 import { ProjectPaths } from '../../../../core/aut/projectPaths';
 import { ChatFn } from '../../types';
-import { GenerationMode } from '../../constants';
-import { AutomationTestCase } from '../../contracts/automationTestCase';
+import { GenerationMode, TC_OUTCOME } from '../../constants';
+import { AutomationTestCase, capabilitiesFor } from '../../contracts/automationTestCase';
 import { assessReadiness } from '../../../../core/readiness/readinessRules';
 import { MissingItem, READINESS_PHASE, ReadinessContext } from '../../../../core/readiness/readinessTypes';
 import { READINESS_RULE } from '../../../../core/readiness/readinessConstants';
+import { AUTOMATION_LANE, CAPABILITY } from '../../../../core/capabilities/capabilities';
+import { SUPPORTED_CAPABILITIES, laneFor } from '../../capabilities';
 import { TestOutcome } from '../../generation/testBodyGenerator';
+import { GapFacts, GapOrigin, classifyGaps } from '../../validation/gapClassifier';
 import { TraceRecorder } from '../../../../core/llm/stagePromptTrace';
 import { AutomationTestCaseResult } from '../../../../core/types';
 
@@ -44,6 +47,12 @@ export interface FeatureGenerationContext {
   trace?: TraceRecorder;
   /** Set on a run that regenerates only the named test cases (--only) and reuses the generated code of the others. */
   scoped?: ScopedRegeneration;
+  /** What a human told this stage about each test case (reviewer notes, recorded answers), by tcKey. */
+  notesByTcKey?: Map<string, string[]>;
+  /** Id of the pipeline run, stamped on what discovery captures; discovery generates one when absent. */
+  runId?: string;
+  /** Run the discovery auth probe again whatever the age of its record (--reprobe). */
+  reprobe?: boolean;
 }
 
 /** What a scoped run needs to decide which generated tests it carries over. */
@@ -101,6 +110,9 @@ export function readinessContext(mode: GenerationMode, profile: ResolvedAutProfi
     apiAuthHeaderEnv: profile.api?.authHeaderEnv,
     thresholdEnv: profile.performance?.thresholdEnv,
     browsers: profile.browsers,
+    // The UNASSERTABLE rule accepts a line about a request, storage, the clock, the viewport, the keyboard or CSS when
+    // the harness supports it, instead of parking the test case for wording the harness can assert
+    supportedCapabilities: [...SUPPORTED_CAPABILITIES.keys()],
   };
 }
 
@@ -116,15 +128,50 @@ export function credentialSecrets(profile: ResolvedAutProfile, env: NodeJS.Proce
 }
 
 /**
- * NEEDS_CONTEXT outcome.
+ * NEEDS_CONTEXT outcome. Every gap leaves with a rule id (and a fix hint where code knows the fix), so its answer is
+ * applied to the step it is about instead of becoming a note nobody reads.
  * @param {string} tcKey
  * @param {MissingItem[]} missing
+ * @param {GapOrigin} [origin='discovery'] - Who noticed the gaps
+ * @param {GapFacts} [facts]
  * @returns {TestOutcome}
  */
-export function needsContextOutcome(tcKey: string, missing: MissingItem[]): TestOutcome {
+export function needsContextOutcome(tcKey: string, missing: MissingItem[], origin: GapOrigin = 'discovery', facts?: GapFacts): TestOutcome {
   return {
-    tcKey, status: 'NEEDS_CONTEXT', missing, attempts: 0,
+    tcKey, status: TC_OUTCOME.NEEDS_CONTEXT, missing: classifyGaps(missing, origin, facts), attempts: 0,
   };
+}
+
+/**
+ * MANUAL outcome for a test case whose capabilities the harness does not support: routed out, with the reason, and
+ * never attempted. Agent 03 routes such test cases before the gate; this is the fallback for artifacts it did not.
+ * @param {AutomationTestCase} tc
+ * @param {string} reason
+ * @returns {TestOutcome}
+ */
+export function manualOutcome(tc: AutomationTestCase, reason: string): TestOutcome {
+  const capabilities = capabilitiesFor(tc);
+  const missing: MissingItem[] = [{ kind: 'UNASSERTABLE', ruleId: READINESS_RULE.CAPABILITY_UNSUPPORTED, detail: reason }];
+  return {
+    tcKey: tc.tcKey, status: TC_OUTCOME.MANUAL, reason, capabilities, missing, attempts: 0,
+  };
+}
+
+/**
+ * Why a test case cannot run in the given mode, by its capabilities: it needs something the harness does not
+ * support, or it calls the API directly while being generated as a UI test.
+ * @param {AutomationTestCase} tc
+ * @param {GenerationMode} mode
+ * @returns {string | null} The reason, or null when the lane fits
+ */
+export function manualRoutingReason(tc: AutomationTestCase, mode: GenerationMode): string | null {
+  const capabilities = capabilitiesFor(tc);
+  const decision = laneFor(capabilities);
+  if (decision.lane === AUTOMATION_LANE.MANUAL) return decision.reason || `Needs ${decision.unsupported.join(', ')}, which the harness does not support`;
+  if (mode === 'UI' && capabilities.includes(CAPABILITY.API_DIRECT)) {
+    return `Needs ${CAPABILITY.API_DIRECT}: the test case calls the API directly, which a UI test does not do; give it an API type or reword it to what the page shows`;
+  }
+  return null;
 }
 
 /** Reported only when discovery reached the application and verified nothing there. */
@@ -166,7 +213,8 @@ export function unsetEnvItems(tc: AutomationTestCase, env: NodeJS.ProcessEnv = p
 }
 
 /**
- * Splits test cases into ready ones and NEEDS_CONTEXT outcomes.
+ * Splits test cases into ready ones and the outcomes of the others: MANUAL for a test case whose capabilities the
+ * harness does not support (checked first — nothing else about it matters), NEEDS_CONTEXT for a readiness gap.
  * @param {AutomationTestCase[]} testCases
  * @param {ResolvedAutProfile} profile
  * @param {GenerationMode} mode
@@ -183,9 +231,14 @@ export function splitByReadiness(
   const ready: AutomationTestCase[] = [];
   const notReady: TestOutcome[] = [];
   for (const tc of testCases) {
+    const manual = manualRoutingReason(tc, mode);
+    if (manual) {
+      notReady.push(manualOutcome(tc, manual));
+      continue;
+    }
     const missing = [...assessReadiness(tc, ctx), ...unsetEnvItems(tc, env)];
     if (missing.length === 0) ready.push(tc);
-    else notReady.push(needsContextOutcome(tc.tcKey, missing));
+    else notReady.push(needsContextOutcome(tc.tcKey, missing, 'readiness'));
   }
   return { ready, notReady };
 }

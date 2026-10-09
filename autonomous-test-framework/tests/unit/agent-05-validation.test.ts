@@ -214,12 +214,13 @@ describe('Agent 05 generation loop', () => {
     expect(group.attempts[1].errors).toEqual([]);
   });
 
-  it('blocks a test case that stays invalid and never returns its body', async () => {
+  it('parks a test case that stays invalid as NEEDS_CONTEXT with the errors, and never returns its body', async () => {
     const invalid = withBody(validBody.replace("'Access code is required'", "'Invented text'"));
     const chat = jest.fn(async () => reply(invalid));
     const [outcome] = await generateTestBodies(request(1), chat);
     expect(chat).toHaveBeenCalledTimes(2);
-    expect(outcome.status).toBe('BLOCKED');
+    expect(outcome.status).toBe('NEEDS_CONTEXT');
+    expect(outcome.missing?.[0].ruleId).toBe('VALIDATION_CONTRADICTION');
     expect(outcome.body).toBeUndefined();
     expect(outcome.errors?.join('\n')).toContain('Invented text');
   });

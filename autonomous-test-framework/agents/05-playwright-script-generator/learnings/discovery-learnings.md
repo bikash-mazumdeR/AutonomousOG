@@ -36,3 +36,24 @@ into the arguments of every flow built from that action sequence and into every 
 - Right: `stopReason: "NOT_ACHIEVABLE"`, `detail: "step 2 gives the registered email as a literal; it needs a binding"`.
 A literal the test case supplies as invalid, throwaway or arbitrary text for a negative case is ordinary test data —
 plan it as before.
+
+## 6. `clear` empties a field; `fill` replaces its content
+A step that only clears, empties or removes what a field holds is `clear` on that field — never `fill` with an empty
+literal, which is not a value from the test case. "Clears the X field and enters Y" stays ONE `fill` with Y. A step
+that says the field holds whitespace or spaces only is a `fill` with a literal of spaces; a step that enters "a value"
+or "any value" and binds nothing is a `fill` with the `aria sample` literal, never for a credential the step calls
+valid or registered.
+
+## 7. A key press is a key name the step describes
+`press` (on a field) and `pressKey` (on the page) take a key name — `Tab`, `Escape`, `Enter`, `ArrowDown`… — and the
+step has to describe that key ("presses Esc" licenses `Escape`; "presses the Tab key twice" is two `pressKey Tab`
+actions). A Tab-order step needs the `KEYBOARD_NAV` capability on the test case; `Enter` and `Escape` on a field need
+none. Never type a key name with `fill`.
+
+## 8. Judge the precondition by `authPhase`, not by the address
+The same address is two states when it looks different with and without a session (`start` signed in,
+`startSignedOut` signed out), and `alertShowing` marks the variant of a page with an alert visible. A precondition
+that says the user has logged out or has no session is satisfied only when `currentState.authPhase` is `signedOut`;
+"signed in" only when it is `signedIn`. Being at the login address while still signed in does not satisfy a logout
+precondition — plan the sign-out, or let the harness perform the recorded `signOut` / `failSignIn` it lists under
+`harnessMethods`. The harness checks the phase before step 1 and parks the test case when it does not hold.

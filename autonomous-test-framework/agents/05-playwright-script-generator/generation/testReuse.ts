@@ -23,6 +23,7 @@ export const REUSE_REFUSAL = Object.freeze({
   NOT_GENERATED: 'the previous run did not generate it',
   NO_STEP_ASSERTIONS: 'the previous run recorded no step assertions for it',
   NO_TRACE: 'discovery holds no record of its steps',
+  TRACE_STATE_GONE: 'the page map migration dropped a state its recorded steps referenced',
   CHANGED: 'the test case or the generation prompt changed since it was generated',
   INVALID: 'its code no longer passes validation',
 });
@@ -41,6 +42,8 @@ export interface ReuseSource {
   fingerprints: Map<string, string>;
   /** Keys discovery holds a trace for. Left out when discovery does not execute test steps, so no trace is expected. */
   tracedKeys?: ReadonlySet<string>;
+  /** Keys whose stored trace the page map migration dropped (pageMap.migration.droppedTraces). */
+  droppedTraceKeys?: ReadonlySet<string>;
 }
 
 /** The verdict on one carried-over body. */
@@ -104,6 +107,7 @@ function refusal(tc: AutomationTestCase, source: ReuseSource): string | undefine
   if (!source.bodies.get(tc.tcKey)) return REUSE_REFUSAL.NO_BODY;
   if (previous?.status !== TC_OUTCOME.GENERATED) return REUSE_REFUSAL.NOT_GENERATED;
   if (!previous.stepAssertions || previous.stepAssertions.length === 0) return REUSE_REFUSAL.NO_STEP_ASSERTIONS;
+  if (source.droppedTraceKeys?.has(tc.tcKey)) return REUSE_REFUSAL.TRACE_STATE_GONE;
   if (source.tracedKeys && !source.tracedKeys.has(tc.tcKey)) return REUSE_REFUSAL.NO_TRACE;
   if (recorded && recorded !== source.fingerprints.get(tc.tcKey)) return REUSE_REFUSAL.CHANGED;
   return undefined;

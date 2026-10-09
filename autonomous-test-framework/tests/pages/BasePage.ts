@@ -13,6 +13,11 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { stateManager } from '../../core/state-manager/StateManager';
 import { Page, Locator, Response, expect } from '@playwright/test';
+import { Endpoint, RequestLog, recordRequests } from '../helpers/network';
+import { installClock, travelDays } from '../helpers/clock';
+import { openNewTab } from '../helpers/contexts';
+
+export type { Endpoint, RequestLog } from '../helpers/network';
 
 const SCREENSHOT_DIR  = path.resolve(__dirname, '../../reports/attachments/screenshots');
 const NETWORK_LOG_DIR = path.resolve(__dirname, '../../reports/attachments/network-logs');
@@ -121,6 +126,77 @@ export class BasePage {
     const desc = await this._getLocatorDesc(locator);
     await this._logAction(`[SCROLL] ${desc}`);
     await locator.scrollIntoViewIfNeeded();
+  }
+
+  // ── Capability delegates (each gated by a test case capability; see agents/05 capabilities.ts) ──
+
+  /**
+   * NETWORK_OBSERVE: starts recording the requests sent to one of this page object's endpoint members. Read-only —
+   * nothing is intercepted or answered.
+   * @param {Endpoint} endpoint
+   * @returns {RequestLog}
+   */
+  recordRequests(endpoint: Endpoint): RequestLog {
+    return recordRequests(this.page, endpoint);
+  }
+
+  /**
+   * VIEWPORT: sets the viewport to the size the test case states.
+   * @param {number} width
+   * @param {number} height
+   */
+  async setViewport(width: number, height: number): Promise<void> {
+    await this._logAction(`[VIEWPORT] ${width}x${height}`);
+    await this.page.setViewportSize({ width, height });
+  }
+
+  /** KEYBOARD_NAV: moves focus to the next focusable element. */
+  async pressTab(): Promise<void> {
+    await this.pressKey('Tab');
+  }
+
+  /**
+   * KEYBOARD_NAV: presses one key on the page (not on an element): "Tab", "Shift+Tab", "Escape", "Enter".
+   * @param {string} key
+   */
+  async pressKey(key: string): Promise<void> {
+    await this._logAction(`[KEY] ${key}`);
+    await this.page.keyboard.press(key);
+  }
+
+  /**
+   * MULTI_CONTEXT: opens a second tab in the same session. The caller closes it.
+   * @returns {Promise<Page>}
+   */
+  async openNewTab(): Promise<Page> {
+    await this._logAction('[TAB] New tab');
+    return openNewTab(this.page);
+  }
+
+  /** CLOCK: takes over the page's clock. Call it before the first navigation. */
+  async installClock(): Promise<void> {
+    await this._logAction('[CLOCK] Installed');
+    await installClock(this.page);
+  }
+
+  /**
+   * CLOCK: moves the clock forward by whole days; follow it with a reload or a navigation.
+   * @param {number} days
+   */
+  async travelDays(days: number): Promise<void> {
+    await this._logAction(`[CLOCK] +${days} day(s)`);
+    await travelDays(this.page, days);
+  }
+
+  /**
+   * A locator for a text the test case says is NOT shown, to be asserted with `toHaveCount(0)` or `toBeHidden()` only.
+   * It matches any element whose whole text is that text, so a positive assertion on it would not prove which
+   * element shows it; the validator rejects any other use.
+   * @param {string} text - The quoted text, exactly as the test case writes it
+   * @returns {Locator}
+   */
+  absent(text: string): Locator {
+    return this.page.getByText(text, { exact: true });
   }
 
   /**

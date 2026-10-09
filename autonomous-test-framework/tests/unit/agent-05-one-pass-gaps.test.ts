@@ -165,7 +165,7 @@ describe('Agent 05 — discovery retries what is not about the test case', () =>
     const chat: ChatFn = jest.fn(async () => JSON.stringify(plan));
     const result = await discover('F-04', [testCase('TC-001')], chat);
 
-    expect(result.issues.get('TC-001')).toEqual([{ kind: 'STATE', detail: 'Step 2: no element opens the dashboard' }]);
+    expect(result.issues.get('TC-001')).toEqual([expect.objectContaining({ kind: 'STATE', detail: 'Step 2: no element opens the dashboard' })]);
     expect(chat).toHaveBeenCalledTimes(1);
   });
 });
@@ -302,7 +302,9 @@ describe('Agent 05 — writing one-pass gaps back', () => {
         audit('the profile is saved properly somehow'),
       ],
     }];
-    expect(writeBackClarifications(store, results, [tcOf('TC-001')])).toEqual({ raised: 3, environment: 0, resolved: 0 });
+    expect(writeBackClarifications(store, results, [tcOf('TC-001')])).toEqual({
+      raised: 3, environment: 0, resolved: 0, manual: 0, notes: 0,
+    });
     const review = store.listOpen({ owningStage: '03-test-case-reviewer' });
     // Both are raised within the same millisecond, so their order is not defined
     expect(review.map((c) => c.context.subject).sort()).toEqual(['the existing password is preserved unchanged', 'the profile is saved properly somehow']);
@@ -337,7 +339,9 @@ describe('Agent 05 — writing one-pass gaps back', () => {
       { tcKey: 'TC-001', status: 'NEEDS_CONTEXT', missing: [interrupted()] },
       { tcKey: 'TC-002', status: 'NEEDS_CONTEXT', missing: [interrupted()] },
     ];
-    expect(writeBackClarifications(store, results, [tcOf('TC-001'), tcOf('TC-002')])).toEqual({ raised: 0, environment: 1, resolved: 0 });
+    expect(writeBackClarifications(store, results, [tcOf('TC-001'), tcOf('TC-002')])).toEqual({
+      raised: 0, environment: 1, resolved: 0, manual: 0, notes: 0,
+    });
     expect(store.listOpen({ owningStage: '03-test-case-reviewer' })).toEqual([]);
     expect(store.listOpen({ owningStage: 'ENVIRONMENT' })).toEqual([expect.objectContaining({
       ruleId: 'DISCOVERY_INTERRUPTED', question: expect.stringContaining('Nothing in the test cases needs to change'),

@@ -12,6 +12,10 @@ import {
 import { SLA_PATTERN } from '../../../core/readiness/readinessConstants';
 import { toEnvVarName } from '../../../core/aut/envVarNames';
 import { BrowserTarget, targetedBrowsers } from '../../../core/readiness/browserTargets';
+import {
+  Capability, CapabilityDemand, isCapability, storedCapabilities,
+} from '../../../core/capabilities/capabilities';
+import { capabilitiesOf, classifyCapabilityDemands } from '../../../core/capabilities/capabilityRules';
 
 export { toEnvVarName };
 
@@ -56,6 +60,27 @@ export interface AutomationTestCase {
   performance?: { scenario: string; targetEndpoint: string; slaText?: string };
   /** Browsers the test case explicitly names; the generated test runs only in those browser projects. */
   targetBrowsers?: BrowserTarget[];
+  /**
+   * What the test needs from the harness beyond the DOM (UI_DOM always included). Copied from the reviewed test
+   * case when Agents 02/03 recorded them, otherwise classified here from the wording so no upstream re-run is needed.
+   */
+  capabilities?: Capability[];
+  capabilityDemands?: CapabilityDemand[];
+  /** Content hash of the reviewed test case; a question Agent 05 raises carries it, so an answer is applied to that content only. */
+  hash?: string;
+  /** What the reviewer noted on the test case (Agent 03); handed to generation as notes. */
+  reviewNotes?: string[];
+}
+
+/**
+ * Capabilities of a test case: the recorded ones, or the ones its wording demands when none were recorded (an
+ * artifact generated before the capability model, or a test case built in a unit test).
+ * @param {AutomationTestCase} tc
+ * @returns {Capability[]} UI_DOM first
+ */
+export function capabilitiesFor(tc: AutomationTestCase): Capability[] {
+  if (Array.isArray(tc.capabilities) && tc.capabilities.some(isCapability)) return storedCapabilities(tc);
+  return capabilitiesOf(classifyCapabilityDemands(tc, { type: tc.type, requirementRefs: tc.requirementRefs }));
 }
 
 /**
@@ -199,9 +224,26 @@ export function buildAutomationTestCase(tc: any, raw: any, fixture: FixtureAccum
     precondition: String(tc.precondition || ''),
     steps,
     targetBrowsers: targetedBrowsers([String(tc.name || ''), String(tc.precondition || ''), ...steps.flatMap((step) => [step.action, ...step.expected])]),
+    ...(tc.hash ? { hash: String(tc.hash) } : {}),
+    ...(Array.isArray(tc.reviewNotes) && tc.reviewNotes.length > 0 ? { reviewNotes: tc.reviewNotes.map(String) } : {}),
   };
   const mode = modeForType(contract.type);
   if (mode === 'API') contract.api = buildApi(tcKey, tc, fixture);
   if (mode === 'K6') contract.performance = buildPerformance(tc, steps);
-  return contract;
+  return withCapabilities(contract, tc);
+}
+
+/**
+ * Copies the capabilities Agents 02/03 recorded, or classifies the wording when they recorded none, so Agent 05 can
+ * gate helpers and route lanes for every artifact, old or new.
+ */
+function withCapabilities(contract: AutomationTestCase, tc: any): AutomationTestCase {
+  const recorded = Array.isArray(tc.capabilities) ? tc.capabilities.filter(isCapability) : [];
+  const verdict = Array.isArray(tc.capabilityVerdict?.capabilities) ? tc.capabilityVerdict.capabilities.filter(isCapability) : [];
+  const stored = [...recorded, ...verdict];
+  const demands: CapabilityDemand[] = stored.length > 0
+    ? (Array.isArray(tc.capabilityDemands) ? tc.capabilityDemands : [])
+    : classifyCapabilityDemands(contract, { type: contract.type, requirementRefs: contract.requirementRefs });
+  const capabilities = stored.length > 0 ? storedCapabilities({ capabilities: stored }) : capabilitiesOf(demands);
+  return { ...contract, capabilities, ...(demands.length > 0 ? { capabilityDemands: demands } : {}) };
 }

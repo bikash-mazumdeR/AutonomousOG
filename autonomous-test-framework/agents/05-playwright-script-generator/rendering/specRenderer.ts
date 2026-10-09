@@ -85,15 +85,22 @@ export function renderTestTitle(tc: AutomationTestCase): string {
   return `[${tc.tcKey}] ${tc.title}`;
 }
 
+/** Tag of a test whose body moves the page's clock; such a test never shares a page with another. */
+export const CLOCK_TAG = '@clock';
+const TRAVELS_TIME = /\btravelDays\s*\(/;
+
 /**
  * Tags from the test case type and labels, plus a browser tag for each browser the test case targets (the browser
- * projects in playwright.config.ts run a tagged test only in its own browser).
+ * projects in playwright.config.ts run a tagged test only in its own browser), plus `@clock` when the body travels
+ * in time.
  * @param {AutomationTestCase} tc
+ * @param {string} [body] - The test body, when known
  * @returns {string[]}
  */
-export function renderTags(tc: AutomationTestCase): string[] {
+export function renderTags(tc: AutomationTestCase, body?: string): string[] {
   const browserTags = (tc.targetBrowsers || []).filter((target) => target.engine).map((target) => browserTag(target.engine as string));
-  return [...new Set([...[tc.type, ...tc.labels].map(slug).filter(Boolean).map((tag) => `@${tag}`), ...browserTags])];
+  const clock = body && TRAVELS_TIME.test(body) ? [CLOCK_TAG] : [];
+  return [...new Set([...[tc.type, ...tc.labels].map(slug).filter(Boolean).map((tag) => `@${tag}`), ...browserTags, ...clock])];
 }
 
 /**
@@ -132,7 +139,7 @@ function header(ctx: SpecRenderContext): string[] {
 function renderTestBlock(tc: AutomationTestCase, body: string, fixtureParams: string, testFn = 'test'): string {
   return [
     `  ${testFn}(${JSON.stringify(renderTestTitle(tc))}, {`,
-    `    tag: [${renderTags(tc).map((tag) => JSON.stringify(tag)).join(', ')}],`,
+    `    tag: [${renderTags(tc, body).map((tag) => JSON.stringify(tag)).join(', ')}],`,
     '    annotation: [',
     ...renderAnnotations(tc).map((a) => `      { type: ${JSON.stringify(a.type)}, description: ${JSON.stringify(a.description)} },`),
     '    ],',
@@ -217,7 +224,8 @@ export function renderUiSpec(p: UiSpecParams): string {
   const hasSession = sessionTests.length > 0;
   const bodies = [...hook, ...(p.sessionHook || []), ...[...p.tests, ...sessionTests].map((t) => t.body)];
   const usesEnv = bodies.some((code) => /\benv\(/.test(code));
-  const storageHelpers = STORAGE_HELPERS.filter((helper) => bodies.some((code) => new RegExp(`\\b${helper}\\(`).test(code)));
+  // A helper is imported when a body calls it as a function; `featurePage.storageKeys` would be a member, not a call of the helper
+  const storageHelpers = STORAGE_HELPERS.filter((helper) => bodies.some((code) => new RegExp(`(?<![.\\w])${helper}\\(`).test(code)));
   const uploadsFile = !!p.fixtureFilesImport && bodies.some((code) => /\.setInputFiles\(/.test(code));
   return [
     ...header(p),

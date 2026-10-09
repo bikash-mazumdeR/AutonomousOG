@@ -4,7 +4,9 @@
  * validator, and the signed-in account's identifier is addressed through its environment variable — never its value.
  */
 
-import { withPreconditionStep } from '../../agents/05-playwright-script-generator/discovery/discoverFeature';
+import { crawlOrder, withPreconditionStep } from '../../agents/05-playwright-script-generator/discovery/discoverFeature';
+import { ERROR_BANNER_VISIBLE, requiredPhaseOf } from '../../agents/05-playwright-script-generator/discovery/authBootstrap';
+import { METHOD_OPERATION } from '../../agents/05-playwright-script-generator/constants';
 import {
   applicableFlows, extractFlows, preconditionActionsFor,
 } from '../../agents/05-playwright-script-generator/discovery/flowExtractor';
@@ -138,6 +140,40 @@ describe('Agent 05 preconditions — planned as step 0', () => {
       { member: 'bButton', op: 'click' }, { member: 'logoutMenuItem', op: 'click' }, { member: 'logOutButton', op: 'click' },
     ]);
     expect(payload.testCases[0].verifiedStates[0]).toEqual({ state: 'login', urlPath: '/login' });
+  });
+});
+
+describe('Agent 05 preconditions — auth phase, harness methods and crawl order', () => {
+  it('reads the auth phase and the alert a precondition requires before step 1', () => {
+    expect(requiredPhaseOf('the user has logged out and is on the Login page')).toEqual({ phase: 'signedOut', sessionEnded: true });
+    expect(requiredPhaseOf('the user is on the sign-in page without a session')).toEqual({ phase: 'signedOut' });
+    expect(requiredPhaseOf('the user is signed in')).toEqual({ phase: 'signedIn' });
+    expect(requiredPhaseOf('the error banner is visible after a failed sign-in')).toEqual({ phase: 'signedOut', alert: true });
+    expect(requiredPhaseOf('the My Profile dialog is open')).toEqual({});
+    expect(ERROR_BANNER_VISIBLE.test('a failure banner is displayed')).toBe(true);
+    expect(ERROR_BANNER_VISIBLE.test('the dashboard is displayed')).toBe(false);
+  });
+
+  it('maps a harness method action to the page-object method, called bare', () => {
+    const signOut: TestCaseTrace = {
+      ...trace, runs: [{ state: 'start', reachedState: 'login', actions: [{ stepIndex: 0, state: 'start', op: METHOD_OPERATION, method: 'signOut' }] }],
+    };
+    expect(preconditionActionsFor(tc, signOut, map, memberBySignature)).toEqual([{ member: 'signOut', op: METHOD_OPERATION }]);
+    const failSignIn: TestCaseTrace = {
+      ...trace, runs: [{ state: 'login', reachedState: 'loginWithAlert', actions: [{ stepIndex: 0, state: 'login', op: METHOD_OPERATION, method: 'failSignIn' }] }],
+    };
+    expect(preconditionActionsFor(tc, failSignIn, map, memberBySignature)).toEqual([{ member: 'failSignIn', op: METHOD_OPERATION }]);
+    const nameless: TestCaseTrace = { ...trace, runs: [{ state: 'start', reachedState: 'login', actions: [{ stepIndex: 0, state: 'start', op: METHOD_OPERATION }] }] };
+    expect(preconditionActionsFor(tc, nameless, map, memberBySignature)).toBeNull();
+  });
+
+  it('crawls the test cases that end a session or need the failure alert after the others, keeping the order otherwise', () => {
+    const named = (tcKey: string, precondition: string) => ({ ...tc, tcKey, precondition });
+    const order = crawlOrder([
+      named('TC-001', 'the user has logged out'), named('TC-002', ''), named('TC-003', 'the error banner is visible after a failed sign-in'),
+      named('TC-004', 'the user is signed in'), named('TC-005', 'the user is on the login page'),
+    ]);
+    expect(order.map((entry) => entry.tcKey)).toEqual(['TC-002', 'TC-004', 'TC-005', 'TC-001', 'TC-003']);
   });
 });
 

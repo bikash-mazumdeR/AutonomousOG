@@ -14,7 +14,7 @@
  * @module AuthBootstrap
  */
 
-import { PageElement, PageState } from './pageMap';
+import { AuthPhase, PageElement, PageState } from './pageMap';
 
 /** Accessible names that submit a sign-in form. */
 const SUBMIT_NAME = /\b(sign[\s-]?in|log[\s-]?in|login|continue|submit)\b/i;
@@ -47,7 +47,7 @@ export interface AuthBootstrapResult {
 
 /** The minimum a session must expose for the bootstrap to drive a form. */
 export interface AuthenticatableSession {
-  perform(element: PageElement, op: string, value?: string): Promise<void>;
+  perform(element: PageElement, op: string, value?: string): Promise<unknown>;
   settle(afterInteraction?: boolean): Promise<void>;
   currentPath(): string;
 }
@@ -238,14 +238,49 @@ const SIGNED_OUT = new RegExp([
 /** A precondition that starts from an authenticated session. */
 const SIGNED_IN = /\b(?:signed|logged)[\s-]?in\b|\bauthenticated\b/i;
 
+/**
+ * A precondition that starts with a sign-in failure showing: the error banner is visible, or the user has just failed
+ * to sign in. Discovery establishes it by performing the failed sign-in the auth probe verified.
+ */
+export const ERROR_BANNER_VISIBLE = /\b(error|failure)\s+banner\b.*\b(visible|displayed|shown)\b|\bafter a failed sign[- ]?in\b/i;
+
 type SignedInStart = boolean | undefined;
 
-/** What a precondition alone says about the start: true (signed in), false (signed out) or undefined (it does not say). */
-function signedInStartOf(precondition: string): SignedInStart {
+/**
+ * What a precondition alone says about the start: true (signed in), false (signed out) or undefined (it does not say).
+ * @param {string} precondition
+ * @returns {boolean | undefined}
+ */
+export function signedInStartOf(precondition: string): SignedInStart {
   if (SESSION_ENDED.test(precondition)) return true;
   if (SIGNED_OUT.test(precondition)) return false;
   if (SIGNED_IN.test(precondition)) return true;
   return undefined;
+}
+
+/** The auth phase and variant a precondition requires the browser to be in when step 1 starts. */
+export interface RequiredPhase {
+  phase?: AuthPhase;
+  /** The precondition narrates a session ending: the sign-out has to be performed first. */
+  sessionEnded?: true;
+  /** The precondition needs the sign-in failure alert showing. */
+  alert?: true;
+}
+
+/**
+ * What a precondition requires before step 1: a session that has ended or never existed (signed out), an
+ * authenticated one (signed in), and whether the sign-in failure alert must be showing. Enforced by discovery and
+ * used to order the crawl: test cases that end a session or need the alert run after the others.
+ * @param {string} precondition
+ * @returns {RequiredPhase}
+ */
+export function requiredPhaseOf(precondition: string): RequiredPhase {
+  const text = String(precondition || '');
+  if (ERROR_BANNER_VISIBLE.test(text)) return { phase: 'signedOut', alert: true };
+  if (SESSION_ENDED.test(text)) return { phase: 'signedOut', sessionEnded: true };
+  if (SIGNED_OUT.test(text)) return { phase: 'signedOut' };
+  if (SIGNED_IN.test(text)) return { phase: 'signedIn' };
+  return {};
 }
 
 /**

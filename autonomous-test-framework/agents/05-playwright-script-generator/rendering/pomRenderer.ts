@@ -8,10 +8,11 @@
  */
 
 import {
-  GENERATED_MARKER, GOTO_OPERATION, PAGE_FIXTURE, POM_ENV_FUNCTION, RESUME_SESSION_METHOD, SIGN_IN_METHOD,
+  FAIL_SIGN_IN_METHOD, GENERATED_MARKER, GOTO_OPERATION, PAGE_FIXTURE, POM_ENV_FUNCTION, RESUME_SESSION_METHOD, SIGN_IN_METHOD,
+  SIGN_OUT_METHOD,
 } from '../constants';
 import {
-  PageElement, PageMap, PageMapAuth, PageState, VerifiedFlow, locatorSignature, overlayLabel, toPascal, uniqueName,
+  FlowAction, ObservedRequest, PageElement, PageMap, PageMapAuth, PageState, VerifiedFlow, locatorSignature, overlayLabel, toPascal, uniqueName,
 } from '../discovery/pageMap';
 
 /** @enum {string} Kinds of page-contract member. */
@@ -19,6 +20,8 @@ export const MEMBER_KIND = Object.freeze({
   LOCATOR: 'locator',
   METHOD: 'method',
   FLOW: 'flow',
+  /** A request shape discovery observed, for `recordRequests()` (capability NETWORK_OBSERVE). */
+  ENDPOINT: 'endpoint',
 } as const);
 
 export type MemberKind = typeof MEMBER_KIND[keyof typeof MEMBER_KIND];
@@ -41,6 +44,22 @@ export interface ContractMember {
   containsText?: string;
   /** Locator members only: the environment variable whose value the locator matches (the account identifier). */
   envVar?: string;
+  /** Endpoint members only: the request's method, path pattern (`*` for a volatile segment) and what sent it. */
+  method?: string;
+  pathPattern?: string;
+  triggeredBy?: string;
+  /** Sign-in method only: the member of the signed-in state the method waits for (visible ≡ signed in). */
+  landmark?: string;
+  /** Sign-out / failed-sign-in methods only: the state the method lands on. */
+  reachedState?: string;
+}
+
+/** The members whose visibility tells the session apart, so a body can assert "signed in" / "signed out". */
+export interface ContractAuth {
+  /** Visible only once the sign-in has landed (the sign-in landmark). */
+  signedInMember?: string;
+  /** Visible only on the login form (its submit control). */
+  signedOutMember?: string;
 }
 
 /** Closed-world description of the page object handed to the LLM. */
@@ -50,6 +69,8 @@ export interface PageContract {
   /** `overlay` names the dialog or menu that is open in that state — same URL as the state underneath it. */
   states: Array<{ name: string; urlPath: string; overlay?: string }>;
   members: ContractMember[];
+  /** Present when the page map records a verified sign-in. */
+  auth?: ContractAuth;
 }
 
 /** Renderer output. */
@@ -71,6 +92,10 @@ export interface PomOptions {
   projectSlug: string;
   /** Import path of the framework env helper; needed when the page map records a verified sign-in. */
   envHelperImport?: string;
+  /** Fixture values of the run; the failed sign-in the auth probe recorded is rendered with its two (non-secret) values. */
+  fixtureValues?: Record<string, unknown>;
+  /** The application's origin: a request to it is rendered without a host, so the page object names no environment. */
+  autOrigin?: string;
 }
 
 /** BasePage fields and methods a generated page object must not shadow. */
@@ -79,7 +104,26 @@ export const RESERVED_MEMBERS: ReadonlySet<string> = new Set([
   'waitForResponse', 'waitForLoad', 'safeClick', 'safeFill', 'safeSelect', 'uploadFile', 'scrollIntoView', '_logAction',
   '_getLocatorDesc', 'assertVisible', 'assertHidden', 'assertText', 'assertURL', 'assertTitle', 'takeScreenshot',
   'saveNetworkLog', 'saveConsoleLog', '_attachCaptures', '_ensureDirs',
+  // Capability delegates (tests/pages/BasePage.ts)
+  'recordRequests', 'setViewport', 'pressTab', 'pressKey', 'openNewTab', 'installClock', 'travelDays', 'absent',
 ]);
+
+/** An observed request rendered as an endpoint getter. */
+interface RenderedEndpoint {
+  name: string;
+  request: ObservedRequest;
+  /** Host of the request's origin when it is not the application's own; the getter never holds an absolute URL. */
+  host?: string;
+}
+
+/** A verified sign-out or failed sign-in rendered as a method that performs its actions. */
+interface RenderedAuthMethod {
+  name: string;
+  state: string;
+  reachedState: string;
+  actions: Array<{ member?: string; op: string; literal?: string }>;
+  description: string;
+}
 
 interface AssignedElement {
   memberName: string;
@@ -129,6 +173,8 @@ interface PomParts {
   signIn?: RenderedSignIn;
   flows: RenderedFlow[];
   elements: AssignedElement[];
+  endpoints: RenderedEndpoint[];
+  authMethods: RenderedAuthMethod[];
 }
 
 /**
@@ -333,6 +379,112 @@ function flowParams(flow: RenderedFlow): string[] {
   return flow.actions.filter((action) => action.param).map((action) => action.param as string);
 }
 
+/** Host of an observed request's origin, or undefined for the application's own origin (and for an unparsable one). */
+function hostOf(origin: string, autOrigin?: string): string | undefined {
+  try {
+    const host = new URL(origin).host;
+    return autOrigin && new URL(autOrigin).host.toLowerCase() === host.toLowerCase() ? undefined : host;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * One getter per request discovery observed: the LLM picks an endpoint by what triggered it (`triggeredBy`) and its
+ * path, never by writing a URL. Rendered without the origin: a host name only, when the request left the application.
+ */
+function resolveEndpoints(map: PageMap, taken: Set<string>, autOrigin?: string): RenderedEndpoint[] {
+  return (map.network ?? []).filter((request) => request.name && request.pathPattern).map((request) => {
+    const name = uniqueName(request.name, new Set([...taken, ...RESERVED_MEMBERS]));
+    taken.add(name);
+    return { name, request, host: hostOf(request.origin, autOrigin) };
+  });
+}
+
+function describeTrigger(request: ObservedRequest): string {
+  const { triggeredBy } = request;
+  return `${triggeredBy.op}${triggeredBy.element ? ` ${triggeredBy.element}` : ''} in state "${triggeredBy.state}"`;
+}
+
+function describeEndpoint(endpoint: RenderedEndpoint): string {
+  const { request } = endpoint;
+  return `${request.method} ${request.pathPattern}${endpoint.host ? ` on ${endpoint.host}` : ''}: sent ${request.count} time(s) by ${describeTrigger(request)}`
+    + `${request.bodyKeys?.length ? `; JSON body keys ${request.bodyKeys.join(', ')}` : ''}. Pass it to recordRequests() before the action that sends it.`;
+}
+
+function renderEndpoint(endpoint: RenderedEndpoint): string[] {
+  const { request } = endpoint;
+  const fields = [`method: ${JSON.stringify(request.method)}`, `pathPattern: ${JSON.stringify(request.pathPattern)}`, ...(endpoint.host ? [`host: ${JSON.stringify(endpoint.host)}`] : [])];
+  return ['', `  /** ${describeEndpoint(endpoint).replace(/\*\//g, '* /')} */`, `  get ${endpoint.name}(): Endpoint {`, `    return { ${fields.join(', ')} };`, '  }'];
+}
+
+/**
+ * Resolves the actions of a verified sign-out or failed sign-in to page-object members; undefined when any element is
+ * no longer verified or a value is not in the fixture (the method would not perform what was verified). Each action's
+ * element is looked up in the state the action ran in (a sign-out opens a menu, then a dialog: three states), falling
+ * back to the record's starting state for an action that names none.
+ */
+function resolveAuthActions(
+  record: { state: string; actions: FlowAction[] },
+  map: PageMap,
+  memberBySignature: Map<string, string>,
+  values: Record<string, string>,
+): RenderedAuthMethod['actions'] | undefined {
+  const stateNamed = (name: string) => map.states.find((candidate) => candidate.name === name);
+  const actions = record.actions.map((action) => {
+    const state = stateNamed(action.state || record.state);
+    const element = action.element ? state?.elements.find((candidate) => candidate.name === action.element) : undefined;
+    const member = element ? memberBySignature.get(locatorSignature(element)) : undefined;
+    return { op: action.op, member, literal: action.param ? values[action.param] : undefined };
+  });
+  const unresolved = actions.some((action, idx) => (record.actions[idx].element && !action.member) || (record.actions[idx].param && action.literal === undefined));
+  return unresolved ? undefined : actions;
+}
+
+/** The two values the failed sign-in typed, by the parameter names its actions use. */
+function failedSignInValues(map: PageMap, fixtureValues: Record<string, unknown>): Record<string, string> {
+  const record = map.auth?.probe?.failedSignIn;
+  if (!record) return {};
+  const keys = [record.identifierFixtureKey, record.passwordFixtureKey];
+  const params = record.actions.filter((action) => action.param).map((action) => action.param as string);
+  const values: Record<string, string> = {};
+  params.forEach((param, idx) => {
+    const value = fixtureValues[keys[idx]];
+    if (typeof value === 'string') values[param] = value;
+  });
+  return values;
+}
+
+function resolveAuthMethods(map: PageMap, elements: AssignedElement[], options: PomOptions, taken: Set<string>): RenderedAuthMethod[] {
+  const memberBySignature = new Map(elements.map((a) => [locatorSignature(a.element), a.memberName]));
+  const rendered: RenderedAuthMethod[] = [];
+  const add = (base: string, record: { state: string; actions: FlowAction[]; reachedState: string } | undefined, values: Record<string, string>, description: string) => {
+    const actions = record ? resolveAuthActions(record, map, memberBySignature, values) : undefined;
+    if (!record || !actions) return;
+    const name = uniqueName(base, new Set([...taken, ...RESERVED_MEMBERS]));
+    taken.add(name);
+    rendered.push({ name, state: record.state, reachedState: record.reachedState, actions, description });
+  };
+  const failed = map.auth?.probe?.failedSignIn;
+  add(FAIL_SIGN_IN_METHOD, failed, failedSignInValues(map, options.fixtureValues || {}),
+    `Performs the sign-in discovery verified with values that match no account, from the "${failed?.state}" state, and lands on the `
+    + `"${failed?.reachedState}" state (the error is showing). Performs actions only and asserts nothing. Use it for a precondition that says a sign-in has failed.`);
+  const signOut = map.auth?.signOut;
+  add(SIGN_OUT_METHOD, signOut, {},
+    `Performs the sign-out discovery verified from the "${signOut?.state}" state and lands on the "${signOut?.reachedState}" state. `
+    + 'Performs actions only and asserts nothing. Use it for a precondition that says the user has logged out.');
+  return rendered;
+}
+
+function authActionLine(action: RenderedAuthMethod['actions'][number]): string {
+  const target = action.member ? `this.${action.member}` : 'this.page';
+  return `    await ${target}.${action.op}(${action.literal !== undefined ? JSON.stringify(action.literal) : ''});`;
+}
+
+function renderAuthMethod(method: RenderedAuthMethod): string[] {
+  return ['', '  /**', `   * ${method.description.replace(/\*\//g, '* /')}`, '   */', `  async ${method.name}(): Promise<void> {`, ...method.actions.map(authActionLine), '  }'];
+}
+
 function describeFlow(flow: RenderedFlow): string {
   const steps = flow.actions.map((action) => (action.member ? `${action.op} ${action.member}` : action.op)).join(', ');
   return `Verified action sequence in state "${flow.flow.state}": ${steps}. Performs actions only and asserts nothing `
@@ -353,17 +505,29 @@ function buildContract(map: PageMap, className: string, parts: PomParts): PageCo
     const states = statesBySignature.get(locatorSignature(element)) || [];
     return states.length > 1 ? { states } : {};
   };
+  const auth: ContractAuth | undefined = parts.signIn ? {
+    ...(parts.signIn.landmark ? { signedInMember: parts.signIn.landmark } : {}), signedOutMember: parts.signIn.submit,
+  } : undefined;
   return {
     fixture: PAGE_FIXTURE,
     pageObject: className,
     states: map.states.map((state) => ({ name: state.name, urlPath: state.urlPath, ...(state.overlay ? { overlay: overlayLabel(state.overlay) } : {}) })),
+    ...(auth ? { auth } : {}),
     members: [
       ...parts.methods.map((m) => ({
         name: m.name, kind: MEMBER_KIND.METHOD, state: m.state.name, description: describeOpen(m),
       })),
       ...(parts.signIn ? [{
         name: parts.signIn.name, kind: MEMBER_KIND.METHOD, state: parts.signIn.signedInState.name, description: describeSignIn(parts.signIn),
+        ...(parts.signIn.landmark ? { landmark: parts.signIn.landmark } : {}),
       }] : []),
+      ...parts.authMethods.map((m) => ({
+        name: m.name, kind: MEMBER_KIND.METHOD, state: m.state, description: m.description, reachedState: m.reachedState,
+      })),
+      ...parts.endpoints.map((e) => ({
+        name: e.name, kind: MEMBER_KIND.ENDPOINT, state: e.request.triggeredBy.state, description: describeEndpoint(e),
+        method: e.request.method, pathPattern: e.request.pathPattern, triggeredBy: describeTrigger(e.request),
+      })),
       ...parts.flows.map((f) => ({
         name: f.name,
         kind: MEMBER_KIND.FLOW,
@@ -457,11 +621,12 @@ function readsEnvironment(parts: PomParts): boolean {
 }
 
 function renderPomCode(map: PageMap, options: PomOptions, parts: PomParts): string {
+  const baseImports = ['BasePage', ...(parts.endpoints.length > 0 ? ['Endpoint'] : [])];
   return [
     `// ${GENERATED_MARKER} project=${options.projectSlug} feature=${map.featureId} source=page-map`,
     '// Rendered from the verified page map by ARIA Agent 05. Do not edit by hand; regenerate instead.',
     "import { Page, Locator } from '@playwright/test';",
-    `import { BasePage } from '${options.basePageImport}';`,
+    `import { ${baseImports.join(', ')} } from '${options.basePageImport}';`,
     ...(readsEnvironment(parts) ? [`import { ${POM_ENV_FUNCTION} } from '${options.envHelperImport}';`] : []),
     '',
     '/**',
@@ -473,7 +638,9 @@ function renderPomCode(map: PageMap, options: PomOptions, parts: PomParts): stri
     '  }',
     ...parts.methods.flatMap(renderOpenMethod),
     ...(parts.signIn ? renderSignInMethod(parts.signIn) : []),
+    ...parts.authMethods.flatMap(renderAuthMethod),
     ...parts.flows.flatMap(renderFlowMethod),
+    ...parts.endpoints.flatMap(renderEndpoint),
     ...parts.elements.flatMap((a) => [
       '', `  /** ${describeElement(a.element, a.state)} */`, `  get ${a.memberName}(): Locator {`,
       `    return ${locatorExpression(a.element)};`, '  }',
@@ -506,8 +673,14 @@ export function renderPom(map: PageMap, options: PomOptions): PomRenderResult {
   const viaSignIn = signIn ? openViaSignIn(signIn, methods, taken) : undefined;
   const visits = visitMethods(map, taken);
   const navigationByState = new Map([...methods, ...visits].map((method) => [method.state.name, method.name]));
+  const authMethods = resolveAuthMethods(map, elements, options, taken);
   const parts: PomParts = {
-    methods: [...methods, ...(viaSignIn ? [viaSignIn] : []), ...visits], signIn, elements, flows: resolveFlows(map, elements, navigationByState, taken),
+    methods: [...methods, ...(viaSignIn ? [viaSignIn] : []), ...visits],
+    signIn,
+    elements,
+    authMethods,
+    flows: resolveFlows(map, elements, navigationByState, taken),
+    endpoints: resolveEndpoints(map, taken, options.autOrigin),
   };
   return {
     contract: buildContract(map, options.className, parts),

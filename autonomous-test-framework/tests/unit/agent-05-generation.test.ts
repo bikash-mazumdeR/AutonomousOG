@@ -139,6 +139,17 @@ describe('generation payload', () => {
     }, [tc]);
     expect(payload.testCases[0].applicableFlows).toEqual([{ member: 'startClickSubmitButtonFlow', coversSteps: [2], calls: [{ codeInput: 'data.validCode' }] }]);
     expect(payload.testCases[0].verifiedStates).toEqual({ 2: { state: 'dashboard', urlPath: '/dashboard.html' } });
+    expect(payload.testCases[0].notes).toBeUndefined();
+  });
+
+  it('passes what a human told the stage about each test case as its notes, trimmed and without repeats', () => {
+    const request = {
+      mode: 'UI' as const, featureId: 'F-01', testCases: [tc], systemPrompt: 'contract', priorReviewFindings: [], maxRetries: 0, concurrency: 1, renderHarness: () => '',
+    };
+    const notes = ['The dialog button says "Log out".', ' Answer to LOCATOR_NOT_FOUND (step 2): the dialog is an alertdialog ', 'The dialog button says "Log out".', ''];
+    const payload: any = buildGenerationPayload({ ...request, notesByTcKey: new Map([['TC-001', notes]]) }, [tc]);
+    expect(payload.testCases[0].notes).toEqual(['The dialog button says "Log out".', 'Answer to LOCATOR_NOT_FOUND (step 2): the dialog is an alertdialog']);
+    expect(buildGenerationPayload({ ...request, notesByTcKey: new Map([['TC-001', []]]) }, [tc]).testCases).toEqual([expect.objectContaining({ notes: undefined })]);
   });
 });
 

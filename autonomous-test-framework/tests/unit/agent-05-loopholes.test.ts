@@ -85,9 +85,9 @@ const validate = (gen: GeneratedTest) => validateGeneratedTest(gen, {
 
 const errorsOf = (gen: GeneratedTest) => validate(gen).join('\n');
 
-/** Validates with the storage keys an AUT profile declares. */
+/** Validates with the storage keys an AUT profile declares, for a test case that carries the STORAGE_READ capability. */
 const validateStored = (gen: GeneratedTest, storageKeys: string[]) => validateGeneratedTest(gen, {
-  mode: 'UI', tc, contract, harness: '', storageKeys,
+  mode: 'UI', tc, contract, harness: '', storageKeys, capabilities: ['UI_DOM', 'STORAGE_READ', 'CSS_STYLE'],
 });
 
 describe('Agent 05 validator — faithful bodies still pass', () => {

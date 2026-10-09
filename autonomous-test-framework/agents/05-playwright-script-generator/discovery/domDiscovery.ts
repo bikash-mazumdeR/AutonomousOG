@@ -7,17 +7,22 @@
  */
 
 import {
-  chromium, selectors, Browser, BrowserContext, Page, Locator,
+  chromium, errors as playwrightErrors, selectors, Browser, BrowserContext, Page, Locator,
 } from '@playwright/test';
 import * as path from 'path';
 import {
   ACCOUNT_IDENTIFIER_MEMBER, CONTAINER_ROLES, CONTENT_NAMED_ROLES, DISCOVERY_MARK_ATTRIBUTE, DISCOVERY_SETTINGS, DYNAMIC_ID_HEURISTICS,
-  LIVE_REGION_ROLES, OVERLAY_ROLES, UPLOAD_OPERATION,
+  ELEMENT_OP, LIVE_REGION_ROLES, OVERLAY_ROLES, PAGE_OP, UPLOAD_OPERATION,
 } from '../constants';
-import { ExtraLocator } from '../../../core/aut/AutProfile';
+import { AuthStrategy, ExtraLocator } from '../../../core/aut/AutProfile';
+import { KnownSecret, secretsIn } from '../../../core/aut/knownSecrets';
 import {
-  LocatorStrategy, PageElement, PageState, StateOverlay, stateKey, stateNameFor, toCamel, uniqueName, locatorSignature,
+  ActionVia, AuthPhase, LocatorStrategy, ObservedRequest, ObservedStorageKey, PageElement, PageState, StateOverlay, StateVariant,
+  authPhaseOf, stateKey, stateNameFor, toCamel, uniqueName, locatorSignature,
 } from './pageMap';
+import {
+  ActionContext, OBSERVED_ATTRIBUTES, STORAGE_SNAPSHOT_SCRIPT, StorageEntry, observeRequest, observeStorage, storageDiff,
+} from './observers';
 
 /** Element facts collected in the browser. */
 export interface RawElement {
@@ -64,7 +69,61 @@ export interface DiscoveryOptions {
   headless?: boolean;
   /** Profile-declared locators for elements discovery cannot identify by itself. */
   extraLocators?: ExtraLocator[];
+  /** How the application authenticates (AUT profile); with 'none', states carry no auth phase. */
+  authStrategy?: AuthStrategy;
+  /** Secret values no observed attribute may hold. */
+  secrets?: KnownSecret[];
 }
+
+/** What the page map says about sessions, so a capture can tell which auth phase it is in. */
+export interface AuthModel {
+  /** Locator signatures of elements only a signed-in page shows (see authLandmarks). */
+  landmarks: ReadonlySet<string>;
+  /** Path of the sign-in entry page: the signed-out state there is the login state. */
+  loginEntryPath?: string;
+}
+
+/** Options of one capture. */
+export interface CaptureOptions {
+  /** The phase the caller knows the browser is in (a sign-in just succeeded), used when the page itself does not say. */
+  authPhase?: AuthPhase;
+  /** Record the allow-listed DOM attributes of every element (entry pages and the auth probe; costs one call per element). */
+  observeAttributes?: boolean;
+}
+
+/** What performing an element action established. */
+export interface PerformResult {
+  via: ActionVia;
+  /** The visible label discovery clicked in place of a control it could not reach; belongs to the state as `<name>Text`. */
+  surrogate?: PageElement;
+}
+
+/** What performing a page action established. */
+export interface PageActionResult {
+  /** After a Tab press: the verified element that holds focus now, when one of the given elements does. */
+  focused?: string;
+}
+
+/** Keys after which the focused element is looked up. */
+const FOCUS_KEYS: ReadonlySet<string> = new Set(['Tab', 'Shift+Tab']);
+
+/** The key the keyboard fallback toggles a checkbox or radio with. */
+const TOGGLE_KEY = 'Space';
+
+/** Roles and input types the keyboard / label / force fallback chain applies to. */
+const TOGGLE_ROLES: ReadonlySet<string> = new Set(['checkbox', 'radio', 'switch']);
+
+/** Playwright's message when another element covers the one to click. */
+const INTERCEPTED_CLICK = /intercepts pointer events/i;
+
+/** Viewport literal: "<width>x<height>". */
+const VIEWPORT_LITERAL = /^(\d+)x(\d+)$/;
+
+/** Suffix of a label surrogate's member name. */
+const SURROGATE_SUFFIX = 'Text';
+
+/** HTTP status the application answers with when it is rate limiting (too many sign-in attempts). */
+const RATE_LIMITED_STATUS = 429;
 
 /** A candidate locator. */
 export interface Candidate {
@@ -470,6 +529,15 @@ async function inventoryStaticText(page: Page, testIdAttribute?: string, liveOnl
     const results: any[] = [];
     for (const { el: container, live, page: inPage } of containers) {
       let kept = 0;
+      // A live region that is itself the message (no child elements) holds its text directly.
+      if (live && container.children.length === 0 && !taken.has(container)) {
+        const own = clean(container.innerText);
+        if (own && own.length <= maxText) {
+          taken.add(container);
+          results.push({ mark: -1, tag: container.tagName.toLowerCase(), text: own, staticText: true, live: true });
+        }
+        continue;
+      }
       for (const el of Array.from(container.querySelectorAll('*')) as any[]) {
         if (inPage && kept >= budget) break;
         if (taken.has(el) || el.closest('svg') || !seen(el)) continue;
@@ -558,6 +626,82 @@ export async function collectStatusMessages(page: Page, testIdAttribute?: string
   return (await inventoryStaticText(page, testIdAttribute, true)).map(({ mark, ...raw }) => raw);
 }
 
+/**
+ * The transient variant the collected elements show: an alert is visible (a sign-in failure banner, a validation
+ * summary). Status toasts do not make a variant: they come and go with any action.
+ * @param {RawElement[]} raws
+ * @returns {StateVariant | undefined}
+ */
+export function variantOf(raws: RawElement[]): StateVariant | undefined {
+  return raws.some((raw) => raw.role === 'alert' && !raw.ariaHidden && !raw.staticText) ? { alert: true } : undefined;
+}
+
+/** Whether an element is a checkbox, radio or switch, which the fallback chain applies to. */
+function isToggle(element: PageElement): boolean {
+  return TOGGLE_ROLES.has(element.role || '') || TOGGLE_ROLES.has(element.inputType || '');
+}
+
+/** Whether the control shows the state the operation asked for (a click only needs the control to be readable). */
+async function toggleSatisfied(locator: Locator, op: string): Promise<boolean> {
+  const checked = await locator.isChecked().catch(() => undefined);
+  if (checked === undefined) return false;
+  if (op === ELEMENT_OP.CHECK) return checked;
+  if (op === ELEMENT_OP.UNCHECK) return !checked;
+  return true;
+}
+
+/**
+ * Width and height of a viewport literal.
+ * @param {string | undefined} value - "<width>x<height>"
+ * @returns {{ width: number, height: number }}
+ */
+export function parseViewport(value: string | undefined): { width: number; height: number } {
+  const match = VIEWPORT_LITERAL.exec(String(value || ''));
+  if (!match) throw new Error(`Page operation "${PAGE_OP.SET_VIEWPORT}" requires a value of the form <width>x<height>`);
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
+/**
+ * The forced form of a click, check or uncheck (discovery only): Playwright's forced action first, and when the
+ * control cannot even be hit at its own coordinates (clipped to nothing), a DOM-level click on the element itself.
+ */
+async function performForced(locator: Locator, op: string): Promise<void> {
+  try {
+    if (op === ELEMENT_OP.CHECK) await locator.check({ force: true });
+    else if (op === ELEMENT_OP.UNCHECK) await locator.uncheck({ force: true });
+    else await locator.click({ force: true });
+  } catch {
+    await locator.evaluate((el: any, wanted: string) => {
+      const toggle = wanted === 'check' ? !el.checked : wanted === 'uncheck' ? el.checked : true;
+      if (toggle) el.click();
+    }, op);
+    if ((op === ELEMENT_OP.CHECK && !(await locator.isChecked())) || (op === ELEMENT_OP.UNCHECK && (await locator.isChecked()))) {
+      throw new Error(`Forced ${op} did not change the control's state`);
+    }
+  }
+}
+
+/** Performs an element operation directly; `force` is the last resort of the fallback chain (discovery only). */
+async function performDirect(locator: Locator, op: string, value: string | undefined, force = false): Promise<void> {
+  if (force) return performForced(locator, op);
+  const options = {};
+  switch (op) {
+    case ELEMENT_OP.FILL: await locator.fill(value as string); break;
+    case ELEMENT_OP.CLEAR: await locator.clear(); break;
+    case ELEMENT_OP.CLICK: await locator.click(options); break;
+    case ELEMENT_OP.DBLCLICK: await locator.dblclick(); break;
+    case ELEMENT_OP.HOVER: await locator.hover(); break;
+    case ELEMENT_OP.FOCUS: await locator.focus(); break;
+    case ELEMENT_OP.CHECK: await locator.check(options); break;
+    case ELEMENT_OP.UNCHECK: await locator.uncheck(options); break;
+    case ELEMENT_OP.SELECT_OPTION: await locator.selectOption(value as string); break;
+    case ELEMENT_OP.PRESS: await locator.press(value as string); break;
+    // A relative path is resolved from the directory the tests run from, as the generated test resolves it
+    case UPLOAD_OPERATION: await locator.setInputFiles(path.resolve(value as string)); break;
+    default: throw new Error(`Unsupported discovery operation "${op}"`);
+  }
+}
+
 /** A live browser session used for discovery. */
 export class DiscoverySession {
   private _context: BrowserContext;
@@ -572,11 +716,65 @@ export class DiscoverySession {
   private _boundTexts: string[] = [];
   /** Status messages verified while the last action settled, for the state captured next. */
   private _statusMessages: PageElement[] = [];
+  /** What the page map says about sessions; empty landmarks until a sign-in was recorded. */
+  private _authModel: AuthModel = { landmarks: new Set() };
+  /** Auth phase of the last page-level (non-overlay) capture; an overlay belongs to the page under it. */
+  private _pagePhase?: AuthPhase;
+  /** Name of the state the browser is in, for the record of what an action triggered. */
+  private _stateName = '';
+  private _actionContext: ActionContext = { state: '', op: 'none' };
+  private readonly _observedRequests = new Map<string, ObservedRequest>();
+  private readonly _observedStorage = new Map<string, ObservedStorageKey>();
+  private _rateLimited = false;
+  /** Live-region texts the last capture found (a toast, an alert), for the trace's verified texts. */
+  private _liveTexts: string[] = [];
+  /** Pages behind the current one when a new tab was opened. */
+  private _pages: Page[] = [];
 
   private constructor(private readonly _options: DiscoveryOptions, private readonly _browser: Browser, context: BrowserContext, page: Page) {
     this._context = context;
     this.page = page;
     this._trackRequests(page);
+  }
+
+  /**
+   * Tells discovery what the page map knows about sessions, so each capture can tell its auth phase.
+   * @param {AuthModel} model
+   */
+  setAuthModel(model: AuthModel): void {
+    this._authModel = model;
+  }
+
+  /**
+   * Tells discovery which state the browser is in now, so what an action triggers is recorded against it.
+   * @param {string} name
+   */
+  setStateName(name: string): void {
+    this._stateName = name;
+  }
+
+  /** Live-region texts the last capture found, consumed once. */
+  takeLiveTexts(): string[] {
+    const texts = this._liveTexts;
+    this._liveTexts = [];
+    return texts;
+  }
+
+  /** Requests the application sent during this session, by shape. */
+  observedRequests(): ObservedRequest[] {
+    return [...this._observedRequests.values()];
+  }
+
+  /** Storage keys the application wrote during this session. */
+  observedStorage(): ObservedStorageKey[] {
+    return [...this._observedStorage.values()];
+  }
+
+  /** Whether the application answered a request with 429 since the flag was last taken. */
+  takeRateLimited(): boolean {
+    const flagged = this._rateLimited;
+    this._rateLimited = false;
+    return flagged;
   }
 
   /**
@@ -626,6 +824,9 @@ export class DiscoverySession {
     this._context = context;
     this.page = page;
     this._statusMessages = [];
+    this._liveTexts = [];
+    this._pages = [];
+    this._pagePhase = undefined;
     this._trackRequests(page);
   }
 
@@ -697,13 +898,20 @@ export class DiscoverySession {
     }
   }
 
-  /** Counts requests the current page has started but not finished. */
+  /**
+   * Counts requests the current page has started but not finished, and records the shape of each application call
+   * (read-only observation: nothing is intercepted or answered).
+   */
   private _trackRequests(page: Page): void {
     this._inFlight = 0;
     const settled = () => { this._inFlight = Math.max(0, this._inFlight - 1); };
-    page.on('request', () => { this._inFlight += 1; });
+    page.on('request', (request) => {
+      this._inFlight += 1;
+      observeRequest(this._observedRequests, request, this._actionContext);
+    });
     page.on('requestfinished', settled);
     page.on('requestfailed', settled);
+    page.on('response', (response) => { if (response.status() === RATE_LIMITED_STATUS) this._rateLimited = true; });
   }
 
   /** Resolves once the DOM has stopped mutating for a quiet window (bounded). */
@@ -738,30 +946,69 @@ export class DiscoverySession {
    * @param {boolean} [reloadVerify] - Re-verify locators after a reload (entry states only)
    * @returns {Promise<PageState>}
    */
-  async captureState(knownStates: ReadonlyArray<PageState>, entryPath?: string, reloadVerify = false): Promise<PageState> {
+  async captureState(knownStates: ReadonlyArray<PageState>, entryPath?: string, reloadVerify = false, options: CaptureOptions = {}): Promise<PageState> {
     const urlPath = this.currentPath();
     const raws = this._withoutAccountIdentifier(await collectRawElements(this.page, this._options.testIdAttribute));
     const overlay = detectOverlay(raws);
+    const variant = variantOf(raws);
+    this._liveTexts = [...this._statusMessages.map((element) => element.args[0]), ...raws.filter((raw) => raw.live && raw.text).map((raw) => raw.text as string)];
     let elements = await this._verifyElements(raws, overlay !== undefined);
     elements = [...elements, ...this._takeStatusMessages(elements)];
     elements = [...elements, ...await this._verifyExtraLocators(elements)];
     elements = [...elements, ...await this._verifyAccountIdentifier(elements)];
     elements = [...elements, ...await this._verifyBoundTexts(elements, overlay !== undefined)];
-    if (reloadVerify) {
-      await this.page.reload({ waitUntil: 'commit' });
-      await this._waitForInteractiveDom();
-      await this.settle();
-      const stable: PageElement[] = [];
-      for (const element of elements) {
-        if (await this._isUnique(element)) stable.push(element);
-      }
-      elements = stable;
-    }
-    const key = stateKey({ urlPath, overlay });
+    if (reloadVerify) elements = await this._reloadVerified(elements);
+    if (options.observeAttributes) await this._observeAttributes(elements);
+    const authPhase = this._phaseOf(elements, overlay, options.authPhase);
+    const identity = { urlPath, overlay, authPhase, variant };
+    const key = stateKey(identity);
     const taken = new Set(knownStates.filter((state) => stateKey(state) !== key).map((state) => state.name));
+    const name = stateNameFor(urlPath, overlay, taken, { authPhase, variant, loginEntryPath: this._authModel.loginEntryPath });
     return {
-      name: stateNameFor(urlPath, overlay, taken), urlPath, entryPath, ...(overlay ? { overlay } : {}), elements,
+      name, urlPath, entryPath, ...(overlay ? { overlay } : {}), ...(authPhase ? { authPhase } : {}), ...(variant ? { variant } : {}), elements,
     };
+  }
+
+  /** The elements whose locator is still unique after a reload (entry states only). */
+  private async _reloadVerified(elements: PageElement[]): Promise<PageElement[]> {
+    await this.page.reload({ waitUntil: 'commit' });
+    await this._waitForInteractiveDom();
+    await this.settle();
+    const stable: PageElement[] = [];
+    for (const element of elements) {
+      // eslint-disable-next-line no-await-in-loop -- each locator is verified against the live page in turn
+      if (await this._isUnique(element)) stable.push(element);
+    }
+    return stable;
+  }
+
+  /**
+   * The auth phase of a capture: what its elements say (a sign-in form, a signed-in landmark), else what the caller
+   * knows. An overlay belongs to the page under it and takes that page's phase. Nothing with auth strategy 'none'.
+   */
+  private _phaseOf(elements: PageElement[], overlay: StateOverlay | undefined, hint?: AuthPhase): AuthPhase | undefined {
+    if (this._options.authStrategy === 'none') return undefined;
+    const own = authPhaseOf(elements, this._authModel.landmarks);
+    if (overlay) return own ?? this._pagePhase;
+    this._pagePhase = own ?? hint;
+    return this._pagePhase;
+  }
+
+  /** Records the allow-listed DOM attributes of each element; a value holding a secret is left out. */
+  private async _observeAttributes(elements: PageElement[]): Promise<void> {
+    const secrets = this._options.secrets || [];
+    for (const element of elements) {
+      // eslint-disable-next-line no-await-in-loop -- one element at a time against the live page
+      const attributes = await toLocator(this.page, element).evaluate(
+        (el: any, names: string[]) => Object.fromEntries(names.map((name) => [name, el.getAttribute(name)]).filter(([, value]) => value !== null)),
+        [...OBSERVED_ATTRIBUTES],
+        { timeout: DISCOVERY_SETTINGS.ARIA_SNAPSHOT_TIMEOUT_MS },
+      ).catch(() => ({} as Record<string, string>));
+      const safe: Record<string, string> = Object.fromEntries(Object.entries(attributes)
+        .map(([name, value]) => [name, String(value)] as [string, string])
+        .filter(([, value]) => secretsIn(value, secrets).length === 0));
+      if (Object.keys(safe).length > 0) element.observed = { attributes: safe };
+    }
   }
 
   /**
@@ -931,41 +1178,162 @@ export class DiscoverySession {
   }
 
   /**
-   * Performs an action on a verified element.
+   * Performs an action on a verified element. When the direct way times out on a checkbox or radio — the input is
+   * visually hidden behind a styled control — the action is tried through the keyboard, then through the control's
+   * visible label, then by force; the result says which way worked. A forced action is for discovery only: a
+   * generated test cannot repeat it, so the caller reports the test case.
    * @param {PageElement} element
    * @param {string} op
    * @param {string} [value]
+   * @returns {Promise<PerformResult>}
    */
-  async perform(element: PageElement, op: string, value?: string): Promise<void> {
+  async perform(element: PageElement, op: string, value?: string): Promise<PerformResult> {
     const locator = toLocator(this.page, element);
-    const needsValue = ['fill', 'selectOption', 'press', UPLOAD_OPERATION].includes(op);
-    if (needsValue && value === undefined) throw new Error(`Operation "${op}" on ${element.name} requires a value`);
-    if (op === 'fill') await locator.fill(value as string);
-    else if (op === 'click') await locator.click();
-    else if (op === 'dblclick') await locator.dblclick();
-    else if (op === 'hover') await locator.hover();
-    else if (op === 'check') await locator.check();
-    else if (op === 'uncheck') await locator.uncheck();
-    else if (op === 'selectOption') await locator.selectOption(value as string);
-    else if (op === 'press') await locator.press(value as string);
-    // A relative path is resolved from the directory the tests run from, as the generated test resolves it
-    else if (op === UPLOAD_OPERATION) await locator.setInputFiles(path.resolve(value as string));
-    else throw new Error(`Unsupported discovery operation "${op}"`);
+    const needsValue: string[] = [ELEMENT_OP.FILL, ELEMENT_OP.SELECT_OPTION, ELEMENT_OP.PRESS, UPLOAD_OPERATION];
+    if (needsValue.includes(op) && value === undefined) throw new Error(`Operation "${op}" on ${element.name} requires a value`);
+    this._actionContext = { state: this._stateName, element: element.name, op };
+    const before = await this._storageSnapshot();
+    let result: PerformResult = { via: 'direct' };
+    try {
+      await performDirect(locator, op, value);
+    } catch (err) {
+      result = await this._performFallback(err, locator, element, op);
+    }
     await this._settleWatchingStatus();
+    await this._recordStorageWrites(before);
+    return result;
+  }
+
+  /** The fallback chain for an action the direct way could not perform; rethrows what no fallback covers. */
+  private async _performFallback(err: unknown, locator: Locator, element: PageElement, op: string): Promise<PerformResult> {
+    const timedOut = err instanceof playwrightErrors.TimeoutError;
+    const message = String((err as any)?.message ?? err);
+    if (timedOut && isToggle(element) && [ELEMENT_OP.CHECK, ELEMENT_OP.UNCHECK, ELEMENT_OP.CLICK].includes(op as any)) {
+      if (await this._toggleByKeyboard(locator, op)) return { via: 'keyboard' };
+      const surrogate = await this._toggleByLabel(locator, element, op);
+      if (surrogate) return { via: 'label', surrogate };
+      await performDirect(locator, op, undefined, true);
+      return { via: 'force' };
+    }
+    if (op === ELEMENT_OP.CLICK && INTERCEPTED_CLICK.test(message)) {
+      await locator.scrollIntoViewIfNeeded().catch(() => undefined);
+      try {
+        await locator.click();
+        return { via: 'direct' };
+      } catch {
+        await locator.click({ force: true });
+        return { via: 'force' };
+      }
+    }
+    throw err;
+  }
+
+  /** Focuses the control and presses Space; true when the control then shows the state the operation asked for. */
+  private async _toggleByKeyboard(locator: Locator, op: string): Promise<boolean> {
+    try {
+      await locator.focus();
+      await this.page.keyboard.press(TOGGLE_KEY);
+    } catch {
+      return false;
+    }
+    return toggleSatisfied(locator, op);
+  }
+
+  /** Clicks the control's associated label when its text addresses exactly one element; returns that label as a surrogate. */
+  private async _toggleByLabel(locator: Locator, element: PageElement, op: string): Promise<PageElement | undefined> {
+    const text = await locator.evaluate((el: any) => String(el.labels?.[0]?.innerText || '').replace(/\s+/g, ' ').trim()).catch(() => '');
+    if (!text) return undefined;
+    const candidate: Candidate = { strategy: 'text', args: [text] };
+    if (!(await this._isUnique(candidate))) return undefined;
+    try {
+      await toLocator(this.page, candidate).click();
+    } catch {
+      return undefined;
+    }
+    if (!(await toggleSatisfied(locator, op))) return undefined;
+    return {
+      name: `${element.name}${SURROGATE_SUFFIX}`, strategy: 'text', args: [text], tag: 'label', description: `visible label of ${element.name}; clicking it toggles the control`,
+    };
   }
 
   /**
-   * Performs a page-level navigation operation.
-   * @param {string} op - reload | goBack | goForward
+   * Performs a page-level operation: a navigation, a key press, a viewport change, or opening / closing a tab.
+   * @param {string} op - A PAGE_OP value
+   * @param {string} [value] - The key name (pressKey) or "<width>x<height>" (setViewport)
+   * @param {ReadonlyArray<PageElement>} [elements] - Verified elements of the current state, scanned for focus after a Tab press
+   * @returns {Promise<PageActionResult>}
    */
-  async performPage(op: string): Promise<void> {
+  async performPage(op: string, value?: string, elements: ReadonlyArray<PageElement> = []): Promise<PageActionResult> {
+    this._actionContext = { state: this._stateName, op };
+    if (op === PAGE_OP.PRESS_KEY) return this._pressKey(value, elements);
+    if (op === PAGE_OP.SET_VIEWPORT) {
+      await this.page.setViewportSize(parseViewport(value));
+      await this.settle();
+      return {};
+    }
+    if (op === PAGE_OP.OPEN_NEW_TAB) return this._openNewTab();
+    if (op === PAGE_OP.CLOSE_TAB) return this._closeTab();
     // 'commit' for the same reason as goto(): the lifecycle events are gated on a blocking script.
-    if (op === 'reload') await this.page.reload({ waitUntil: 'commit' });
-    else if (op === 'goBack') await this.page.goBack({ waitUntil: 'commit' });
-    else if (op === 'goForward') await this.page.goForward({ waitUntil: 'commit' });
-    if (['reload', 'goBack', 'goForward'].includes(op)) await this._waitForInteractiveDom();
+    if (op === PAGE_OP.RELOAD) await this.page.reload({ waitUntil: 'commit' });
+    else if (op === PAGE_OP.GO_BACK) await this.page.goBack({ waitUntil: 'commit' });
+    else if (op === PAGE_OP.GO_FORWARD) await this.page.goForward({ waitUntil: 'commit' });
     else throw new Error(`Unsupported page operation "${op}"`);
+    await this._waitForInteractiveDom();
     await this.settle();
+    return {};
+  }
+
+  private async _pressKey(key: string | undefined, elements: ReadonlyArray<PageElement>): Promise<PageActionResult> {
+    if (!key) throw new Error(`Page operation "${PAGE_OP.PRESS_KEY}" requires a key name`);
+    await this.page.keyboard.press(key);
+    await this._settleWatchingStatus();
+    if (!FOCUS_KEYS.has(key)) return {};
+    const focused = await this._focusedElement(elements);
+    return focused ? { focused } : {};
+  }
+
+  /** The verified element that holds focus, among the first MAX_FOCUS_SCAN given. */
+  private async _focusedElement(elements: ReadonlyArray<PageElement>): Promise<string | undefined> {
+    for (const element of elements.slice(0, DISCOVERY_SETTINGS.MAX_FOCUS_SCAN)) {
+      // eslint-disable-next-line no-await-in-loop -- one element at a time against the live page
+      const focused = await toLocator(this.page, element)
+        .evaluateAll((els: any[]) => els.length === 1 && els[0] === (globalThis as any).document.activeElement)
+        .catch(() => false);
+      if (focused) return element.name;
+    }
+    return undefined;
+  }
+
+  /** Opens a new tab in the same context and makes it the current page; the previous page is kept to return to. */
+  private async _openNewTab(): Promise<PageActionResult> {
+    const page = await this._context.newPage();
+    this._pages.push(this.page);
+    this.page = page;
+    this._statusMessages = [];
+    this._trackRequests(page);
+    return {};
+  }
+
+  /** Closes the current tab and returns to the one it was opened from. */
+  private async _closeTab(): Promise<PageActionResult> {
+    const previous = this._pages.pop();
+    if (!previous) throw new Error(`Page operation "${PAGE_OP.CLOSE_TAB}" needs a tab opened with "${PAGE_OP.OPEN_NEW_TAB}" first`);
+    await this.page.close().catch(() => undefined);
+    this.page = previous;
+    this._statusMessages = [];
+    await this.settle();
+    return {};
+  }
+
+  /** Storage keys, kinds and lengths as the page holds them now; empty when the page cannot be asked (mid-navigation). */
+  private async _storageSnapshot(): Promise<StorageEntry[]> {
+    return this.page.evaluate(`(${STORAGE_SNAPSHOT_SCRIPT})()`).then((entries) => (Array.isArray(entries) ? entries : [])).catch(() => []);
+  }
+
+  /** Records the storage keys the last action wrote, against that action. */
+  private async _recordStorageWrites(before: StorageEntry[]): Promise<void> {
+    const after = await this._storageSnapshot();
+    observeStorage(this._observedStorage, storageDiff(before, after), this._actionContext);
   }
 
   /** Closes the browser. */

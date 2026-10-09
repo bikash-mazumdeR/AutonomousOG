@@ -3,6 +3,9 @@
   "gapKindAccuracy": 0.8,
   "stepMemberRecall": 0.9,
   "mustCallRecall": 1,
+  "tagAccuracy": 0.9,
+  "divergenceRecall": 0.8,
+  "unassertedRecall": 0.8,
   "blocked": 0,
   "secretsLeaked": 0,
   "twinsDisagree": 0

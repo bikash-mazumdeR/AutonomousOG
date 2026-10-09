@@ -3,7 +3,9 @@ import { bindHost } from '../core/net/bindHost';
 import { spawn, ChildProcess } from 'child_process';
 import { stateManager } from '../core/state-manager/StateManager';
 import { registerPipelineRoutes } from './pipelineRoutes';
-import { onlyArgument, RUN_IN_PROGRESS, unapprovedOnlyKeys } from './agentServerKit';
+import {
+  onlyArgument, preflightGate, RUN_IN_PROGRESS, unapprovedOnlyKeys,
+} from './agentServerKit';
 import { registerPromptTraceRoutes } from './promptTraceRoutes';
 import { llmClient } from '../core/llm/LLMClient';
 import { memoryEngine } from '../core/project-memory/MemoryEngine';
@@ -84,6 +86,20 @@ function broadcastSSE(data: any) {
   }
 }
 
+/**
+ * The test cases whose answers made a scoped Agent 05 re-run pending (pipeline.agent05Rerun, written after Agent 03
+ * approval); empty when none is pending or the state cannot be read.
+ * @returns {Promise<string[]>}
+ */
+async function pendingRerunKeys(): Promise<string[]> {
+  try {
+    const rerun: any = await stateManager.getPipelineArtifact('agent05Rerun');
+    return Array.isArray(rerun?.keys) ? rerun.keys.map(String) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
 // ── GET /api/agent05/state ────────────────────────────────────────────────────
 app.get('/api/agent05/state', async (_req: Request, res: Response) => {
   try {
@@ -114,6 +130,8 @@ app.get('/api/agent05/state', async (_req: Request, res: Response) => {
       testData,
       playwrightScripts,
       diskFiles,
+      // Shown as a hint: a run started without "only" regenerates these test cases and reuses the others
+      pendingRerun: await pendingRerunKeys(),
       running: !!activeProcess
     });
   } catch (err: any) {
@@ -124,8 +142,9 @@ app.get('/api/agent05/state', async (_req: Request, res: Response) => {
 
 // ── POST /api/agent05/run ─────────────────────────────────────────────────────
 app.post('/api/agent05/run', async (req: Request, res: Response) => {
-  // { only: ["TC-004", "TC-023"] } regenerates those test cases and reuses the generated code of the others
-  const only = onlyArgument(req.body?.only);
+  // { only: ["TC-004", "TC-023"] } regenerates those test cases and reuses the generated code of the others. A request
+  // that passes no "only" at all takes the scoped re-run the answers made pending; "only": null regenerates everything.
+  let only = onlyArgument(req.body?.only);
   if (only.error) {
     res.status(400).json({ error: only.error });
     return;
@@ -147,9 +166,13 @@ app.post('/api/agent05/run', async (req: Request, res: Response) => {
   }
   projectName = projectName || 'ARIA Project';
 
+  // Profile, base URL and credentials first: a failed preflight answers 400 and spawns nothing.
+  if (!(await preflightGate(projectName, res))) return;
+
   try {
     await stateManager.initialize(projectName);
     await memoryEngine.initialize(projectName);
+    if (req.body?.only === undefined) only = onlyArgument(await pendingRerunKeys());
     const unapproved = await unapprovedOnlyKeys(only.keys);
     if (unapproved.length > 0) {
       res.status(400).json({ error: `"only" names test case(s) that are not approved for automation: ${unapproved.join(', ')}` });
@@ -165,7 +188,7 @@ app.post('/api/agent05/run', async (req: Request, res: Response) => {
     ...(only.arg ? [only.arg] : []),
   ];
 
-  logger.info('Spawning Agent 05', { project: projectName, args: args.join(' ') });
+  logger.info('Spawning Agent 05', { project: projectName, args: args.join(' '), ...(only.keys.length > 0 ? { only: only.keys } : {}) });
   activeProcess = spawn(process.execPath, args, {
     cwd: FRAMEWORK_DIR,
     env: { ...process.env },
@@ -377,6 +400,7 @@ function summarizeScripts(scripts: any): string {
     generated: count('GENERATED'),
     needsContext: results.filter((r) => r.status === 'NEEDS_CONTEXT').map((r) => ({ tcKey: r.tcKey, missing: r.missing })),
     blocked: results.filter((r) => r.status === 'BLOCKED').map((r) => ({ tcKey: r.tcKey, reason: r.reason })),
+    routedManual: results.filter((r) => r.status === 'MANUAL').map((r) => ({ tcKey: r.tcKey, reason: r.reason, capabilities: r.capabilities })),
     excluded: count('EXCLUDED'),
     specFiles: (scripts.specFiles || []).map((f: string) => path.basename(f)),
     pomFiles: (scripts.pomFiles || []).map((f: string) => path.basename(f)),

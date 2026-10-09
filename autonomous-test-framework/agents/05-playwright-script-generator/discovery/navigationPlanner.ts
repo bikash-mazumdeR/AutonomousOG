@@ -2,29 +2,78 @@
 
 /**
  * @fileoverview Validation and value resolution for LLM navigation plans used by discovery.
- * A plan may reference only elements verified in the current state and values bound in the test case.
+ * A plan may reference only elements verified in the current state and values bound in the test case, and may use
+ * an operation beyond the DOM (a key press, a viewport, a second tab) only when the test case carries the capability.
  */
 
 import { AutomationTestCase } from '../contracts/automationTestCase';
 import { MissingItem } from '../../../core/readiness/readinessTypes';
-import { GOTO_OPERATION, UPLOAD_OPERATION } from '../constants';
-import { PageState, overlayLabel } from './pageMap';
+import { READINESS_RULE } from '../../../core/readiness/readinessConstants';
+import { CAPABILITY, Capability, storedCapabilities } from '../../../core/capabilities/capabilities';
+import {
+  ARBITRARY_SAMPLE, DISCOVERY_SETTINGS, ELEMENT_OP, GOTO_OPERATION, PAGE_OP, UPLOAD_OPERATION, WHITESPACE_SAMPLE,
+} from '../constants';
+import { AuthPhase, PageState, overlayLabel } from './pageMap';
 import { BoundAddress } from './boundAddresses';
 import { KnownSecret, secretsIn } from '../../../core/aut/knownSecrets';
 
 /** Operations on the page itself; they take no element. */
-export const PAGE_OPERATIONS: readonly string[] = Object.freeze(['reload', 'goBack', 'goForward']);
+export const PAGE_OPERATIONS: readonly string[] = Object.freeze(Object.values(PAGE_OP));
 /**
  * Operations on an element. `hover` and `dblclick` reveal what a pointer does — a menu that opens on hover, a row
- * that opens on double click. The upload operation gives a file input the file a step says the user uploads.
+ * that opens on double click. `clear` empties a field, `focus` gives it focus without typing. The upload operation
+ * gives a file input the file a step says the user uploads.
  */
-export const ELEMENT_OPERATIONS: readonly string[] = Object.freeze(['fill', 'click', 'dblclick', 'hover', 'check', 'uncheck', 'selectOption', 'press', UPLOAD_OPERATION]);
+export const ELEMENT_OPERATIONS: readonly string[] = Object.freeze(Object.values(ELEMENT_OP));
 /** Operations that cannot be performed without a value. */
-const VALUE_OPERATIONS: readonly string[] = Object.freeze(['fill', 'selectOption', 'press', UPLOAD_OPERATION]);
+const VALUE_OPERATIONS: readonly string[] = Object.freeze([ELEMENT_OP.FILL, ELEMENT_OP.SELECT_OPTION, ELEMENT_OP.PRESS, UPLOAD_OPERATION, PAGE_OP.PRESS_KEY, PAGE_OP.SET_VIEWPORT]);
+/** Operations whose value is a key name. */
+const KEY_OPERATIONS: readonly string[] = Object.freeze([ELEMENT_OP.PRESS, PAGE_OP.PRESS_KEY]);
 /** `inputType` of the only element the upload operation applies to. */
 const FILE_INPUT_TYPE = 'file';
 export const PLAN_OPERATIONS: readonly string[] = Object.freeze([...ELEMENT_OPERATIONS, ...PAGE_OPERATIONS, GOTO_OPERATION]);
 const STOP_REASONS = ['COMPLETE', 'NEEDS_NEW_STATE', 'NOT_ACHIEVABLE'];
+
+/** Key names a plan may press (Playwright key names). */
+export const KEY_NAMES: readonly string[] = Object.freeze([
+  'Tab', 'Shift+Tab', 'Enter', 'Escape', 'Space', 'Backspace', 'Delete', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown',
+]);
+
+/** How a step describes each key, so "presses Esc" licenses the Escape key without the word appearing verbatim. */
+export const KEY_WORDS: Readonly<Record<string, RegExp>> = Object.freeze({
+  Tab: /\btab\b(?!\s*(?:panel|list|bar))/i,
+  'Shift+Tab': /\bshift\s*\+?\s*tab\b/i,
+  Enter: /\benter\b(?!s?\s+(?:a|an|the|his|her|their|valid|invalid|\{\{)|\s+(?:a |an |the )?(?:value|text|email|password|username|address|url))|\breturn\s+key\b/i,
+  Escape: /\besc(?:ape)?\b/i,
+  Space: /\bspace\s*(?:bar|key)\b|\bpresses\s+space\b/i,
+  Backspace: /\bbackspace\b/i,
+  Delete: /\bdelete\s+key\b|\bpresses\s+delete\b/i,
+  ArrowUp: /\b(?:arrow\s*)?up\s*(?:arrow|key)\b/i,
+  ArrowDown: /\b(?:arrow\s*)?down\s*(?:arrow|key)\b/i,
+  ArrowLeft: /\b(?:arrow\s*)?left\s*(?:arrow|key)\b/i,
+  ArrowRight: /\b(?:arrow\s*)?right\s*(?:arrow|key)\b/i,
+  Home: /\bhome\s+key\b/i,
+  End: /\bend\s+key\b/i,
+  PageUp: /\bpage\s*up\b/i,
+  PageDown: /\bpage\s*down\b/i,
+});
+
+/** Keys a field accepts without the keyboard-navigation capability: they submit or dismiss, they do not traverse. */
+const FIELD_KEYS: ReadonlySet<string> = new Set(['Enter', 'Escape']);
+
+/** A step that says the field holds whitespace or spaces only. */
+const WHITESPACE_STEP = /\bwhite\s?space\b|\bspaces?[- ]only\b|\bonly\s+spaces?\b|\bblank\s+(?:value|input|string|spaces?)\b|\b(?:a|the|with|enters?|types?)\s+(?:single\s+|few\s+|some\s+|multiple\s+)?spaces?\b/i;
+
+/** A step that enters an unspecified value ("a value", "any value", "some text") and binds none. */
+const ARBITRARY_STEP = /\b(?:a|any|some|an arbitrary|arbitrary|random)\s+(?:valid\s+)?(?:value|text|string|characters?|input|data)\b/i;
+
+/** A value a step presents as a working credential: never replaced by a sample. */
+const CREDENTIAL_STEP = /\b(?:valid|registered|working|correct|existing|real|actual)\s+(?:[a-z-]+\s+){0,2}?(?:e-?mail(?: address)?|password|passcode|username|user name|credentials?|token|api key)\b/i;
+
+/** Viewport wording: a width in pixels, possibly "below"/"under"/"narrower than" it, and an optional height. */
+const VIEWPORT_WIDTH = /(\d{3,4})\s*(?:px|pixels?)?(?:\s*(?:x|×|by)\s*(\d{3,4}))?/i;
+const VIEWPORT_BELOW = /\b(?:below|under|narrower than|less than|smaller than|beneath)\s+(\d{3,4})/i;
+const VIEWPORT_LITERAL = /^(\d+)x(\d+)$/;
 
 /**
  * A step whose action is a navigation: the user navigates / goes to an address, or opens, visits, enters or types a
@@ -34,7 +83,7 @@ const STOP_REASONS = ['COMPLETE', 'NEEDS_NEW_STATE', 'NOT_ACHIEVABLE'];
 const NAVIGATION_STEP = /\bnavigat(?:e|es|ed|ing)\b|\b(?:go|goes|going|went)\s+to\b|\b(?:open|opens|visit|visits|enter|enters|type|types)\b[^.]*\b(?:url|address|link)\b/i;
 
 /** Operations that perform a navigation step. */
-const NAVIGATION_OPERATIONS: readonly string[] = Object.freeze([GOTO_OPERATION, ...PAGE_OPERATIONS]);
+const NAVIGATION_OPERATIONS: readonly string[] = Object.freeze([GOTO_OPERATION, PAGE_OP.RELOAD, PAGE_OP.GO_BACK, PAGE_OP.GO_FORWARD]);
 
 /** One planned discovery action. */
 export interface PlannedAction {
@@ -54,6 +103,16 @@ export interface NavigationPlan {
   detail?: string;
 }
 
+/** What the planner request carries beyond the test case and the states. */
+export interface PlannerContext {
+  /** Capabilities the test case carries; defaults to the stored ones (UI_DOM alone when nothing is recorded). */
+  capabilities?: Capability[];
+  /** The AUT profile's description of how sessions work (auth.loginStateDescription). */
+  authNotes?: string;
+  /** Verified sign-out and failed sign-in the harness can perform itself (page-map auth records). */
+  harnessMethods?: string[];
+}
+
 /** Text of one step; a literal value must come from the step it is attributed to, never from another step. */
 function stepText(step: AutomationTestCase['steps'][number] | undefined): string {
   return step ? [step.action, step.testData, ...step.expected].join('\n') : '';
@@ -61,6 +120,15 @@ function stepText(step: AutomationTestCase['steps'][number] | undefined): string
 
 /** Locator strategies whose argument is the text the element shows. */
 const TEXT_STRATEGIES: readonly string[] = Object.freeze(['text', 'textContains']);
+
+/**
+ * Capabilities of a test case as the planner gates operations by them.
+ * @param {AutomationTestCase} tc
+ * @returns {Capability[]}
+ */
+export function capabilitiesOf(tc: AutomationTestCase): Capability[] {
+  return storedCapabilities(tc as { capabilities?: unknown });
+}
 
 /** Each address token with the known state at its address, `null` when discovery has no state there. */
 function statesOfAddresses(addresses: BoundAddress[], knownStates: PageState[]): Array<{ binding: string; urlPath: string; state: string | null }> {
@@ -71,6 +139,17 @@ function statesOfAddresses(addresses: BoundAddress[], knownStates: PageState[]):
   }));
 }
 
+/** A state as the planner sees it: name, address, overlay, auth phase and variant. */
+function describeState(state: PageState): Record<string, unknown> {
+  return {
+    name: state.name,
+    urlPath: state.urlPath,
+    overlay: overlayLabel(state.overlay),
+    ...(state.authPhase ? { authPhase: state.authPhase as AuthPhase } : {}),
+    ...(state.variant?.alert ? { alertShowing: true } : {}),
+  };
+}
+
 /**
  * Builds the planner user message.
  * @param {AutomationTestCase} tc
@@ -79,6 +158,7 @@ function statesOfAddresses(addresses: BoundAddress[], knownStates: PageState[]):
  * @param {number} fromStep
  * @param {PlannedAction[]} [executedActions] - Actions already performed in this browser session, in order
  * @param {BoundAddress[]} [addresses] - Tokens of this test case whose value is an address of the application
+ * @param {PlannerContext} [context] - Capabilities, auth notes and harness methods
  * @returns {string}
  */
 export function buildPlannerRequest(
@@ -88,6 +168,7 @@ export function buildPlannerRequest(
   fromStep: number,
   executedActions: PlannedAction[] = [],
   addresses: BoundAddress[] = [],
+  context: PlannerContext = {},
 ): string {
   // The planner never sees a bound value, so it is told which known state each address token leads to
   const addressStates = statesOfAddresses(addresses, knownStates);
@@ -97,22 +178,25 @@ export function buildPlannerRequest(
       tcKey: tc.tcKey,
       title: tc.title,
       precondition: tc.precondition,
+      capabilities: context.capabilities ?? capabilitiesOf(tc),
       steps: tc.steps.map((step) => ({
         index: step.index, keyword: step.keyword, action: step.action, expected: step.expected, testData: step.testData, data: step.data.map((b) => b.token),
       })),
     },
+    ...(context.authNotes ? { authNotes: context.authNotes } : {}),
+    ...(context.harnessMethods && context.harnessMethods.length > 0 ? { harnessMethods: context.harnessMethods } : {}),
     fromStep,
-    executedActions: executedActions.map((a) => ({ stepIndex: a.stepIndex, element: a.element, op: a.op })),
+    executedActions: executedActions.map((a) => ({
+      stepIndex: a.stepIndex, ...(a.element ? { element: a.element } : {}), op: a.op, ...(a.state ? { state: a.state } : {}), ...(a.value?.literal !== undefined ? { literal: a.value.literal } : {}),
+    })),
     currentState: {
-      name: currentState.name,
-      urlPath: currentState.urlPath,
-      overlay: overlayLabel(currentState.overlay),
+      ...describeState(currentState),
       // An element located by its text has no role or accessible name; the text is what tells the planner what it is
       elements: currentState.elements.map((e) => ({
         name: e.name, role: e.role, accessibleName: e.accessibleName, inputType: e.inputType, text: TEXT_STRATEGIES.includes(e.strategy) ? e.args[0] : undefined,
       })),
     },
-    knownStates: knownStates.map((state) => ({ name: state.name, urlPath: state.urlPath, overlay: overlayLabel(state.overlay) })),
+    knownStates: knownStates.map(describeState),
   }, null, 2);
 }
 
@@ -138,7 +222,68 @@ function secretLiteralError(literal: string, label: string, secrets: KnownSecret
       + 'otherwise stop with NOT_ACHIEVABLE naming the step and the field';
 }
 
-function validateAction(action: any, index: number, currentState: PageState, tc: AutomationTestCase, knownStates: PageState[], secrets: KnownSecret[]): string[] {
+/** The capability an operation needs beyond the DOM, or null. A field accepts Enter and Escape as plain input. */
+function requiredCapability(action: any, element: PageState['elements'][number] | undefined): Capability | null {
+  const op = String(action?.op);
+  const key = String(action?.value?.literal ?? '');
+  if (op === ELEMENT_OP.PRESS) return element && FIELD_KEYS.has(key) ? null : CAPABILITY.KEYBOARD_NAV;
+  if (op === PAGE_OP.PRESS_KEY) return FIELD_KEYS.has(key) ? null : CAPABILITY.KEYBOARD_NAV;
+  if (op === PAGE_OP.SET_VIEWPORT) return CAPABILITY.VIEWPORT;
+  if (op === PAGE_OP.OPEN_NEW_TAB || op === PAGE_OP.CLOSE_TAB) return CAPABILITY.MULTI_CONTEXT;
+  return null;
+}
+
+/** Errors of an operation the test case's capabilities do not grant. */
+function capabilityErrors(action: any, label: string, element: PageState['elements'][number] | undefined, capabilities: Capability[]): string[] {
+  const needed = requiredCapability(action, element);
+  if (!needed || capabilities.includes(needed)) return [];
+  return [`${label}.op "${action.op}" needs the ${needed} capability, which this test case does not carry (${capabilities.join(', ')}); `
+    + 'use it only for a step the test case tags with that capability, otherwise stop with NOT_ACHIEVABLE'];
+}
+
+/** The viewport the step asks for, from its numbers: "<width>x<height>", or null when the step names no width. */
+export function viewportFromStep(text: string): string | null {
+  const below = VIEWPORT_BELOW.exec(text);
+  if (below) return `${Number(below[1]) - 1}x${DISCOVERY_SETTINGS.DEFAULT_VIEWPORT_HEIGHT}`;
+  const width = VIEWPORT_WIDTH.exec(text);
+  if (!width) return null;
+  return `${Number(width[1])}x${width[2] ? Number(width[2]) : DISCOVERY_SETTINGS.DEFAULT_VIEWPORT_HEIGHT}`;
+}
+
+/** Errors of a literal value: what a step licenses, and how (key name, whitespace, sample, viewport, verbatim text). */
+function literalErrors(action: any, label: string, step: AutomationTestCase['steps'][number] | undefined): string[] {
+  const literal = String(action.value.literal);
+  const op = String(action?.op);
+  const text = stepText(step);
+  if (KEY_OPERATIONS.includes(op)) {
+    if (!KEY_NAMES.includes(literal)) return [`${label}.value.literal "${literal}" is not a key name (one of ${KEY_NAMES.join(', ')})`];
+    if (!KEY_WORDS[literal]?.test(text)) return [`${label}.value.literal "${literal}": step ${step?.index} does not describe pressing that key`];
+    return [];
+  }
+  if (op === PAGE_OP.SET_VIEWPORT) {
+    const expected = viewportFromStep(text);
+    if (!VIEWPORT_LITERAL.test(literal)) return [`${label}.value.literal must be "<width>x<height>" for "${PAGE_OP.SET_VIEWPORT}"`];
+    if (!expected) return [`${label}: step ${step?.index} names no viewport width, so no viewport can be set for it`];
+    if (literal !== expected) return [`${label}.value.literal "${literal}" is not the viewport step ${step?.index} describes ("${expected}")`];
+    return [];
+  }
+  if (literal.trim() === '') {
+    if (literal.length > 0 && WHITESPACE_STEP.test(text)) return [];
+    if (literal.length > 0) return [`${label}.value.literal is whitespace, but step ${step?.index} does not say the field holds whitespace or spaces`];
+    return [`${label}.value.literal must not be empty — use "${ELEMENT_OP.CLEAR}" to empty a field; "fill" replaces the existing content, so "clear X and enter Y" is one fill with Y`];
+  }
+  if (literal === ARBITRARY_SAMPLE) {
+    const bound = (step?.data || []).length > 0;
+    if (bound) return [`${label}.value.literal "${ARBITRARY_SAMPLE}" is for a step that binds no value; step ${step?.index} binds ${step?.data.map((b) => b.token).join(', ')}`];
+    if (CREDENTIAL_STEP.test(text)) return [`${label}.value.literal "${ARBITRARY_SAMPLE}" cannot stand in for a credential the step calls valid or registered; stop with NOT_ACHIEVABLE naming the step and the field`];
+    if (!ARBITRARY_STEP.test(text)) return [`${label}.value.literal "${ARBITRARY_SAMPLE}" is only for a step that says the user enters a value, any value or some text`];
+    return [];
+  }
+  if (step && !text.includes(literal)) return [`${label}.value.literal "${literal}" does not appear in step ${step.index}; attribute each action to the step that describes it`];
+  return [];
+}
+
+function validateAction(action: any, index: number, currentState: PageState, tc: AutomationTestCase, knownStates: PageState[], secrets: KnownSecret[], capabilities: Capability[]): string[] {
   const errors: string[] = [];
   const label = `actions[${index}]`;
   const step = tc.steps.find((s) => s.index === Number(action?.stepIndex));
@@ -156,18 +301,14 @@ function validateAction(action: any, index: number, currentState: PageState, tc:
       : `${label}.element "${element.name}" is a file input, which is usually hidden; give it its file with "${UPLOAD_OPERATION}" and the value the step binds`);
   }
   if (!PLAN_OPERATIONS.includes(action?.op)) errors.push(`${label}.op must be one of ${PLAN_OPERATIONS.join(', ')}`);
+  else errors.push(...capabilityErrors(action, label, element, capabilities));
   const value = action?.value;
   if (value?.binding !== undefined && !(step?.data || []).some((b) => b.token === value.binding)) {
     errors.push(`${label}.value.binding "${value.binding}" is not bound in step ${action?.stepIndex}`);
   }
   const secretError = value?.literal !== undefined ? secretLiteralError(String(value.literal), label, secrets) : null;
-  if (secretError) {
-    errors.push(secretError);
-  } else if (value?.literal !== undefined && String(value.literal).trim() === '') {
-    errors.push(`${label}.value.literal must not be empty — "fill" replaces the existing content, so "clear X and enter Y" is one fill with Y`);
-  } else if (value?.literal !== undefined && step && !stepText(step).includes(String(value.literal))) {
-    errors.push(`${label}.value.literal "${value.literal}" does not appear in step ${step.index}; attribute each action to the step that describes it`);
-  }
+  if (secretError) errors.push(secretError);
+  else if (value?.literal !== undefined) errors.push(...literalErrors(action, label, step));
   if (VALUE_OPERATIONS.includes(action?.op) && value?.binding === undefined && value?.literal === undefined) {
     errors.push(`${label} (${action?.op}) requires a value`);
   }
@@ -197,6 +338,16 @@ function navigationStepErrors(raw: any, tc: AutomationTestCase, fromStep: number
     });
 }
 
+/** A whitespace literal is recorded in its canonical form, so identical steps produce identical actions. */
+function canonicalAction(raw: any): PlannedAction {
+  const action = { ...raw, stepIndex: Number(raw.stepIndex) };
+  const literal = action.value?.literal;
+  if (typeof literal === 'string' && literal.length > 0 && literal.trim() === '' && !KEY_OPERATIONS.includes(action.op)) {
+    action.value = { ...action.value, literal: WHITESPACE_SAMPLE };
+  }
+  return action;
+}
+
 /**
  * Validates a raw plan.
  * @param {any} raw
@@ -206,6 +357,7 @@ function navigationStepErrors(raw: any, tc: AutomationTestCase, fromStep: number
  * @param {number} [fromStep] - First step the plan covers; a covered navigation step must be performed by a navigation action
  * @param {KnownSecret[]} [secrets] - Secret values no literal may hold
  * @param {BoundAddress[]} [addresses] - Tokens of this test case whose value is an address of the application
+ * @param {Capability[]} [capabilities] - What the test case may use beyond the DOM; defaults to its stored capabilities
  * @returns {{ plan?: NavigationPlan, errors: string[] }}
  */
 export function validateNavigationPlan(
@@ -216,18 +368,19 @@ export function validateNavigationPlan(
   fromStep?: number,
   secrets: KnownSecret[] = [],
   addresses: BoundAddress[] = [],
+  capabilities: Capability[] = capabilitiesOf(tc),
 ): { plan?: NavigationPlan; errors: string[] } {
   const errors: string[] = [];
   if (!raw || !Array.isArray(raw.actions)) errors.push('actions must be an array');
   if (!STOP_REASONS.includes(raw?.stopReason)) errors.push(`stopReason must be one of ${STOP_REASONS.join(', ')}`);
   if (raw?.stopReason === 'NEEDS_NEW_STATE' && !Number.isInteger(raw?.nextStep)) errors.push('nextStep is required when stopReason is NEEDS_NEW_STATE');
-  (raw?.actions || []).forEach((action: any, idx: number) => errors.push(...validateAction(action, idx, currentState, tc, knownStates, secrets)));
+  (raw?.actions || []).forEach((action: any, idx: number) => errors.push(...validateAction(action, idx, currentState, tc, knownStates, secrets, capabilities)));
   if (STOP_REASONS.includes(raw?.stopReason)) errors.push(...navigationStepErrors(raw, tc, fromStep, statesOfAddresses(addresses, knownStates)));
   if (errors.length > 0) return { errors };
   return {
     errors,
     plan: {
-      actions: raw.actions.map((a: any) => ({ ...a, stepIndex: Number(a.stepIndex) })), stopReason: raw.stopReason, nextStep: raw.nextStep, detail: raw.detail,
+      actions: raw.actions.map(canonicalAction), stopReason: raw.stopReason, nextStep: raw.nextStep, detail: raw.detail,
     },
   };
 }
@@ -254,5 +407,13 @@ export function resolveActionValue(
   const detail = binding?.envVar
     ? `Environment variable ${binding.envVar} (for ${binding.token}) is not set, so discovery cannot execute step ${action.stepIndex}.`
     : `No value is bound for ${action.value.binding} in step ${action.stepIndex}.`;
-  return { missing: { kind: 'DATA', detail } };
+  return {
+    missing: {
+      kind: 'DATA',
+      ruleId: READINESS_RULE.DATA_VALUE_MISSING,
+      stepIndex: action.stepIndex,
+      detail,
+      fixHint: { kind: binding?.envVar ? 'ENV' : 'DATA', binding: action.value.binding, generatable: !binding?.envVar, source: 'agent04' },
+    },
+  };
 }

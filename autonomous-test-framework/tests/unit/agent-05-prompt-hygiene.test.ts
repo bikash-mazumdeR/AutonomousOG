@@ -10,6 +10,8 @@ import {
 } from '../../agents/05-playwright-script-generator/sub-agents/shared/generation-utils';
 import { inconsistentTwinWarnings } from '../../agents/05-playwright-script-generator/output/consistency';
 import { AutomationTestCase } from '../../agents/05-playwright-script-generator/contracts/automationTestCase';
+import { SUPPORTED_CAPABILITIES, UNSUPPORTED_CAPABILITIES } from '../../agents/05-playwright-script-generator/capabilities';
+import { CAPABILITY_HELPERS } from '../../agents/05-playwright-script-generator/constants';
 
 const PROJECTS = path.resolve(__dirname, '../../projects');
 
@@ -26,6 +28,24 @@ describe('Agent 05 prompt versions', () => {
 
   it('reports a prompt without a declared version as unversioned', () => {
     expect(promptVersion('no version here').skillVersion).toBeNull();
+  });
+});
+
+describe('Agent 05 capability claims', () => {
+  const prompt = loadGenerationPrompt('UI', null);
+
+  it('names every capability the harness claims to support in the skills, so the claim stays honest', () => {
+    for (const capability of SUPPORTED_CAPABILITIES.keys()) expect(prompt).toContain(capability);
+  });
+
+  it('names every capability helper of the validator allow-list', () => {
+    for (const helper of Object.keys(CAPABILITY_HELPERS)) expect(prompt).toContain(helper);
+  });
+
+  it('tells the model that mocking is never done and that the unsupported capabilities never reach it', () => {
+    expect(prompt).toMatch(/page\.route.*or any mocking/);
+    for (const capability of UNSUPPORTED_CAPABILITIES) expect(prompt).toContain(capability);
+    expect(prompt).not.toMatch(/simulateGateway|holdGateway|simulateOffline|delayGateway/);
   });
 });
 
