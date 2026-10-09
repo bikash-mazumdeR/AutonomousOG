@@ -104,6 +104,26 @@ describe('Agent 03 automation-readiness hold', () => {
     expect(store.listOpen({ owningStage: '04-test-data-generator' })).toHaveLength(1);
   });
 
+  it('supersedes a later stage\'s question when the test case it was asked about no longer exists in that form', () => {
+    const project = `${PROJECT}-d2`;
+    const earlier = new ClarificationStore(project, 'run-A');
+    const current = new ClarificationStore(project, 'run-B');
+    const tc = testCase('TC-007', {
+      testSteps: [{ ...givenStep }, { keyword: 'When', description: 'the user signs in', testData: '{{validUsername}}', expectedResult: 'The "Dashboard" heading is displayed' }],
+    });
+    const fromAgent05 = { sourceStage: '05-playwright-script-generator', owningStage: '03-test-case-reviewer', tcKey: 'TC-007', kind: 'LOCATOR' as const };
+    // Raised in an earlier run without a hash: the regenerated test case keeps the key, not the steps
+    earlier.raise({ ...fromAgent05, stepIndex: 2, question: 'How can the old dialog be identified?' });
+    // Raised about different content (hash mismatch) and about this very content (hash match)
+    current.raise({ ...fromAgent05, stepIndex: 3, subjectHash: 'hash-of-something-else', question: 'Which steps reach the old state?' });
+    current.raise({ ...fromAgent05, stepIndex: 1, subjectHash: tc.hash, question: 'How can the heading be identified?' });
+
+    holdUnreadyTestCases([tc], current);
+    expect(tc.reviewStatus).toBe('HELD');
+    expect(tc.openClarifications.map((c: any) => c.question)).toEqual(['How can the heading be identified?']);
+    expect(current.listOpen({ tcKeys: ['TC-007'] })).toHaveLength(1);
+  });
+
   it('marks a test case manual when a human decides so and refreshes the stored review counts', () => {
     const store = new ClarificationStore(`${PROJECT}-e`);
     const storage = testCase('TC-005', {

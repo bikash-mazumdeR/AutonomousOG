@@ -125,6 +125,11 @@ export class ClarificationStore {
    * @param {string} projectId
    * @param {string|null} [runId] - Pipeline run raising or seeing the questions
    */
+  /** The run this store raises questions for (null when opened outside a run). */
+  get runId(): string | null {
+    return this._runId;
+  }
+
   constructor(projectId: string, runId: string | null = null) {
     this._projectId = projectId;
     this._runId = runId;

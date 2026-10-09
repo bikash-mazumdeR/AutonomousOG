@@ -80,7 +80,7 @@ export const HEX_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3})?\b/i;
 export const VAGUE_OUTCOME = /\b(properly|correctly|as expected|appropriately|successfully|works|working|is handled|fast|quickly|if applicable)\b/i;
 
 /** Nouns whose expected result is a piece of text that has to be quoted exactly. */
-export const TEXT_NOUNS = /\b(message|error|text|label|title|heading|notification|toast|alert|dialog|banner|tooltip|warning)\b/i;
+export const TEXT_NOUNS = /\b(message|error|text(?!-)|label|title|heading|notification|toast|alert|dialog|banner|tooltip|warning)\b/i;
 
 /** Elements that carry no text of their own; "an error icon is displayed" has nothing to quote. */
 export const NON_TEXT_ELEMENT_NOUNS = /\b(icons?|images?|imgs?|logos?|spinners?|loaders?|avatars?|badges?|checkbox(?:es)?|radio buttons?|toggles?|switch(?:es)?|progress bars?|charts?|graphs?|thumbnails?|svgs?)\b/i;

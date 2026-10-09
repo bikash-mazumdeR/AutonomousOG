@@ -102,12 +102,24 @@ function requestFor(tc: any, item: MissingItem): ClarificationRequest {
 }
 
 /** Resolves questions later stages raised for rules Agent 03 has just re-evaluated for this test case. */
-function resolveSupersededQuestions(store: ClarificationStore, tcKey: string): void {
-  const upstream = store.listOpen({ tcKeys: [tcKey] }).filter((c) => c.sourceStage !== STAGE_ID);
+function resolveSupersededQuestions(store: ClarificationStore, tc: any): void {
+  const upstream = store.listOpen({ tcKeys: [tc.key] }).filter((c) => c.sourceStage !== STAGE_ID);
   for (const sourceStage of new Set(upstream.map((c) => c.sourceStage))) {
-    const stillOpen = upstream.filter((c) => c.sourceStage === sourceStage && !(c.ruleId && REVIEW_EVALUATED_RULES.has(c.ruleId)));
-    store.resolveMissing({ sourceStage, tcKey, firingKeys: stillOpen.map((c) => c.dedupeKey) });
+    const stillOpen = upstream.filter((c) => c.sourceStage === sourceStage
+      && !(c.ruleId && REVIEW_EVALUATED_RULES.has(c.ruleId))
+      && aboutCurrentTestCase(c, tc, store.runId));
+    store.resolveMissing({ sourceStage, tcKey: tc.key, firingKeys: stillOpen.map((c) => c.dedupeKey) });
   }
+}
+
+/**
+ * Whether a later stage's question is about the test case as it reads now. A question carrying a subject hash is
+ * about that content only; one raised without a hash (before hashes were recorded) is trusted only within the run
+ * that raised it, since a regenerated test case keeps its key but not its steps.
+ */
+function aboutCurrentTestCase(c: Clarification, tc: any, runId: string | null): boolean {
+  if (c.subjectHash) return c.subjectHash === tc.hash;
+  return !c.raisedRunId || !runId || c.raisedRunId === runId;
 }
 
 /**
@@ -201,7 +213,7 @@ export function holdUnreadyTestCases(testCases: any[], store: ClarificationStore
     });
     const raised = items.map((item) => store.raise(requestFor(tc, item)));
     store.resolveMissing({ sourceStage: STAGE_ID, tcKey: tc.key, firingKeys: raised.map((c) => c.dedupeKey) });
-    resolveSupersededQuestions(store, tc.key);
+    resolveSupersededQuestions(store, tc);
     const open = [...store.listOpen({ tcKeys: [tc.key] }), ...openRequirementQuestions(tc, store)]
       .filter((c, idx, all) => HOLDING_OWNERS.has(c.owningStage) && all.findIndex((other) => other.id === c.id) === idx);
     applyHold(tc, open);
