@@ -13,7 +13,7 @@ import { SLA_PATTERN } from '../../../core/readiness/readinessConstants';
 import { toEnvVarName } from '../../../core/aut/envVarNames';
 import { BrowserTarget, targetedBrowsers } from '../../../core/readiness/browserTargets';
 import {
-  Capability, CapabilityDemand, isCapability, storedCapabilities,
+  Capability, CapabilityDemand, isCapability, storedCapabilities, uniqueCapabilities,
 } from '../../../core/capabilities/capabilities';
 import { capabilitiesOf, classifyCapabilityDemands } from '../../../core/capabilities/capabilityRules';
 
@@ -79,8 +79,11 @@ export interface AutomationTestCase {
  * @returns {Capability[]} UI_DOM first
  */
 export function capabilitiesFor(tc: AutomationTestCase): Capability[] {
-  if (Array.isArray(tc.capabilities) && tc.capabilities.some(isCapability)) return storedCapabilities(tc);
-  return capabilitiesOf(classifyCapabilityDemands(tc, { type: tc.type, requirementRefs: tc.requirementRefs }));
+  // The review's tags and the classifier's reading of the wording are unioned: a review made before a classifier
+  // pattern was added must not hide a capability the harness supports
+  const classified = capabilitiesOf(classifyCapabilityDemands(tc, { type: tc.type, requirementRefs: tc.requirementRefs }));
+  if (Array.isArray(tc.capabilities) && tc.capabilities.some(isCapability)) return uniqueCapabilities([...storedCapabilities(tc), ...classified]);
+  return classified;
 }
 
 /**

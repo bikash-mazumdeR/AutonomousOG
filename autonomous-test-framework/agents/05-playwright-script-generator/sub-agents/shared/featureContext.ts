@@ -65,6 +65,8 @@ export interface ScopedRegeneration {
   previousFingerprints: Map<string, string>;
   /** This run's fingerprint per test case. */
   fingerprints: Map<string, string>;
+  /** A round inside one run: results not named by `only` are carried over as they are (see ReuseSource.carryOver). */
+  carryOver?: boolean;
 }
 
 /** A file to write. */

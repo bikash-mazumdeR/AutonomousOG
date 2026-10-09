@@ -394,14 +394,17 @@ function learnSignOut(map: PageMap, chain: { state: string; actions: FlowAction[
   if (!map.auth || map.auth.signOut) return null;
   const actions = recordedActions(performed);
   if (!actions) return null;
-  const open = chain ?? (before.authPhase === 'signedIn' ? { state: before.name, actions: [] } : null);
+  // A chain starts on a signed-in page state; a round that starts in a menu or dialog continues it, since a sign-out
+  // is usually several rounds long (open the menu, choose Logout, confirm)
+  const startsFresh = before.authPhase === 'signedIn' && !before.overlay;
+  const open = startsFresh ? { state: before.name, actions: [] } : chain ?? (before.authPhase === 'signedIn' ? { state: before.name, actions: [] } : null);
   if (!open) return null;
   open.actions.push(...actions);
   if (after.authPhase === 'signedOut' && open.actions.length > 0) {
     map.auth.signOut = { state: open.state, actions: open.actions, reachedState: after.name };
     return null;
   }
-  return after.authPhase === 'signedIn' ? null : open;
+  return after.authPhase === 'signedIn' ? open : null;
 }
 
 /** Establishes a precondition the harness knows how to perform; returns the state it led to, or why it could not. */
@@ -441,7 +444,10 @@ async function crawlOnce(
     // reset() isolates each test case by clearing the session, which also signs the browser out.
     // A test case that starts behind the login form must therefore sign in again here, or it is
     // planned from the login page and its precondition can never be met.
-    if (startSignedIn) {
+    // "After logout" is established by the verified sign-out when one is recorded; until a test case has
+    // verified one, a fresh session is the closest the harness can get, and the trace says so.
+    const noVerifiedSignOut = Boolean(required.sessionEnded) && !map.auth?.signOut;
+    if (startSignedIn && !noVerifiedSignOut) {
       const { state, reason, formAbsent } = await signIn(session, map, params.profile, current);
       if (!state) {
         const detail = `Discovery could not sign in to reach the state this test case starts from: ${reason}`;

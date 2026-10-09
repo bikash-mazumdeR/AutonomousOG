@@ -44,6 +44,11 @@ export interface ReuseSource {
   tracedKeys?: ReadonlySet<string>;
   /** Keys whose stored trace the page map migration dropped (pageMap.migration.droppedTraces). */
   droppedTraceKeys?: ReadonlySet<string>;
+  /**
+   * A round inside one run (an automatic data fix, then regeneration of the affected test cases): every other result
+   * is carried over as it is, generated or not, without the fingerprint and validation checks a new run applies.
+   */
+  carryOver?: boolean;
 }
 
 /** The verdict on one carried-over body. */
@@ -113,6 +118,28 @@ function refusal(tc: AutomationTestCase, source: ReuseSource): string | undefine
   return undefined;
 }
 
+/**
+ * Carries a test case's result from the previous round of the same run over untouched: a generated body is reused
+ * without being judged again, and a parked result keeps its gaps. Returns false when the previous round has nothing
+ * for it, so it is decided as on any scoped run.
+ */
+function carryOverOutcome(tc: AutomationTestCase, request: ReuseRequest, partition: ReusePartition): boolean {
+  const previous = request.previousResults.get(tc.tcKey);
+  if (!previous) return false;
+  const body = request.bodies.get(tc.tcKey);
+  if (previous.status === TC_OUTCOME.GENERATED && body) {
+    partition.reused.push(reusedOutcome({ tcKey: tc.tcKey, status: TC_OUTCOME.GENERATED, body, stepAssertions: previous.stepAssertions }, previous.provenance as DiscoveryProvenance[] | undefined));
+    return true;
+  }
+  if (previous.status !== TC_OUTCOME.GENERATED) {
+    partition.reused.push({
+      tcKey: tc.tcKey, status: previous.status as TestOutcome['status'], missing: previous.missing as TestOutcome['missing'], attempts: 0, reused: true,
+    });
+    return true;
+  }
+  return false;
+}
+
 function reusedOutcome(test: GeneratedTest, provenance: DiscoveryProvenance[] | undefined): TestOutcome {
   return {
     tcKey: test.tcKey,
@@ -142,6 +169,7 @@ export function partitionForReuse(request: ReuseRequest): ReusePartition {
       partition.regenerate.push(tc);
       continue;
     }
+    if (request.carryOver && carryOverOutcome(tc, request, partition)) continue;
     const reason = refusal(tc, request);
     if (reason) {
       refuse(tc, reason);

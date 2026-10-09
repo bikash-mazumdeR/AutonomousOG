@@ -98,7 +98,12 @@ describe('capability allow-list', () => {
   });
 
   it('rejects the same body for a test case without the capability, classified CAPABILITY_NOT_GRANTED', () => {
-    const errors = validateGeneratedTest(entry(body, map), context(tc([CAPABILITY.UI_DOM]), body.join('\n')));
+    // Wording that demands nothing beyond the page: the classifier adds no capability the tags omit
+    const plain = testCase({
+      capabilities: [CAPABILITY.UI_DOM],
+      steps: [step(1, 'the user opens the sign-in page', ['The "Sign in" button is displayed']), step(2, 'the user submits the empty form', ['The error "Invalid credentials" is displayed'])],
+    });
+    const errors = validateGeneratedTest(entry(body, map), context(plain, body.join('\n')));
     expect(errors.join('\n')).toMatch(new RegExp(`${READINESS_RULE.CAPABILITY_NOT_GRANTED}: featurePage.recordRequests\\(\\) needs the capability NETWORK_OBSERVE`));
     expect(errors.join('\n')).toMatch(/featurePage.postAuthLoginRequest needs the capability NETWORK_OBSERVE/);
   });

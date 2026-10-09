@@ -241,9 +241,11 @@ export function reuseSourceFor(ctx: FeatureGenerationContext, files: { specPath:
   return {
     only: new Set(scoped.only),
     bodies: fs.existsSync(files.specPath) ? readSpecBodies(fs.readFileSync(files.specPath, 'utf-8')) : new Map(),
-    previousResults: new Map([...scoped.previousResults].filter(([, result]) => result.file === specFile)),
+    // A generated result belongs to this feature when it lives in its spec; a parked result names no file
+    previousResults: new Map([...scoped.previousResults].filter(([, result]) => result.status !== 'GENERATED' || result.file === specFile)),
     previousFingerprints: scoped.previousFingerprints,
     fingerprints: scoped.fingerprints,
+    carryOver: scoped.carryOver,
     tracedKeys: tracedKeys(pageMap, ctx),
     // A trace the schema migration dropped is gone with its state: the test case is crawled and written again
     droppedTraceKeys: new Set(pageMap?.migration?.droppedTraces ?? []),
@@ -281,6 +283,19 @@ export async function reuseOrGenerateBodies(
   return { bodies: request.testCases.map((tc) => byKey.get(tc.tcKey) as TestOutcome), warnings: partition.warnings };
 }
 
+/**
+ * The previous round's parked results for the test cases a carry-over round does not name: kept as they are, so a
+ * round that fixes one test case's data never re-decides another's gaps.
+ */
+function carriedParked(ready: AutomationTestCase[], source: ReuseSource): TestOutcome[] {
+  return ready.flatMap((tc) => {
+    if (source.only.has(tc.tcKey)) return [];
+    const previous = source.previousResults.get(tc.tcKey);
+    if (!previous || previous.status === 'GENERATED') return [];
+    return [{ tcKey: tc.tcKey, status: previous.status as TestOutcome['status'], missing: previous.missing as TestOutcome['missing'], attempts: 0, reused: true }];
+  });
+}
+
 export class UIScriptGenerator {
   /**
    * Generates the page object and UI spec for one feature.
@@ -297,11 +312,14 @@ export class UIScriptGenerator {
     const specPath = path.join(ctx.paths.specsDir, `${stem}.spec.ts`);
     // Scoped run: only the test cases to regenerate are executed against the application; the others keep their trace
     const stored = reuseSourceFor(ctx, { specPath, pageMapFile });
-    const crawlKeys = stored ? keysToCrawl(ready, stored) : undefined;
-    ctx.logger.info(`Discovering application states for ${ctx.featureId} (${(crawlKeys || ready).length} test case(s))`);
+    // A round inside this run carries the parked results of the previous round over: they are neither crawled nor written again
+    const carried = stored?.carryOver ? carriedParked(ready, stored) : [];
+    const active = carried.length > 0 ? ready.filter((tc) => !carried.some((outcome) => outcome.tcKey === tc.tcKey)) : ready;
+    const crawlKeys = stored ? keysToCrawl(active, stored) : undefined;
+    ctx.logger.info(`Discovering application states for ${ctx.featureId} (${(crawlKeys || active).length} test case(s))`);
     const discovery = await discoverFeature({
       featureId: ctx.featureId,
-      testCases: ready,
+      testCases: active,
       profile: ctx.profile,
       pageMapFile,
       fixtureValues: ctx.fixtureValues,
@@ -329,10 +347,10 @@ export class UIScriptGenerator {
     });
     const gapFacts = gapFactsFrom(discovery.pageMap);
     const hasLocators = pom.contract.members.some((member) => member.kind === MEMBER_KIND.LOCATOR);
-    const blocked: TestOutcome[] = ready
+    const blocked: TestOutcome[] = active
       .filter((tc) => !hasLocators || discovery.issues.has(tc.tcKey))
       .map((tc) => needsContextOutcome(tc.tcKey, missingForTestCase(discovery.issues, tc.tcKey), 'discovery', gapFacts));
-    const discovered = ready.filter((tc) => hasLocators && !discovery.issues.has(tc.tcKey));
+    const discovered = active.filter((tc) => hasLocators && !discovery.issues.has(tc.tcKey));
     const preconditions = preconditionBindings(discovery, pom, discovered);
     blocked.push(...preconditions.unrenderable);
     const generatable = discovered.filter((tc) => preconditions.byTcKey.has(tc.tcKey));
@@ -364,7 +382,7 @@ export class UIScriptGenerator {
     });
     const parked = await this._withWordingGaps([...notReady, ...blocked], testCases, ctx);
     return {
-      outcomes: [...parked, ...bodies], files: assembled.files, pageMapFile, fileByTcKey: assembled.fileByTcKey, reuseWarnings: warnings,
+      outcomes: [...parked, ...carried, ...bodies], files: assembled.files, pageMapFile, fileByTcKey: assembled.fileByTcKey, reuseWarnings: warnings,
     };
   }
 

@@ -632,6 +632,8 @@ const STATES_ABSENCE = new RegExp(`\\b(?:${[
   'not', 'no', 'never', 'without', 'none', 'nothing', 'cannot', "can't", "isn't", "aren't", "doesn't", "don't", "won't",
   'disappears?', 'disappeared', 'hidden', 'hides?', 'closes?', 'closed', 'dismiss(?:es|ed)?', 'removed?', 'disabled',
   'longer', 'absent', 'masked', 'unchecked', 'deselected', 'empty', 'cleared',
+  // "opens in the same tab" is asserted as not target="_blank"; "stays on the page" as not navigating away
+  'same tab', 'same window', 'stays?', 'remains?',
 ].join('|')})\\b`, 'i');
 
 /**

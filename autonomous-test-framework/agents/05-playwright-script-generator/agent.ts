@@ -117,6 +117,8 @@ interface SharedGeneration {
   previousScope?: ManifestScope;
   /** The results a scoped run carries the generated code of the test cases not named by --only over from. */
   previousResults: Map<string, AutomationTestCaseResult>;
+  /** A round inside this run: results not named by `only` are carried over as they are. */
+  carryOver?: boolean;
   /** What a human told this stage about each test case (reviewer notes, recorded answers), by tcKey. */
   notesByTcKey: Map<string, string[]>;
   /** Id of the pipeline run, stamped on what discovery captures. */
@@ -394,12 +396,12 @@ class PlaywrightScriptGeneratorAgent {
    * @returns {Promise<GenerationRound>}
    * @private
    */
-  private async _generateRound(base: RunBase, only: string[], previousResults: Map<string, AutomationTestCaseResult>): Promise<GenerationRound> {
+  private async _generateRound(base: RunBase, only: string[], previousResults: Map<string, AutomationTestCaseResult>, carryOver = false): Promise<GenerationRound> {
     const scope = this._resolveScope(base.input);
     const fixture = new FixtureAccumulator();
     const bindings = secretBindingsOf(base.profile);
     const testCases = scope.approved.map((tc) => buildAutomationTestCase(tc, scope.rawByKey.get(tc.key), fixture, bindings));
-    const shared = await this._sharedGeneration(base, testCases, fixture.toObject(), only, previousResults);
+    const shared = await this._sharedGeneration(base, testCases, fixture.toObject(), only, previousResults, carryOver);
     this._logger.info('Generating automation for approved test cases', {
       project: base.paths.slug, requirement: shared.scope, approved: testCases.length, excluded: scope.excluded.length, aut: base.profile.displayName,
       ...(only.length > 0 ? { only } : {}),
@@ -413,6 +415,7 @@ class PlaywrightScriptGeneratorAgent {
   /** What the sub-agents share for one round: prompts, fingerprints, notes, the previous run's manifest entry and results. */
   private async _sharedGeneration(
     base: RunBase, testCases: AutomationTestCase[], fixtureValues: Record<string, unknown>, only: string[], previousResults: Map<string, AutomationTestCaseResult>,
+    carryOver = false,
   ): Promise<SharedGeneration> {
     const { input, profile, paths, analysis } = base;
     const sourceReviewId = input.reviewedTestCases?.reviewId || null;
@@ -433,6 +436,7 @@ class PlaywrightScriptGeneratorAgent {
       fingerprints: new Map(testCases.map((tc) => [tc.tcKey, testCaseFingerprint(tc, promptVersions[modeForType(tc.type)]?.fingerprint)])),
       previousScope: readManifest(paths.manifestFile, paths.slug).scopes[requirement],
       previousResults,
+      carryOver,
       // The reviewer's notes and the recorded answers to this stage's own questions, read where they were asked
       notesByTcKey: new Map(testCases.map((tc) => [tc.tcKey, notesForTestCase(base.store, { key: tc.tcKey, reviewNotes: tc.reviewNotes }, STAGE_ID)])),
       runId: base.runId || undefined,
@@ -466,7 +470,8 @@ class PlaywrightScriptGeneratorAgent {
       const testData = await stateManager.getPipelineArtifact('testData');
       current = { ...current, input: { ...current.input, testData: testData ?? current.input.testData } };
       // eslint-disable-next-line no-await-in-loop
-      round = await this._generateRound(current, only, new Map(round.output.testCases.map((result) => [result.tcKey, result])));
+      // Only the fixed test cases are regenerated; every other result of this run is carried over untouched
+      round = await this._generateRound(current, only, new Map(round.output.testCases.map((result) => [result.tcKey, result])), true);
     }
     const autoFixes = describeAutoFixes(outcomes);
     if (autoFixes.length > 0) {
@@ -508,6 +513,7 @@ class PlaywrightScriptGeneratorAgent {
       previousResults: shared.previousResults,
       previousFingerprints: new Map(recorded.map((entry) => [entry.tcKey, entry.fingerprint as string])),
       fingerprints: shared.fingerprints,
+      carryOver: shared.carryOver,
     };
   }
 
