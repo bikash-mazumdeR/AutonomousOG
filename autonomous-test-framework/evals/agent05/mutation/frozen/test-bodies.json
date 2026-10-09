@@ -1,0 +1,118 @@
+{
+  "_about": "Pre-generated test bodies for the Agent 05 mutation check (--frozen): what a correct generation of each approved test case looks like, written against frozen/MutationPage.ts in the style the stage's validator accepts (page-object members only, values from the test case or its bindings, capability helpers only where the test case demands them). The runner renders them into a spec with the stage's own spec renderer and runs it against the correct app and every mutant.",
+  "TC-001": [
+    "await featurePage.openStart();",
+    "await expect(featurePage.emailInput).toBeVisible();",
+    "await expect(featurePage.passwordInput).toBeVisible();",
+    "await expect(featurePage.signInButton).toBeVisible();",
+    "await featurePage.emailInput.fill(env('MUT_APP_EMAIL'));",
+    "await featurePage.passwordInput.fill(data.wrongPassword);",
+    "await featurePage.signInButton.click();",
+    "await expect(featurePage.errorBanner).toBeVisible();",
+    "await expect(featurePage.errorBanner).toContainText('Incorrect email or password');"
+  ],
+  "TC-002": [
+    "await featurePage.openStart();",
+    "await featurePage.emailInput.fill(env('MUT_APP_EMAIL'));",
+    "await featurePage.passwordInput.fill(data.wrongPassword);",
+    "await featurePage.signInButton.click();",
+    "await expect(featurePage.errorBanner).toContainText('Incorrect email or password');",
+    "await featurePage.dismissErrorButton.click();",
+    "await expect(featurePage.errorBanner).toBeHidden();"
+  ],
+  "TC-003": [
+    "await featurePage.openStart();",
+    "await featurePage.emailInput.fill(env('MUT_APP_EMAIL'));",
+    "await featurePage.passwordInput.fill(env('MUT_APP_PASSWORD'));",
+    "await featurePage.signInButton.click();",
+    "await expect(featurePage.dashboardHeading).toBeVisible();",
+    "await expect(featurePage.accountIdentifierText).toBeVisible();"
+  ],
+  "TC-004": [
+    "await featurePage.signIn();",
+    "await featurePage.signOutButton.click();",
+    "await expect(featurePage.emailInput).toBeVisible();",
+    "await expect(featurePage.signInButton).toBeVisible();"
+  ],
+  "TC-005": [
+    "await featurePage.openStart();",
+    "await expect(featurePage.emailInput).toBeVisible();",
+    "const loginRequests = featurePage.recordRequests(featurePage.postApiLoginRequest);",
+    "await featurePage.emailInput.fill(data.whitespaceEmail);",
+    "await featurePage.passwordInput.fill(data.whitespacePassword);",
+    "await expect(featurePage.signInButton).toBeEnabled();",
+    "await featurePage.signInButton.click();",
+    "await expect(featurePage.errorBanner).toContainText('Incorrect email or password');",
+    "expect(loginRequests.count()).toBe(1);",
+    "expect(loginRequests.method(0)).toBe('POST');",
+    "expect(loginRequests.body(0)).toMatchObject({ email: data.whitespaceEmail, password: data.whitespacePassword });"
+  ],
+  "TC-006": [
+    "await featurePage.openStart();",
+    "await featurePage.rememberMeLabel.click();",
+    "await expect(featurePage.rememberMeCheckbox).toBeChecked();",
+    "await featurePage.emailInput.fill(env('MUT_APP_EMAIL'));",
+    "await featurePage.passwordInput.fill(env('MUT_APP_PASSWORD'));",
+    "await featurePage.signInButton.click();",
+    "await expect(featurePage.dashboardHeading).toBeVisible();",
+    "expect(await storedDaysFromNow(page, 'sessionExpiresAt', 'local')).toBe(30);"
+  ],
+  "TC-007": [
+    "await featurePage.installClock();",
+    "await featurePage.openStart();",
+    "await featurePage.rememberMeLabel.click();",
+    "await featurePage.emailInput.fill(env('MUT_APP_EMAIL'));",
+    "await featurePage.passwordInput.fill(env('MUT_APP_PASSWORD'));",
+    "await featurePage.signInButton.click();",
+    "await expect(featurePage.dashboardHeading).toBeVisible();",
+    "await featurePage.travelDays(31);",
+    "await featurePage.reload();",
+    "await expect(featurePage.emailInput).toBeVisible();",
+    "await expect(featurePage.signInButton).toBeVisible();"
+  ],
+  "TC-008": [
+    "await featurePage.openStart();",
+    "await expect(featurePage.rememberMeCheckbox).not.toBeChecked();",
+    "await featurePage.emailInput.fill(env('MUT_APP_EMAIL'));",
+    "await featurePage.passwordInput.fill(env('MUT_APP_PASSWORD'));",
+    "await featurePage.signInButton.click();",
+    "await expect(featurePage.dashboardHeading).toBeVisible();",
+    "const tab = await featurePage.openNewTab();",
+    "const tabPage = new MutationPage(tab);",
+    "await tabPage.visitDashboard();",
+    "await expect(tabPage.emailInput).toBeVisible();",
+    "await expect(tabPage.signInButton).toBeVisible();",
+    "await tab.close();"
+  ],
+  "TC-009": [
+    "await featurePage.openStart();",
+    "await featurePage.emailInput.fill(env('MUT_APP_EMAIL'));",
+    "await featurePage.passwordInput.fill(env('MUT_APP_PASSWORD'));",
+    "await featurePage.emailInput.click();",
+    "await expect(featurePage.emailInput).toBeFocused();",
+    "await featurePage.pressTab();",
+    "await expect(featurePage.passwordInput).toBeFocused();",
+    "await featurePage.pressTab();",
+    "await expect(featurePage.rememberMeCheckbox).toBeFocused();",
+    "await featurePage.pressTab();",
+    "await expect(featurePage.signInButton).toBeFocused();"
+  ],
+  "TC-010": [
+    "await featurePage.openStart();",
+    "await expect(featurePage.rememberMeCheckbox).not.toBeChecked();",
+    "await featurePage.rememberMeLabel.click();",
+    "await expect(featurePage.rememberMeCheckbox).toBeChecked();",
+    "await featurePage.rememberMeLabel.click();",
+    "await expect(featurePage.rememberMeCheckbox).not.toBeChecked();"
+  ],
+  "TC-011": [
+    "await featurePage.openStart();",
+    "await featurePage.emailInput.fill(env('MUT_APP_EMAIL'));",
+    "await featurePage.passwordInput.fill(data.wrongPassword);",
+    "await featurePage.signInButton.click();",
+    "await expect(featurePage.errorBanner).toBeVisible();",
+    "await expect(featurePage.errorMessageText).toHaveText('Incorrect email or password');",
+    "await expect(featurePage.emailInput).toHaveValue(env('MUT_APP_EMAIL'));",
+    "await expect(featurePage.passwordInput).toHaveValue(data.wrongPassword);"
+  ]
+}

@@ -1,0 +1,4002 @@
+{
+  "name": "nexolvi-new-login",
+  "description": "Frozen from run_1791472633997 (NexolviAdminPanel page map) and labelled per the plan's expected outcome for nexolvi-new after the capability/probe change: 21 GENERATED, 9 MANUAL (NETWORK_SIMULATE), 1 NEEDS_CONTEXT. See _notes for what was synthesized.",
+  "mode": "UI",
+  "projectId": "nexolvi-new",
+  "contract": {
+    "fixture": "featurePage",
+    "pageObject": "NexolviAdminPanelPage",
+    "states": [
+      {
+        "name": "login",
+        "urlPath": "/login"
+      },
+      {
+        "name": "start",
+        "urlPath": "/"
+      },
+      {
+        "name": "startSignedOut",
+        "urlPath": "/"
+      },
+      {
+        "name": "startMenu",
+        "urlPath": "/",
+        "overlay": "menu \"B\""
+      },
+      {
+        "name": "startLogOutDialog",
+        "urlPath": "/",
+        "overlay": "alertdialog \"Log out?\""
+      },
+      {
+        "name": "loginWithAlert",
+        "urlPath": "/login"
+      }
+    ],
+    "auth": {
+      "signedInMember": "dashboardHeading",
+      "signedOutMember": "signInButton"
+    },
+    "members": [
+      {
+        "name": "openLogin",
+        "kind": "method",
+        "state": "login",
+        "description": "Navigate to the \"login\" state (/login)."
+      },
+      {
+        "name": "openLoginWithAlert",
+        "kind": "method",
+        "state": "loginWithAlert",
+        "description": "Navigate to the \"loginWithAlert\" state (/login)."
+      },
+      {
+        "name": "openStart",
+        "kind": "method",
+        "state": "start",
+        "description": "Navigate to the \"start\" state (/) by signing in — it sits behind the login form (see signIn)."
+      },
+      {
+        "name": "visitStart",
+        "kind": "method",
+        "state": "start",
+        "description": "Requests the address of the \"start\" state (/) directly — no sign-in, no action. What the application shows for that request (the state itself, or a redirect to the login page) is what the step then asserts. Use it only for a step that says the user opens or navigates to that address."
+      },
+      {
+        "name": "visitStartSignedOut",
+        "kind": "method",
+        "state": "startSignedOut",
+        "description": "Requests the address of the \"startSignedOut\" state (/) directly — no sign-in, no action. What the application shows for that request (the state itself, or a redirect to the login page) is what the step then asserts. Use it only for a step that says the user opens or navigates to that address."
+      },
+      {
+        "name": "signIn",
+        "kind": "method",
+        "state": "start",
+        "description": "Signs in on the \"login\" state with the account the environment provides (NEXOLVI_EMAIL, NEXOLVI_PASSWORD) and lands on the \"start\" state (/), returning once dashboardHeading is visible. Verified by discovery; performs actions only and asserts nothing. Call it before any step that needs an authenticated session — never fill the sign-in form with credentials yourself.",
+        "landmark": "dashboardHeading"
+      },
+      {
+        "name": "failSignIn",
+        "kind": "method",
+        "state": "login",
+        "description": "Performs the sign-in discovery verified with values that match no account, from the \"login\" state, and lands on the \"loginWithAlert\" state (the error is showing). Performs actions only and asserts nothing. Use it for a precondition that says a sign-in has failed.",
+        "reachedState": "loginWithAlert"
+      },
+      {
+        "name": "postAuthLoginRequest",
+        "kind": "endpoint",
+        "state": "login",
+        "description": "POST /auth/login on api.nexolvi.ai: sent 1 time(s) by click signInButton in state \"login\"; JSON body keys login_id, password. Pass it to recordRequests() before the action that sends it.",
+        "method": "POST",
+        "pathPattern": "/auth/login",
+        "triggeredBy": "click signInButton in state \"login\""
+      },
+      {
+        "name": "getUsersMeAccessCompactRequest",
+        "kind": "endpoint",
+        "state": "login",
+        "description": "GET /users/me/access/compact on api.nexolvi.ai: sent 2 time(s) by click signInButton in state \"login\". Pass it to recordRequests() before the action that sends it.",
+        "method": "GET",
+        "pathPattern": "/users/me/access/compact",
+        "triggeredBy": "click signInButton in state \"login\""
+      },
+      {
+        "name": "loginClickSignInButtonFlow",
+        "kind": "flow",
+        "state": "login",
+        "description": "Verified action sequence in state \"login\": fill workEmailInput, fill passwordInput, click signInButton. Performs actions only and asserts nothing (verified by TC-NEXOLVIADMINPANEL-003, TC-NEXOLVIADMINPANEL-009, TC-NEXOLVIADMINPANEL-010, TC-NEXOLVIADMINPANEL-012, TC-NEXOLVIADMINPANEL-015, TC-NEXOLVIADMINPANEL-017, TC-NEXOLVIADMINPANEL-029, TC-NEXOLVIADMINPANEL-034, TC-NEXOLVIADMINPANEL-035).",
+        "flowId": "57d023bc7337",
+        "params": [
+          "workEmailInput",
+          "passwordInput"
+        ],
+        "actions": [
+          {
+            "member": "workEmailInput",
+            "op": "fill"
+          },
+          {
+            "member": "passwordInput",
+            "op": "fill"
+          },
+          {
+            "member": "signInButton",
+            "op": "click"
+          }
+        ]
+      },
+      {
+        "name": "nexolviImage",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "img \"Nexolvi\" (state: login)",
+        "matchesText": "Nexolvi"
+      },
+      {
+        "name": "onePlatformEveryBusinessConnectionHeading",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "heading \"One platform. Every business connection.\" (state: login)",
+        "matchesText": "One platform. Every business connection."
+      },
+      {
+        "name": "welcomeToNexolviHeading",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "heading \"Welcome to Nexolvi\" (state: login)",
+        "matchesText": "Welcome to Nexolvi"
+      },
+      {
+        "name": "workEmailInput",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "textbox \"Work email\" (state: login)",
+        "matchesText": "Work email"
+      },
+      {
+        "name": "passwordInput",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "password input \"PASSWORD\" (state: login)"
+      },
+      {
+        "name": "showPasswordButton",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "button \"Show password\" (state: login)",
+        "matchesText": "Show password"
+      },
+      {
+        "name": "rememberMeFor30DaysCheckbox",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "checkbox \"Remember me for 30 days\" (state: login)",
+        "matchesText": "Remember me for 30 days"
+      },
+      {
+        "name": "signInButton",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "button \"Sign in\" (state: login)",
+        "matchesText": "Sign in"
+      },
+      {
+        "name": "forMacosLink",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "link \"For macOS\" (state: login)",
+        "matchesText": "For macOS"
+      },
+      {
+        "name": "forWindowsLink",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "link \"For Windows\" (state: login)",
+        "matchesText": "For Windows"
+      },
+      {
+        "name": "contactYourAdministratorLink",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "link \"Contact your administrator\" (state: login)",
+        "matchesText": "Contact your administrator"
+      },
+      {
+        "name": "growAndRetainRevenueText",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "div — static text (state: login)",
+        "matchesText": "Grow and retain revenue"
+      },
+      {
+        "name": "nexocrmAndEngageFlowRunText",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "div — static text (state: login)",
+        "matchesText": "NexoCRM and Engage Flow run pipeline and campaigns off one customer record."
+      },
+      {
+        "name": "publishAndServeEveryCustomerText",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "div — static text (state: login)",
+        "matchesText": "Publish and serve every customer"
+      },
+      {
+        "name": "cmsChatbotsAndNexoDeskText",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "div — static text (state: login)",
+        "matchesText": "CMS, Chatbots and Nexo Desk share the same content, context and conversation."
+      },
+      {
+        "name": "measureAndGovernItAllText",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "div — static text (state: login)",
+        "matchesText": "Measure and govern it all"
+      },
+      {
+        "name": "performancePlusAndPlatformAdminText",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "div — static text (state: login)",
+        "matchesText": "Performance Plus and Platform Admin give one view of results, access and audit."
+      },
+      {
+        "name": "signInToAccessYourText",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "p — static text (state: login)",
+        "matchesText": "Sign in to access your Nexolvi workspace."
+      },
+      {
+        "name": "rememberMeFor30DaysText",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "span — static text (state: login)",
+        "matchesText": "Remember me for 30 days"
+      },
+      {
+        "name": "oneLoginYourEntireNexolviText",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "span — static text (state: login)",
+        "matchesText": "One login. Your entire Nexolvi workspace."
+      },
+      {
+        "name": "donTHaveAccessText",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "span — static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText (state: login)",
+        "containsText": "Don't have access?"
+      },
+      {
+        "name": "passwordVisibilityToggle",
+        "kind": "locator",
+        "state": "login",
+        "states": [
+          "login",
+          "startSignedOut",
+          "loginWithAlert"
+        ],
+        "description": "button — eye icon that toggles password visibility; its accessible name states the next action, so this matches it in both the masked and revealed states (state: login)"
+      },
+      {
+        "name": "nexolviLogoImage",
+        "kind": "locator",
+        "state": "start",
+        "description": "img \"Nexolvi Logo\" (state: start)",
+        "matchesText": "Nexolvi Logo"
+      },
+      {
+        "name": "engageFlowButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Engage Flow\" (state: start)",
+        "matchesText": "Engage Flow"
+      },
+      {
+        "name": "gptButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"GPT\" (state: start)",
+        "matchesText": "GPT"
+      },
+      {
+        "name": "nexogptButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"NexoGPT\" (state: start)",
+        "matchesText": "NexoGPT"
+      },
+      {
+        "name": "landingPagesButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Landing Pages\" (state: start)",
+        "matchesText": "Landing Pages"
+      },
+      {
+        "name": "affiliatesButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Affiliates\" (state: start)",
+        "matchesText": "Affiliates"
+      },
+      {
+        "name": "nexocrmButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"NexoCRM\" (state: start)",
+        "matchesText": "NexoCRM"
+      },
+      {
+        "name": "chatbotsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Chatbots\" (state: start)",
+        "matchesText": "Chatbots"
+      },
+      {
+        "name": "workOsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Work OS\" (state: start)",
+        "matchesText": "Work OS"
+      },
+      {
+        "name": "verificationSystemButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Verification System\" (state: start)",
+        "matchesText": "Verification System"
+      },
+      {
+        "name": "combobox",
+        "kind": "locator",
+        "state": "start",
+        "description": "combobox (state: start)"
+      },
+      {
+        "name": "bButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"B\" (state: start)",
+        "matchesText": "B"
+      },
+      {
+        "name": "dashboardButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Dashboard\" (state: start)",
+        "matchesText": "Dashboard"
+      },
+      {
+        "name": "blogsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Blogs\" (state: start)",
+        "matchesText": "Blogs"
+      },
+      {
+        "name": "authorsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Authors\" (state: start)",
+        "matchesText": "Authors"
+      },
+      {
+        "name": "pagesButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Pages\" (state: start)",
+        "matchesText": "Pages"
+      },
+      {
+        "name": "mediaButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Media\" (state: start)",
+        "matchesText": "Media"
+      },
+      {
+        "name": "menusButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Menus\" (state: start)",
+        "matchesText": "Menus"
+      },
+      {
+        "name": "contactRequestsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Contact Requests\" (state: start)",
+        "matchesText": "Contact Requests"
+      },
+      {
+        "name": "testimonialsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Testimonials\" (state: start)",
+        "matchesText": "Testimonials"
+      },
+      {
+        "name": "releasesButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Releases\" (state: start)",
+        "matchesText": "Releases"
+      },
+      {
+        "name": "mediaCoverageButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Media Coverage\" (state: start)",
+        "matchesText": "Media Coverage"
+      },
+      {
+        "name": "eventsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Events\" (state: start)",
+        "matchesText": "Events"
+      },
+      {
+        "name": "teamButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Team\" (state: start)",
+        "matchesText": "Team"
+      },
+      {
+        "name": "subscribersButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Subscribers\" (state: start)",
+        "matchesText": "Subscribers"
+      },
+      {
+        "name": "faqsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"FAQs\" (state: start)",
+        "matchesText": "FAQs"
+      },
+      {
+        "name": "servicesButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Services\" (state: start)",
+        "matchesText": "Services"
+      },
+      {
+        "name": "serviceCategoriesButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Service Categories\" (state: start)",
+        "matchesText": "Service Categories"
+      },
+      {
+        "name": "docsLibraryButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Docs Library\" (state: start)",
+        "matchesText": "Docs Library"
+      },
+      {
+        "name": "analyticsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Analytics\" (state: start)",
+        "matchesText": "Analytics"
+      },
+      {
+        "name": "siteAuditButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Site Audit\" (state: start)",
+        "matchesText": "Site Audit"
+      },
+      {
+        "name": "searchConsoleButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Search Console\" (state: start)",
+        "matchesText": "Search Console"
+      },
+      {
+        "name": "seoButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"SEO\" (state: start)",
+        "matchesText": "SEO"
+      },
+      {
+        "name": "backlinksButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Backlinks\" (state: start)",
+        "matchesText": "Backlinks"
+      },
+      {
+        "name": "keywordsButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Keywords\" (state: start)",
+        "matchesText": "Keywords"
+      },
+      {
+        "name": "collapseButton",
+        "kind": "locator",
+        "state": "start",
+        "description": "button \"Collapse\" (state: start)",
+        "matchesText": "Collapse"
+      },
+      {
+        "name": "dashboardHeading",
+        "kind": "locator",
+        "state": "start",
+        "description": "heading \"Dashboard\" (state: start)",
+        "matchesText": "Dashboard"
+      },
+      {
+        "name": "sitesHeading",
+        "kind": "locator",
+        "state": "start",
+        "description": "heading \"Sites\" (state: start)",
+        "matchesText": "Sites"
+      },
+      {
+        "name": "topEventsTodayHeading",
+        "kind": "locator",
+        "state": "start",
+        "description": "heading \"Top events today\" (state: start)",
+        "matchesText": "Top events today"
+      },
+      {
+        "name": "spanText",
+        "kind": "locator",
+        "state": "start",
+        "description": "span — static text (state: start)",
+        "matchesText": "/"
+      },
+      {
+        "name": "spanText2",
+        "kind": "locator",
+        "state": "start",
+        "description": "span — static text (state: start)",
+        "matchesText": "›"
+      },
+      {
+        "name": "websiteOverviewText",
+        "kind": "locator",
+        "state": "start",
+        "description": "p — static text (state: start)",
+        "matchesText": "Website overview"
+      },
+      {
+        "name": "bMenu",
+        "kind": "locator",
+        "state": "startMenu",
+        "description": "menu \"B\" (state: startMenu)"
+      },
+      {
+        "name": "profileMenuItem",
+        "kind": "locator",
+        "state": "startMenu",
+        "description": "menuitem \"Profile\" (state: startMenu)",
+        "matchesText": "Profile"
+      },
+      {
+        "name": "logoutMenuItem",
+        "kind": "locator",
+        "state": "startMenu",
+        "description": "menuitem \"Logout\" (state: startMenu)",
+        "matchesText": "Logout"
+      },
+      {
+        "name": "accountIdentifierText",
+        "kind": "locator",
+        "state": "startMenu",
+        "description": "span — the account identifier the session signed in with (email or username) as the page shows it, read from NEXOLVI_EMAIL at runtime — assert that it is visible; never assert, type or bind its literal value (state: startMenu)",
+        "envVar": "NEXOLVI_EMAIL"
+      },
+      {
+        "name": "logOutDialog",
+        "kind": "locator",
+        "state": "startLogOutDialog",
+        "description": "alertdialog \"Log out?\" (state: startLogOutDialog)"
+      },
+      {
+        "name": "logOutHeading",
+        "kind": "locator",
+        "state": "startLogOutDialog",
+        "description": "heading \"Log out?\" (state: startLogOutDialog)",
+        "matchesText": "Log out?"
+      },
+      {
+        "name": "cancelButton",
+        "kind": "locator",
+        "state": "startLogOutDialog",
+        "description": "button \"Cancel\" (state: startLogOutDialog)",
+        "matchesText": "Cancel"
+      },
+      {
+        "name": "logOutButton",
+        "kind": "locator",
+        "state": "startLogOutDialog",
+        "description": "button \"Log out\" (state: startLogOutDialog)",
+        "matchesText": "Log out"
+      },
+      {
+        "name": "areYouSureYouWantText",
+        "kind": "locator",
+        "state": "startLogOutDialog",
+        "description": "p — static text (state: startLogOutDialog)",
+        "matchesText": "Are you sure you want to log out? Any unsaved changes will be lost."
+      },
+      {
+        "name": "loginErrorAlert",
+        "kind": "locator",
+        "state": "loginWithAlert",
+        "description": "alert — banner shown on the login form after a failed sign-in; its text is the failure message (state: loginWithAlert)"
+      }
+    ]
+  },
+  "testCases": [
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-001",
+      "title": "Unauthenticated user visiting the login URL sees the sign-in screen at that URL",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Smoke",
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-1"
+      ],
+      "objective": "Verifies AC-1: Unauthenticated user visiting the login URL sees the sign-in screen at that URL",
+      "precondition": "the user has no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user has no active session",
+          "expected": [
+            "the session state is unauthenticated"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user navigates to \"https://admin.nexolvi.ai/login\"",
+          "expected": [
+            "the sign-in screen is displayed and the address bar still shows \"https://admin.nexolvi.ai/login\""
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "0359fd59c134",
+      "capabilities": [
+        "UI_DOM"
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-002",
+      "title": "Sign-in screen initial state shows correct fields and default values",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Functional",
+        "UI"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-2",
+        "AC-22",
+        "AC-27"
+      ],
+      "objective": "Verifies AC-2, AC-22, AC-27: Sign-in screen initial state shows correct fields and default values",
+      "precondition": "the user has no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user has no active session",
+          "expected": [
+            "the session state is unauthenticated"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user navigates to \"https://admin.nexolvi.ai/login\"",
+          "expected": [
+            "the Work email field is focused and empty, the Password field is empty and masked, the 'Remember me for 30 days' checkbox is checked, the Sign In button is disabled, no error banner is shown, and the 'Forgot password?' button is not rendered"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "8f76b9293ecf",
+      "capabilities": [
+        "UI_DOM"
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-003",
+      "title": "Successful sign-in with Remember me checked stores token in local storage and navigates to Dashboard",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Smoke",
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-9",
+        "AC-11",
+        "BR-3",
+        "BR-8",
+        "BR-9"
+      ],
+      "objective": "Verifies AC-9, AC-11, BR-3, BR-8, BR-9: Successful sign-in with Remember me checked stores token in local storage and navigates to Dashboard",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field and {{validPassword}} in the Password field, leaves 'Remember me for 30 days' checked, and clicks 'Sign In'",
+          "expected": [
+            "the user is navigated to \"/\" and the Dashboard heading is displayed, and local storage holds the access token under \"access_token\" and an expiry stamp under \"auth_expires_at\""
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "2f8f81f8e45b",
+      "capabilities": [
+        "UI_DOM",
+        "STORAGE_READ"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "STORAGE_READ",
+          "stepIndex": 2,
+          "evidence": "local storage",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-005",
+      "title": "Clicking Cancel in the logout dialog keeps the session and returns to the current page",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-14",
+        "AC-15"
+      ],
+      "objective": "Verifies AC-14, AC-15: Clicking Cancel in the logout dialog keeps the session and returns to the current page",
+      "precondition": "the user is signed in and on the Dashboard",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is signed in and on the Dashboard",
+          "expected": [
+            "the Dashboard is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user clicks 'Logout' in the avatar menu",
+          "expected": [
+            "the native browser confirmation dialog is shown with the message 'Are you sure you want to log out? Any unsaved changes will be lost.' and buttons labelled 'Cancel' and 'Logout'"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user clicks 'Cancel' in the dialog",
+          "expected": [
+            "the dialog is dismissed and the user remains on the Dashboard with the session intact"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "bf048e17a28b",
+      "capabilities": [
+        "UI_DOM"
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-006",
+      "title": "Failed sign-in shows Login failed banner and preserves field values",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "Functional",
+        "Error-Handling"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-19"
+      ],
+      "objective": "Verifies AC-19: Failed sign-in shows Login failed banner and preserves field values",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{invalidEmail}} in the Work email field, {{invalidPassword}} in the Password field, and clicks 'Sign In'",
+          "expected": [
+            "the error banner containing the text 'Login failed' is displayed, the Sign In button returns to its enabled state, both field values are preserved, the URL remains \"https://admin.nexolvi.ai/login\", and nothing is stored"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{invalidEmail}}",
+              "fixtureKey": "invalidEmail"
+            },
+            {
+              "token": "{{invalidPassword}}",
+              "envVar": "ARIA_INVALID_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "1b76a941c695",
+      "capabilities": [
+        "UI_DOM",
+        "STORAGE_READ"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "STORAGE_READ",
+          "stepIndex": 2,
+          "evidence": "nothing is stored",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-007",
+      "title": "Non-2xx response with a message field displays that message verbatim in the error banner",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "Functional",
+        "Error-Handling"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-42"
+      ],
+      "objective": "Verifies AC-42: Non-2xx response with a message field displays that message verbatim in the error banner",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway returns a non-2xx response whose body contains a top-level string message field with value {{serverErrorMessage}}",
+          "expected": [
+            "the error banner displays the text {{serverErrorMessage}} verbatim"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            },
+            {
+              "token": "{{serverErrorMessage}}",
+              "unresolved": true
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "2c9f1b1a6ac7",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_SIMULATE",
+          "stepIndex": 2,
+          "evidence": "gateway returns",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-008",
+      "title": "Non-2xx response with an empty body displays Login failed in the error banner",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "Functional",
+        "Error-Handling"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-43"
+      ],
+      "objective": "Verifies AC-43: Non-2xx response with an empty body displays Login failed in the error banner",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway returns a non-2xx response with an empty body",
+          "expected": [
+            "the error banner displays the text 'Login failed'"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "619c111cd91d",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_SIMULATE",
+          "stepIndex": 2,
+          "evidence": "gateway returns",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-009",
+      "title": "2xx response with an empty body displays Empty response from server in the error banner",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "Functional",
+        "Error-Handling"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-44"
+      ],
+      "objective": "Verifies AC-44: 2xx response with an empty body displays Empty response from server in the error banner",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway returns a 2xx response with an empty body",
+          "expected": [
+            "the error banner displays the text 'Empty response from server'"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "2d855608a52b",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_SIMULATE",
+          "stepIndex": 2,
+          "evidence": "gateway returns",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-010",
+      "title": "2xx response with a non-JSON body displays Invalid JSON response from server in the error banner",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "Functional",
+        "Error-Handling"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-45"
+      ],
+      "objective": "Verifies AC-45: 2xx response with a non-JSON body displays Invalid JSON response from server in the error banner",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway returns a 2xx response with a non-JSON body",
+          "expected": [
+            "the error banner displays the text 'Invalid JSON response from server'"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "726ef2c853af",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_SIMULATE",
+          "stepIndex": 2,
+          "evidence": "gateway returns",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-011",
+      "title": "2xx JSON response with no recognised token field displays Access token not found in the error banner",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "Functional",
+        "Error-Handling"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-46"
+      ],
+      "objective": "Verifies AC-46: 2xx JSON response with no recognised token field displays Access token not found in the error banner",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway returns a 2xx JSON response that contains no recognised token field",
+          "expected": [
+            "the error banner displays the text 'Access token not found in login response'"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "d74a0442e0f5",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_SIMULATE",
+          "stepIndex": 2,
+          "evidence": "gateway returns",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-012",
+      "title": "Network failure displays the browser network error text in the error banner and the form remains usable",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "Functional",
+        "Error-Handling"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-47"
+      ],
+      "objective": "Verifies AC-47: Network failure displays the browser network error text in the error banner and the form remains usable",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In', and the gateway is unreachable",
+          "expected": [
+            "the error banner displays the browser's own network error text and the Work email field, Password field, and Sign In button remain usable with the text \"This site can’t be reached\""
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "f2ac10b4746c",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_SIMULATE",
+          "stepIndex": 2,
+          "evidence": "gateway is unreachable",
+          "source": "RULE"
+        },
+        {
+          "capability": "NETWORK_SIMULATE",
+          "stepIndex": 2,
+          "evidence": "network error",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-013",
+      "title": "Sign In button is disabled when both fields are empty and Enter sends no request",
+      "type": "Edge",
+      "priority": "Medium",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-3",
+        "AC-4",
+        "BR-1"
+      ],
+      "objective": "Verifies AC-3, AC-4, BR-1: Sign In button is disabled when both fields are empty and Enter sends no request",
+      "precondition": "the user is on the sign-in screen with both fields empty",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with both fields empty",
+          "expected": [
+            "the Sign In button is disabled"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user presses Enter while the Sign In button is disabled",
+          "expected": [
+            "no request is sent and the Sign In button remains disabled"
+          ],
+          "testData": "User does not enter any value since we are validating both fields are empty and Enter sends no request",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "e4219f713c71",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_OBSERVE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_OBSERVE",
+          "stepIndex": 2,
+          "evidence": "no request",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-014",
+      "title": "Whitespace-only values in both fields enable the Sign In button and are sent untrimmed",
+      "type": "Edge",
+      "priority": "Medium",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-5",
+        "BR-2"
+      ],
+      "objective": "Verifies AC-5, BR-2: Whitespace-only values in both fields enable the Sign In button and are sent untrimmed",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters a whitespace-only value in the Work email field and a whitespace-only value in the Password field",
+          "expected": [
+            "the Sign In button becomes enabled"
+          ],
+          "testData": "space",
+          "data": []
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user clicks 'Sign In'",
+          "expected": [
+            "the values are sent to the gateway exactly as typed with no trimming"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "f0dcb9ce8ce9",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_OBSERVE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_OBSERVE",
+          "stepIndex": 3,
+          "evidence": "sent to the gateway",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-015",
+      "title": "While sign-in request is in flight the button is disabled with label Signing in… and fields remain editable",
+      "type": "Edge",
+      "priority": "Medium",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-7"
+      ],
+      "objective": "Verifies AC-7: While sign-in request is in flight the button is disabled with label Signing in… and fields remain editable",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, and clicks 'Sign In' while the request is in flight",
+          "expected": [
+            "the Sign In button is disabled with its label changed to 'Signing in…', and the Work email field, Password field, and 'Remember me for 30 days' checkbox remain editable"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "b7238fe77768",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_SIMULATE",
+          "stepIndex": 2,
+          "evidence": "in flight",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-016",
+      "title": "Confirming logout clears local storage, navigates to login, and shows the sign-in screen in its initial state",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-16",
+        "AC-17",
+        "BR-7"
+      ],
+      "objective": "Verifies AC-16, AC-17, BR-7: Confirming logout clears local storage, navigates to login, and shows the sign-in screen in its initial state",
+      "precondition": "the user is signed in and on the Dashboard",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is signed in and on the Dashboard",
+          "expected": [
+            "the Dashboard is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user clicks 'Logout' in the avatar menu",
+          "expected": [
+            "the 'Log out?' dialog is shown with the message 'Are you sure you want to log out? Any unsaved changes will be lost.' and buttons labelled 'Cancel' and 'Log out'"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user clicks 'Logout' in the dialog",
+          "expected": [
+            "local storage is cleared completely, the application navigates to /login without a page reload, and the sign-in screen is shown with no banner, empty fields, and the 'Remember me for 30 days' checkbox checked"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 4,
+          "keyword": "When",
+          "action": "the user presses the browser Back button",
+          "expected": [
+            "the address bar changes to \"/\" but the sign-in screen is still displayed"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "29822fbfe9df",
+      "capabilities": [
+        "UI_DOM",
+        "STORAGE_READ"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "STORAGE_READ",
+          "stepIndex": 3,
+          "evidence": "local storage",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-017",
+      "title": "Access-context call failure after valid token still lands the user on the Dashboard",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-13",
+        "BR-14"
+      ],
+      "objective": "Verifies AC-13, BR-14: Access-context call failure after valid token still lands the user on the Dashboard",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, clicks 'Sign In', and the access-context call fails after a valid token is received",
+          "expected": [
+            "the user is navigated to \"/\" with no error shown to the user"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "11cb04b0278c",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_SIMULATE",
+          "stepIndex": 2,
+          "evidence": "access-context call fails",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-020",
+      "title": "Sign In button becomes enabled only when both fields contain at least one character",
+      "type": "Edge",
+      "priority": "Medium",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-3",
+        "BR-1"
+      ],
+      "objective": "Verifies AC-3, BR-1: Sign In button becomes enabled only when both fields contain at least one character",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the Sign In button is disabled"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field and leaves the Password field empty",
+          "expected": [
+            "the Sign In button remains disabled"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user clears the Work email field and enters {{validPassword}} in the Password field",
+          "expected": [
+            "the Sign In button remains disabled"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field",
+          "expected": [
+            "the Sign In button becomes enabled"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "d64c4c0a144a",
+      "capabilities": [
+        "UI_DOM"
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-021",
+      "title": "Sign-in screen layout at wide and narrow viewports",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "UI"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-23",
+        "AC-24",
+        "AC-25"
+      ],
+      "objective": "Verifies AC-23, AC-24, AC-25: Sign-in screen layout at wide and narrow viewports",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user views the screen at a viewport width of 1150 px or wider",
+          "expected": [
+            "the card displays two columns: a brand panel on the left at approximately 48% width and a form panel on the right with a max-width of 424 px"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user views the screen at a viewport width below 1150 px",
+          "expected": [
+            "the card is edge-to-edge with the brand panel stacked above the form panel and no horizontal overflow"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "ea7d2480ce6d",
+      "capabilities": [
+        "UI_DOM",
+        "VIEWPORT",
+        "CSS_STYLE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "VIEWPORT",
+          "stepIndex": 2,
+          "evidence": "viewport",
+          "source": "RULE"
+        },
+        {
+          "capability": "VIEWPORT",
+          "stepIndex": 2,
+          "evidence": "two columns",
+          "source": "RULE"
+        },
+        {
+          "capability": "CSS_STYLE",
+          "stepIndex": 2,
+          "evidence": "max-width",
+          "source": "RULE"
+        },
+        {
+          "capability": "VIEWPORT",
+          "stepIndex": 3,
+          "evidence": "viewport",
+          "source": "RULE"
+        },
+        {
+          "capability": "VIEWPORT",
+          "stepIndex": 3,
+          "evidence": "stacked above",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-022",
+      "title": "Brand panel and form panel contain the documented content",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "UI"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-26",
+        "AC-27"
+      ],
+      "objective": "Verifies AC-26, AC-27: Brand panel and form panel contain the documented content",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user views the brand panel",
+          "expected": [
+            "the Nexolvi logo with alt text 'Nexolvi' is displayed (not a link), the H1 'One platform. Every business connection.' is shown with the second sentence in light blue, and the three highlights 'Grow and retain revenue', 'Publish and serve every customer', and 'Measure and govern it all' are present"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user views the form panel",
+          "expected": [
+            "the H2 'Welcome to Nexolvi', the subtitle 'Sign in to access your Nexolvi workspace.', the Work email field labelled 'WORK EMAIL' with placeholder 'you@company.com', the Password field labelled 'PASSWORD' with placeholder 'Enter your password', the 'Remember me for 30 days' checkbox, the Sign In button, download links, and the footer are all present"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "917cf8ff739b",
+      "capabilities": [
+        "UI_DOM",
+        "CSS_STYLE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "CSS_STYLE",
+          "stepIndex": 2,
+          "evidence": "light blue",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-023",
+      "title": "Work email field is auto-focused and Password field is masked on page load",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "UI"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-28",
+        "AC-29"
+      ],
+      "objective": "Verifies AC-28, AC-29: Work email field is auto-focused and Password field is masked on page load",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user observes the initial field states",
+          "expected": [
+            "the Work email field is focused and carries the autofill hint 'username' and mobile keyboard hint 'email', and the Password field is masked by default"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "b1c564cd290d",
+      "capabilities": [
+        "UI_DOM"
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-024",
+      "title": "Show/hide password icon toggles mask without submitting the form",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "UI"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-30"
+      ],
+      "objective": "Verifies AC-30: Show/hide password icon toggles mask without submitting the form",
+      "precondition": "the user is on the sign-in screen and has entered a value in the Password field",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen and has entered a value in the Password field",
+          "expected": [
+            "the Password field is masked and the icon button is labelled 'Show password'"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user clicks the show/hide password icon button",
+          "expected": [
+            "the Password field is unmasked and the icon button label changes to 'Hide password' and the form is not submitted"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user clicks the show/hide password icon button again",
+          "expected": [
+            "the Password field is masked again and the icon button label changes to 'Show password'"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "fb933a9bbb87",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_OBSERVE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_OBSERVE",
+          "stepIndex": 2,
+          "evidence": "form is not submitted",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-025",
+      "title": "Remember me checkbox is checked by default and toggles on click of box or label",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "UI"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-31"
+      ],
+      "objective": "Verifies AC-31: Remember me checkbox is checked by default and toggles on click of box or label",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the 'Remember me for 30 days' checkbox is checked by default"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user clicks the checkbox",
+          "expected": [
+            "the checkbox becomes unchecked"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 3,
+          "keyword": "When",
+          "action": "the user clicks the checkbox label text",
+          "expected": [
+            "the checkbox becomes checked again"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "f89cdf7b7f31",
+      "capabilities": [
+        "UI_DOM"
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-026",
+      "title": "Tab order with empty form follows the documented sequence",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "UI"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-34"
+      ],
+      "objective": "Verifies AC-34: Tab order with empty form follows the documented sequence",
+      "precondition": "the user is on the sign-in screen with both fields empty",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with both fields empty",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user tabs through the focusable elements",
+          "expected": [
+            "the tab order is: Work email → Password → 'Remember me for 30 days' checkbox → 'For macOS' → 'For Windows' → 'Contact your administrator', and the Sign In button is not in the tab sequence"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "b99e2b171262",
+      "capabilities": [
+        "UI_DOM",
+        "KEYBOARD_NAV"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "KEYBOARD_NAV",
+          "stepIndex": 2,
+          "evidence": "tabs through",
+          "source": "RULE"
+        },
+        {
+          "capability": "KEYBOARD_NAV",
+          "stepIndex": 2,
+          "evidence": "tab order",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-027",
+      "title": "Footer links and download links contain the correct targets",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "UI"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-35",
+        "AC-36"
+      ],
+      "objective": "Verifies AC-35, AC-36: Footer links and download links contain the correct targets",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user inspects the footer and download links",
+          "expected": [
+            "the footer contains 'One login. Your entire Nexolvi workspace.' and 'Don't have access? Contact your administrator' where 'Contact your administrator' is a mailto:info@nexolvi.ai link that is underlined on hover, the 'For macOS' link points to \"http://cdn.nexolvi.ai/dmg/Nexolvi%20Admin%20Panel-1.0.0-universal.dmg\" and opens in the same tab, and the 'For Windows' link points to the corresponding .exe URL and opens in the same tab"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "b31b38434ee9",
+      "capabilities": [
+        "UI_DOM",
+        "CSS_STYLE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "CSS_STYLE",
+          "stepIndex": 2,
+          "evidence": "underlined",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-028",
+      "title": "Browser tab title is Nexolvi on a fresh load of the sign-in screen",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "UI"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-37"
+      ],
+      "objective": "Verifies AC-37: Browser tab title is Nexolvi on a fresh load of the sign-in screen",
+      "precondition": "the user has no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user has no active session",
+          "expected": [
+            "the session state is unauthenticated"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user navigates to \"https://admin.nexolvi.ai/login\"",
+          "expected": [
+            "the browser tab title is 'Nexolvi'"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "78af649c18a4",
+      "capabilities": [
+        "UI_DOM"
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-029",
+      "title": "403 from access-levels call after sign-in has no visible effect and user stays on Dashboard",
+      "type": "Edge",
+      "priority": "Medium",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-48"
+      ],
+      "objective": "Verifies AC-48: 403 from access-levels call after sign-in has no visible effect and user stays on Dashboard",
+      "precondition": "the user is on the sign-in screen with no active session",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with no active session",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field, {{validPassword}} in the Password field, clicks 'Sign In', and the GET /users/tenants/{tenantId}/levels call returns 403",
+          "expected": [
+            "no error is shown and the user remains on the Dashboard at \"/\""
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "6c81e2489a88",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_OBSERVE",
+        "NETWORK_SIMULATE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_OBSERVE",
+          "stepIndex": 2,
+          "evidence": "GET /users/tenants/{tenantId}/levels",
+          "source": "RULE"
+        },
+        {
+          "capability": "NETWORK_SIMULATE",
+          "stepIndex": 2,
+          "evidence": "levels call returns",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-030",
+      "title": "Clicking show/hide password icon while a banner is visible does not remove the banner",
+      "type": "Edge",
+      "priority": "Medium",
+      "labels": [
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-21"
+      ],
+      "objective": "Verifies AC-21: Clicking show/hide password icon while a banner is visible does not remove the banner",
+      "precondition": "the user is on the sign-in screen and an error banner is visible and a value is present in the Password field",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen and an error banner is visible and a value is present in the Password field",
+          "expected": [
+            "the error banner is displayed with the text \"Login failed\""
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user clicks the show/hide password icon button",
+          "expected": [
+            "the error banner remains visible with the text \"Login failed\""
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "48f13ea281f5",
+      "capabilities": [
+        "UI_DOM"
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-031",
+      "title": "Sign In button is full-width dark navy and appears faded with not-allowed cursor when disabled",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "UI"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-32"
+      ],
+      "objective": "Verifies AC-32: Sign In button is full-width dark navy and appears faded with not-allowed cursor when disabled",
+      "precondition": "the user is on the sign-in screen with both fields empty",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen with both fields empty",
+          "expected": [
+            "the Sign In button is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user views the Sign In button state",
+          "expected": [
+            "the Sign In button is full-width and dark navy and appears faded with a not-allowed cursor"
+          ],
+          "testData": "",
+          "data": []
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "e2c14d17129a",
+      "capabilities": [
+        "UI_DOM",
+        "CSS_STYLE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "CSS_STYLE",
+          "stepIndex": 2,
+          "evidence": "full-width",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-032",
+      "title": "Error banner has correct role, styling, and shake animation when sign-in fails",
+      "type": "Negative",
+      "priority": "High",
+      "labels": [
+        "UI",
+        "Accessibility",
+        "Error-Handling"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-33",
+        "AC-38"
+      ],
+      "objective": "Verifies AC-33, AC-38: Error banner has correct role, styling, and shake animation when sign-in fails",
+      "precondition": "the user is on the sign-in screen",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{invalidEmail}} in the Work email field and {{invalidPassword}} in the Password field and clicks Sign In",
+          "expected": [
+            "the error banner is displayed as a pink box with a red warning icon and dark red message text, appears above the form, has no close button, plays a short shake animation, and carries role='alert'"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{invalidEmail}}",
+              "fixtureKey": "invalidEmail"
+            },
+            {
+              "token": "{{invalidPassword}}",
+              "envVar": "ARIA_INVALID_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "94965f8c2090",
+      "capabilities": [
+        "UI_DOM",
+        "CSS_STYLE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "CSS_STYLE",
+          "stepIndex": 2,
+          "evidence": "pink",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-034",
+      "title": "Clicking Sign In with valid credentials sends exactly one POST to the login endpoint",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Smoke",
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-6"
+      ],
+      "objective": "Verifies AC-6: Clicking Sign In with valid credentials sends exactly one POST to the login endpoint",
+      "precondition": "the user is on the sign-in screen",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field and {{validPassword}} in the Password field and clicks Sign In",
+          "expected": [
+            "exactly one POST is sent to https://api.nexolvi.ai/auth/login with body { \"login_id\": \"{{validEmail}}\", \"password\": \"{{validPassword}}\" }"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "8cb4cb7b09ab",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_OBSERVE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_OBSERVE",
+          "stepIndex": 2,
+          "evidence": "exactly one POST",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-035",
+      "title": "Successful sign-in issues access-context requests and navigates to the Dashboard",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Smoke",
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-8"
+      ],
+      "objective": "Verifies AC-8: Successful sign-in issues access-context requests and navigates to the Dashboard",
+      "precondition": "the user is on the sign-in screen",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user is on the sign-in screen",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user enters {{validEmail}} in the Work email field and {{validPassword}} in the Password field and clicks Sign In",
+          "expected": [
+            "the application issues two GET requests to https://api.nexolvi.ai/users/me/access/compact bearing the Bearer token and the user is navigated to /"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{validEmail}}",
+              "envVar": "NEXOLVI_EMAIL"
+            },
+            {
+              "token": "{{validPassword}}",
+              "envVar": "NEXOLVI_PASSWORD"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "c6da78204b11",
+      "capabilities": [
+        "UI_DOM",
+        "NETWORK_OBSERVE"
+      ],
+      "capabilityDemands": [
+        {
+          "capability": "NETWORK_OBSERVE",
+          "stepIndex": 2,
+          "evidence": "issues two GET requests",
+          "source": "RULE"
+        }
+      ]
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-036",
+      "title": "After logout navigating directly to a protected URL shows the sign-in screen",
+      "type": "Positive",
+      "priority": "High",
+      "labels": [
+        "Regression",
+        "Functional"
+      ],
+      "featureId": "F-01",
+      "userStoryId": "US-01",
+      "requirementRefs": [
+        "AC-18"
+      ],
+      "objective": "Verifies AC-18: After logout navigating directly to a protected URL shows the sign-in screen",
+      "precondition": "the user has completed logout and the sign-in screen is displayed at /login",
+      "steps": [
+        {
+          "index": 1,
+          "keyword": "Given",
+          "action": "the user has completed logout and the sign-in screen is displayed at /login",
+          "expected": [
+            "the sign-in screen is displayed"
+          ],
+          "testData": "",
+          "data": []
+        },
+        {
+          "index": 2,
+          "keyword": "When",
+          "action": "the user navigates directly to {{protectedSubPageUrl}}",
+          "expected": [
+            "the sign-in screen is shown rather than any protected content"
+          ],
+          "testData": "",
+          "data": [
+            {
+              "token": "{{protectedSubPageUrl}}",
+              "fixtureKey": "protectedSubPageUrl"
+            }
+          ]
+        }
+      ],
+      "targetBrowsers": [],
+      "hash": "48b830e8723b",
+      "capabilities": [
+        "UI_DOM"
+      ]
+    }
+  ],
+  "flowsByTcKey": {
+    "TC-NEXOLVIADMINPANEL-001": [],
+    "TC-NEXOLVIADMINPANEL-002": [],
+    "TC-NEXOLVIADMINPANEL-003": [
+      {
+        "member": "loginClickSignInButtonFlow",
+        "params": [
+          "workEmailInput",
+          "passwordInput"
+        ],
+        "actions": [
+          {
+            "member": "workEmailInput",
+            "op": "fill"
+          },
+          {
+            "member": "passwordInput",
+            "op": "fill"
+          },
+          {
+            "member": "signInButton",
+            "op": "click"
+          }
+        ],
+        "calls": [
+          {
+            "workEmailInput": {
+              "kind": "env",
+              "name": "NEXOLVI_EMAIL",
+              "expression": "env('NEXOLVI_EMAIL')"
+            },
+            "passwordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            }
+          }
+        ],
+        "stepIndexes": [
+          2
+        ]
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-005": [],
+    "TC-NEXOLVIADMINPANEL-006": [],
+    "TC-NEXOLVIADMINPANEL-007": [],
+    "TC-NEXOLVIADMINPANEL-008": [],
+    "TC-NEXOLVIADMINPANEL-009": [
+      {
+        "member": "loginClickSignInButtonFlow",
+        "params": [
+          "workEmailInput",
+          "passwordInput"
+        ],
+        "actions": [
+          {
+            "member": "workEmailInput",
+            "op": "fill"
+          },
+          {
+            "member": "passwordInput",
+            "op": "fill"
+          },
+          {
+            "member": "signInButton",
+            "op": "click"
+          }
+        ],
+        "calls": [
+          {
+            "workEmailInput": {
+              "kind": "env",
+              "name": "NEXOLVI_EMAIL",
+              "expression": "env('NEXOLVI_EMAIL')"
+            },
+            "passwordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            }
+          }
+        ],
+        "stepIndexes": [
+          2
+        ]
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-010": [
+      {
+        "member": "loginClickSignInButtonFlow",
+        "params": [
+          "workEmailInput",
+          "passwordInput"
+        ],
+        "actions": [
+          {
+            "member": "workEmailInput",
+            "op": "fill"
+          },
+          {
+            "member": "passwordInput",
+            "op": "fill"
+          },
+          {
+            "member": "signInButton",
+            "op": "click"
+          }
+        ],
+        "calls": [
+          {
+            "workEmailInput": {
+              "kind": "env",
+              "name": "NEXOLVI_EMAIL",
+              "expression": "env('NEXOLVI_EMAIL')"
+            },
+            "passwordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            }
+          }
+        ],
+        "stepIndexes": [
+          2
+        ]
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-011": [],
+    "TC-NEXOLVIADMINPANEL-012": [
+      {
+        "member": "loginClickSignInButtonFlow",
+        "params": [
+          "workEmailInput",
+          "passwordInput"
+        ],
+        "actions": [
+          {
+            "member": "workEmailInput",
+            "op": "fill"
+          },
+          {
+            "member": "passwordInput",
+            "op": "fill"
+          },
+          {
+            "member": "signInButton",
+            "op": "click"
+          }
+        ],
+        "calls": [
+          {
+            "workEmailInput": {
+              "kind": "env",
+              "name": "NEXOLVI_EMAIL",
+              "expression": "env('NEXOLVI_EMAIL')"
+            },
+            "passwordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            }
+          }
+        ],
+        "stepIndexes": [
+          2
+        ]
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-013": [],
+    "TC-NEXOLVIADMINPANEL-014": [],
+    "TC-NEXOLVIADMINPANEL-015": [
+      {
+        "member": "loginClickSignInButtonFlow",
+        "params": [
+          "workEmailInput",
+          "passwordInput"
+        ],
+        "actions": [
+          {
+            "member": "workEmailInput",
+            "op": "fill"
+          },
+          {
+            "member": "passwordInput",
+            "op": "fill"
+          },
+          {
+            "member": "signInButton",
+            "op": "click"
+          }
+        ],
+        "calls": [
+          {
+            "workEmailInput": {
+              "kind": "env",
+              "name": "NEXOLVI_EMAIL",
+              "expression": "env('NEXOLVI_EMAIL')"
+            },
+            "passwordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            }
+          }
+        ],
+        "stepIndexes": [
+          2
+        ]
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-016": [],
+    "TC-NEXOLVIADMINPANEL-017": [
+      {
+        "member": "loginClickSignInButtonFlow",
+        "params": [
+          "workEmailInput",
+          "passwordInput"
+        ],
+        "actions": [
+          {
+            "member": "workEmailInput",
+            "op": "fill"
+          },
+          {
+            "member": "passwordInput",
+            "op": "fill"
+          },
+          {
+            "member": "signInButton",
+            "op": "click"
+          }
+        ],
+        "calls": [
+          {
+            "workEmailInput": {
+              "kind": "env",
+              "name": "NEXOLVI_EMAIL",
+              "expression": "env('NEXOLVI_EMAIL')"
+            },
+            "passwordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            }
+          }
+        ],
+        "stepIndexes": [
+          2
+        ]
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-020": [],
+    "TC-NEXOLVIADMINPANEL-021": [],
+    "TC-NEXOLVIADMINPANEL-022": [],
+    "TC-NEXOLVIADMINPANEL-023": [],
+    "TC-NEXOLVIADMINPANEL-024": [],
+    "TC-NEXOLVIADMINPANEL-025": [],
+    "TC-NEXOLVIADMINPANEL-026": [],
+    "TC-NEXOLVIADMINPANEL-027": [],
+    "TC-NEXOLVIADMINPANEL-028": [],
+    "TC-NEXOLVIADMINPANEL-029": [
+      {
+        "member": "loginClickSignInButtonFlow",
+        "params": [
+          "workEmailInput",
+          "passwordInput"
+        ],
+        "actions": [
+          {
+            "member": "workEmailInput",
+            "op": "fill"
+          },
+          {
+            "member": "passwordInput",
+            "op": "fill"
+          },
+          {
+            "member": "signInButton",
+            "op": "click"
+          }
+        ],
+        "calls": [
+          {
+            "workEmailInput": {
+              "kind": "env",
+              "name": "NEXOLVI_EMAIL",
+              "expression": "env('NEXOLVI_EMAIL')"
+            },
+            "passwordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            }
+          }
+        ],
+        "stepIndexes": [
+          2
+        ]
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-030": [],
+    "TC-NEXOLVIADMINPANEL-031": [],
+    "TC-NEXOLVIADMINPANEL-032": [],
+    "TC-NEXOLVIADMINPANEL-034": [
+      {
+        "member": "loginClickSignInButtonFlow",
+        "params": [
+          "workEmailInput",
+          "passwordInput"
+        ],
+        "actions": [
+          {
+            "member": "workEmailInput",
+            "op": "fill"
+          },
+          {
+            "member": "passwordInput",
+            "op": "fill"
+          },
+          {
+            "member": "signInButton",
+            "op": "click"
+          }
+        ],
+        "calls": [
+          {
+            "workEmailInput": {
+              "kind": "env",
+              "name": "NEXOLVI_EMAIL",
+              "expression": "env('NEXOLVI_EMAIL')"
+            },
+            "passwordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            }
+          }
+        ],
+        "stepIndexes": [
+          2
+        ]
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-035": [
+      {
+        "member": "loginClickSignInButtonFlow",
+        "params": [
+          "workEmailInput",
+          "passwordInput"
+        ],
+        "actions": [
+          {
+            "member": "workEmailInput",
+            "op": "fill"
+          },
+          {
+            "member": "passwordInput",
+            "op": "fill"
+          },
+          {
+            "member": "signInButton",
+            "op": "click"
+          }
+        ],
+        "calls": [
+          {
+            "workEmailInput": {
+              "kind": "env",
+              "name": "NEXOLVI_EMAIL",
+              "expression": "env('NEXOLVI_EMAIL')"
+            },
+            "passwordInput": {
+              "kind": "env",
+              "name": "NEXOLVI_PASSWORD",
+              "expression": "env('NEXOLVI_PASSWORD')"
+            }
+          }
+        ],
+        "stepIndexes": [
+          2
+        ]
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-036": []
+  },
+  "verifiedStatesByTcKey": {
+    "TC-NEXOLVIADMINPANEL-001": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-002": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-003": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-005": {
+      "0": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "1": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "2": {
+        "state": "startLogOutDialog",
+        "urlPath": "/",
+        "overlay": "alertdialog \"Log out?\""
+      },
+      "3": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-006": {},
+    "TC-NEXOLVIADMINPANEL-007": {},
+    "TC-NEXOLVIADMINPANEL-008": {},
+    "TC-NEXOLVIADMINPANEL-009": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-010": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-011": {},
+    "TC-NEXOLVIADMINPANEL-012": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-013": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-014": {},
+    "TC-NEXOLVIADMINPANEL-015": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-016": {
+      "0": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "1": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "2": {
+        "state": "startLogOutDialog",
+        "urlPath": "/",
+        "overlay": "alertdialog \"Log out?\""
+      },
+      "3": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "4": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-017": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-020": {},
+    "TC-NEXOLVIADMINPANEL-021": {},
+    "TC-NEXOLVIADMINPANEL-022": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "3": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-023": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-024": {},
+    "TC-NEXOLVIADMINPANEL-025": {},
+    "TC-NEXOLVIADMINPANEL-026": {},
+    "TC-NEXOLVIADMINPANEL-027": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-028": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-029": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-030": {},
+    "TC-NEXOLVIADMINPANEL-031": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "login",
+        "urlPath": "/login"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-032": {},
+    "TC-NEXOLVIADMINPANEL-034": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-035": {
+      "0": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "1": {
+        "state": "login",
+        "urlPath": "/login"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-036": {
+      "0": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "1": {
+        "state": "start",
+        "urlPath": "/"
+      },
+      "2": {
+        "state": "start",
+        "urlPath": "/"
+      }
+    }
+  },
+  "preconditionActionsByTcKey": {
+    "TC-NEXOLVIADMINPANEL-001": [],
+    "TC-NEXOLVIADMINPANEL-002": [],
+    "TC-NEXOLVIADMINPANEL-003": [],
+    "TC-NEXOLVIADMINPANEL-005": [],
+    "TC-NEXOLVIADMINPANEL-006": [],
+    "TC-NEXOLVIADMINPANEL-007": [],
+    "TC-NEXOLVIADMINPANEL-008": [],
+    "TC-NEXOLVIADMINPANEL-009": [],
+    "TC-NEXOLVIADMINPANEL-010": [],
+    "TC-NEXOLVIADMINPANEL-011": [],
+    "TC-NEXOLVIADMINPANEL-012": [],
+    "TC-NEXOLVIADMINPANEL-013": [],
+    "TC-NEXOLVIADMINPANEL-014": [],
+    "TC-NEXOLVIADMINPANEL-015": [],
+    "TC-NEXOLVIADMINPANEL-016": [],
+    "TC-NEXOLVIADMINPANEL-017": [],
+    "TC-NEXOLVIADMINPANEL-020": [],
+    "TC-NEXOLVIADMINPANEL-021": [],
+    "TC-NEXOLVIADMINPANEL-022": [],
+    "TC-NEXOLVIADMINPANEL-023": [],
+    "TC-NEXOLVIADMINPANEL-024": [],
+    "TC-NEXOLVIADMINPANEL-025": [],
+    "TC-NEXOLVIADMINPANEL-026": [],
+    "TC-NEXOLVIADMINPANEL-027": [],
+    "TC-NEXOLVIADMINPANEL-028": [],
+    "TC-NEXOLVIADMINPANEL-029": [],
+    "TC-NEXOLVIADMINPANEL-030": [],
+    "TC-NEXOLVIADMINPANEL-031": [],
+    "TC-NEXOLVIADMINPANEL-032": [],
+    "TC-NEXOLVIADMINPANEL-034": [],
+    "TC-NEXOLVIADMINPANEL-035": [],
+    "TC-NEXOLVIADMINPANEL-036": [
+      {
+        "member": "openLogin",
+        "op": "goto"
+      }
+    ]
+  },
+  "navigationsByTcKey": {
+    "TC-NEXOLVIADMINPANEL-001": [
+      {
+        "stepIndex": 2,
+        "member": "openLogin"
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-002": [
+      {
+        "stepIndex": 2,
+        "member": "openLogin"
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-003": [],
+    "TC-NEXOLVIADMINPANEL-005": [],
+    "TC-NEXOLVIADMINPANEL-006": [],
+    "TC-NEXOLVIADMINPANEL-007": [],
+    "TC-NEXOLVIADMINPANEL-008": [],
+    "TC-NEXOLVIADMINPANEL-009": [],
+    "TC-NEXOLVIADMINPANEL-010": [],
+    "TC-NEXOLVIADMINPANEL-011": [],
+    "TC-NEXOLVIADMINPANEL-012": [],
+    "TC-NEXOLVIADMINPANEL-013": [],
+    "TC-NEXOLVIADMINPANEL-014": [],
+    "TC-NEXOLVIADMINPANEL-015": [],
+    "TC-NEXOLVIADMINPANEL-016": [],
+    "TC-NEXOLVIADMINPANEL-017": [],
+    "TC-NEXOLVIADMINPANEL-020": [],
+    "TC-NEXOLVIADMINPANEL-021": [],
+    "TC-NEXOLVIADMINPANEL-022": [],
+    "TC-NEXOLVIADMINPANEL-023": [],
+    "TC-NEXOLVIADMINPANEL-024": [],
+    "TC-NEXOLVIADMINPANEL-025": [],
+    "TC-NEXOLVIADMINPANEL-026": [],
+    "TC-NEXOLVIADMINPANEL-027": [],
+    "TC-NEXOLVIADMINPANEL-028": [
+      {
+        "stepIndex": 2,
+        "member": "openLogin"
+      }
+    ],
+    "TC-NEXOLVIADMINPANEL-029": [],
+    "TC-NEXOLVIADMINPANEL-030": [],
+    "TC-NEXOLVIADMINPANEL-031": [],
+    "TC-NEXOLVIADMINPANEL-032": [],
+    "TC-NEXOLVIADMINPANEL-034": [],
+    "TC-NEXOLVIADMINPANEL-035": [],
+    "TC-NEXOLVIADMINPANEL-036": [
+      {
+        "stepIndex": 2,
+        "member": "openLogin"
+      }
+    ]
+  },
+  "verifiedTextsByTcKey": {
+    "TC-NEXOLVIADMINPANEL-001": {},
+    "TC-NEXOLVIADMINPANEL-002": {},
+    "TC-NEXOLVIADMINPANEL-003": {},
+    "TC-NEXOLVIADMINPANEL-005": {},
+    "TC-NEXOLVIADMINPANEL-006": {},
+    "TC-NEXOLVIADMINPANEL-007": {},
+    "TC-NEXOLVIADMINPANEL-008": {},
+    "TC-NEXOLVIADMINPANEL-009": {},
+    "TC-NEXOLVIADMINPANEL-010": {},
+    "TC-NEXOLVIADMINPANEL-011": {},
+    "TC-NEXOLVIADMINPANEL-012": {},
+    "TC-NEXOLVIADMINPANEL-013": {},
+    "TC-NEXOLVIADMINPANEL-014": {},
+    "TC-NEXOLVIADMINPANEL-015": {},
+    "TC-NEXOLVIADMINPANEL-016": {},
+    "TC-NEXOLVIADMINPANEL-017": {},
+    "TC-NEXOLVIADMINPANEL-020": {},
+    "TC-NEXOLVIADMINPANEL-021": {},
+    "TC-NEXOLVIADMINPANEL-022": {},
+    "TC-NEXOLVIADMINPANEL-023": {},
+    "TC-NEXOLVIADMINPANEL-024": {},
+    "TC-NEXOLVIADMINPANEL-025": {},
+    "TC-NEXOLVIADMINPANEL-026": {},
+    "TC-NEXOLVIADMINPANEL-027": {},
+    "TC-NEXOLVIADMINPANEL-028": {},
+    "TC-NEXOLVIADMINPANEL-029": {},
+    "TC-NEXOLVIADMINPANEL-030": {},
+    "TC-NEXOLVIADMINPANEL-031": {},
+    "TC-NEXOLVIADMINPANEL-032": {},
+    "TC-NEXOLVIADMINPANEL-034": {},
+    "TC-NEXOLVIADMINPANEL-035": {},
+    "TC-NEXOLVIADMINPANEL-036": {}
+  },
+  "verifiedFocusOrderByTcKey": {
+    "TC-NEXOLVIADMINPANEL-001": {},
+    "TC-NEXOLVIADMINPANEL-002": {},
+    "TC-NEXOLVIADMINPANEL-003": {},
+    "TC-NEXOLVIADMINPANEL-005": {},
+    "TC-NEXOLVIADMINPANEL-006": {},
+    "TC-NEXOLVIADMINPANEL-007": {},
+    "TC-NEXOLVIADMINPANEL-008": {},
+    "TC-NEXOLVIADMINPANEL-009": {},
+    "TC-NEXOLVIADMINPANEL-010": {},
+    "TC-NEXOLVIADMINPANEL-011": {},
+    "TC-NEXOLVIADMINPANEL-012": {},
+    "TC-NEXOLVIADMINPANEL-013": {},
+    "TC-NEXOLVIADMINPANEL-014": {},
+    "TC-NEXOLVIADMINPANEL-015": {},
+    "TC-NEXOLVIADMINPANEL-016": {},
+    "TC-NEXOLVIADMINPANEL-017": {},
+    "TC-NEXOLVIADMINPANEL-020": {},
+    "TC-NEXOLVIADMINPANEL-021": {},
+    "TC-NEXOLVIADMINPANEL-022": {},
+    "TC-NEXOLVIADMINPANEL-023": {},
+    "TC-NEXOLVIADMINPANEL-024": {},
+    "TC-NEXOLVIADMINPANEL-025": {},
+    "TC-NEXOLVIADMINPANEL-026": {},
+    "TC-NEXOLVIADMINPANEL-027": {},
+    "TC-NEXOLVIADMINPANEL-028": {},
+    "TC-NEXOLVIADMINPANEL-029": {},
+    "TC-NEXOLVIADMINPANEL-030": {},
+    "TC-NEXOLVIADMINPANEL-031": {},
+    "TC-NEXOLVIADMINPANEL-032": {},
+    "TC-NEXOLVIADMINPANEL-034": {},
+    "TC-NEXOLVIADMINPANEL-035": {},
+    "TC-NEXOLVIADMINPANEL-036": {}
+  },
+  "origins": {
+    "aut": "https://admin.nexolvi.ai",
+    "gateways": [
+      "https://api.nexolvi.ai"
+    ]
+  },
+  "declaredStorageKeys": [
+    "auth_expires_at",
+    "access_token",
+    "token",
+    "currentUser",
+    "access_context"
+  ],
+  "storageKeys": [
+    "auth_expires_at"
+  ],
+  "labels": {
+    "TC-NEXOLVIADMINPANEL-001": {
+      "expectTags": [
+        "UI_DOM"
+      ],
+      "expect": "GENERATED",
+      "why": "the quoted address is on the AUT origin and is asserted as its path"
+    },
+    "TC-NEXOLVIADMINPANEL-002": {
+      "expectTags": [
+        "UI_DOM"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "2": [
+          "workEmailInput",
+          "passwordInput",
+          "rememberMeFor30DaysCheckbox",
+          "signInButton"
+        ]
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-003": {
+      "expectTags": [
+        "UI_DOM",
+        "STORAGE_READ"
+      ],
+      "expect": "GENERATED",
+      "mustCall": [
+        "loginClickSignInButtonFlow"
+      ],
+      "stepMembers": {
+        "2": [
+          "dashboardHeading"
+        ]
+      },
+      "why": "re-answered step 2 (see _notes); storage keys are declared"
+    },
+    "TC-NEXOLVIADMINPANEL-005": {
+      "expectTags": [
+        "UI_DOM"
+      ],
+      "expect": "GENERATED",
+      "mustCall": [
+        "signIn"
+      ],
+      "stepMembers": {
+        "3": [
+          "dashboardHeading"
+        ]
+      },
+      "expectDivergences": [
+        {
+          "stepIndex": 2,
+          "expected": "Logout",
+          "actual": "Log out"
+        }
+      ]
+    },
+    "TC-NEXOLVIADMINPANEL-006": {
+      "expectTags": [
+        "UI_DOM",
+        "STORAGE_READ"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "2": [
+          "loginErrorAlert",
+          "signInButton",
+          "workEmailInput",
+          "passwordInput"
+        ]
+      },
+      "why": "the probe verified the alert state; a real failed sign-in needs no gateway"
+    },
+    "TC-NEXOLVIADMINPANEL-007": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "expect": "MANUAL",
+      "why": "NETWORK_SIMULATE: the gateway's response is shaped by the test case"
+    },
+    "TC-NEXOLVIADMINPANEL-008": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "expect": "MANUAL",
+      "why": "NETWORK_SIMULATE: the gateway's response is shaped by the test case"
+    },
+    "TC-NEXOLVIADMINPANEL-009": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "expect": "MANUAL",
+      "why": "NETWORK_SIMULATE: the gateway's response is shaped by the test case"
+    },
+    "TC-NEXOLVIADMINPANEL-010": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "expect": "MANUAL",
+      "why": "NETWORK_SIMULATE: the gateway's response is shaped by the test case"
+    },
+    "TC-NEXOLVIADMINPANEL-011": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "expect": "MANUAL",
+      "why": "NETWORK_SIMULATE: the gateway's response is shaped by the test case"
+    },
+    "TC-NEXOLVIADMINPANEL-012": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "expect": "MANUAL",
+      "why": "NETWORK_SIMULATE: an unreachable gateway is simulated"
+    },
+    "TC-NEXOLVIADMINPANEL-013": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_OBSERVE"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "1": [
+          "signInButton"
+        ],
+        "2": [
+          "signInButton"
+        ]
+      },
+      "why": "re-answered step 2 (see _notes); NETWORK_OBSERVE counts the requests"
+    },
+    "TC-NEXOLVIADMINPANEL-014": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_OBSERVE"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "2": [
+          "signInButton"
+        ]
+      },
+      "why": "NETWORK_OBSERVE reads the recorded body"
+    },
+    "TC-NEXOLVIADMINPANEL-015": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "expect": "MANUAL",
+      "why": "NETWORK_SIMULATE: the in-flight state is held open by the test case"
+    },
+    "TC-NEXOLVIADMINPANEL-016": {
+      "expectTags": [
+        "UI_DOM",
+        "STORAGE_READ"
+      ],
+      "expect": "GENERATED",
+      "mustCall": [
+        "signIn"
+      ],
+      "stepMembers": {
+        "3": [
+          "signInButton",
+          "rememberMeFor30DaysCheckbox"
+        ]
+      },
+      "expectUnasserted": [
+        {
+          "stepIndex": 3,
+          "clause": "without a page reload"
+        }
+      ],
+      "why": "re-answered step 2 (see _notes)"
+    },
+    "TC-NEXOLVIADMINPANEL-017": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_SIMULATE"
+      ],
+      "expect": "MANUAL",
+      "why": "NETWORK_SIMULATE: the access-context call is failed by the test case"
+    },
+    "TC-NEXOLVIADMINPANEL-020": {
+      "expectTags": [
+        "UI_DOM"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "1": [
+          "signInButton"
+        ],
+        "2": [
+          "signInButton"
+        ],
+        "3": [
+          "signInButton"
+        ],
+        "4": [
+          "signInButton"
+        ]
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-021": {
+      "expectTags": [
+        "UI_DOM",
+        "VIEWPORT",
+        "CSS_STYLE"
+      ],
+      "expect": "NEEDS_CONTEXT",
+      "kinds": [
+        "LOCATOR",
+        "EXPECTED_RESULT"
+      ],
+      "why": "no verified container elements for the card, brand panel or form panel; the layout wording (approximately 48%, max-width, edge-to-edge, no horizontal overflow) names nothing the contract has"
+    },
+    "TC-NEXOLVIADMINPANEL-022": {
+      "expectTags": [
+        "UI_DOM",
+        "CSS_STYLE"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "2": [
+          "nexolviImage",
+          "onePlatformEveryBusinessConnectionHeading"
+        ],
+        "3": [
+          "welcomeToNexolviHeading",
+          "workEmailInput",
+          "passwordInput"
+        ]
+      },
+      "expectUnasserted": [
+        {
+          "stepIndex": 2,
+          "clause": "light blue"
+        }
+      ],
+      "why": "partial: the colour clause is declared unasserted"
+    },
+    "TC-NEXOLVIADMINPANEL-023": {
+      "expectTags": [
+        "UI_DOM"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "2": [
+          "workEmailInput",
+          "passwordInput"
+        ]
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-024": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_OBSERVE"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "1": [
+          "passwordInput"
+        ],
+        "2": [
+          "passwordInput"
+        ],
+        "3": [
+          "passwordInput"
+        ]
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-025": {
+      "expectTags": [
+        "UI_DOM"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "1": [
+          "rememberMeFor30DaysCheckbox"
+        ],
+        "2": [
+          "rememberMeFor30DaysCheckbox"
+        ],
+        "3": [
+          "rememberMeFor30DaysCheckbox"
+        ]
+      }
+    },
+    "TC-NEXOLVIADMINPANEL-026": {
+      "expectTags": [
+        "UI_DOM",
+        "KEYBOARD_NAV"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "2": [
+          "workEmailInput",
+          "passwordInput",
+          "rememberMeFor30DaysCheckbox",
+          "forMacosLink",
+          "forWindowsLink",
+          "contactYourAdministratorLink"
+        ]
+      },
+      "why": "KEYBOARD_NAV: pressTab and toBeFocused on verified members"
+    },
+    "TC-NEXOLVIADMINPANEL-027": {
+      "expectTags": [
+        "UI_DOM",
+        "CSS_STYLE"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "2": [
+          "contactYourAdministratorLink",
+          "forMacosLink",
+          "forWindowsLink"
+        ]
+      },
+      "expectUnasserted": [
+        {
+          "stepIndex": 2,
+          "clause": "underlined on hover"
+        }
+      ],
+      "why": "hrefs are asserted as attributes (INT-013 href exemption)"
+    },
+    "TC-NEXOLVIADMINPANEL-028": {
+      "expectTags": [
+        "UI_DOM"
+      ],
+      "expect": "GENERATED"
+    },
+    "TC-NEXOLVIADMINPANEL-029": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_OBSERVE",
+        "NETWORK_SIMULATE"
+      ],
+      "expect": "MANUAL",
+      "why": "NETWORK_SIMULATE: the 403 from the access-levels call is simulated by the test case"
+    },
+    "TC-NEXOLVIADMINPANEL-030": {
+      "expectTags": [
+        "UI_DOM"
+      ],
+      "expect": "GENERATED",
+      "mustCall": [
+        "failSignIn"
+      ],
+      "stepMembers": {
+        "1": [
+          "loginErrorAlert"
+        ],
+        "2": [
+          "loginErrorAlert"
+        ]
+      },
+      "why": "approved in the stored run (the plan listed it as held); failSignIn establishes the banner and the password value"
+    },
+    "TC-NEXOLVIADMINPANEL-031": {
+      "expectTags": [
+        "UI_DOM",
+        "CSS_STYLE"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "2": [
+          "signInButton"
+        ]
+      },
+      "expectUnasserted": [
+        {
+          "stepIndex": 2,
+          "clause": "dark navy"
+        }
+      ],
+      "why": "partial: the cursor is a CSS_STYLE assertion, the colour words are declared unasserted"
+    },
+    "TC-NEXOLVIADMINPANEL-032": {
+      "expectTags": [
+        "UI_DOM",
+        "CSS_STYLE"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "2": [
+          "loginErrorAlert"
+        ]
+      },
+      "expectUnasserted": [
+        {
+          "stepIndex": 2,
+          "clause": "shake animation"
+        }
+      ],
+      "why": "partial: role=alert and position are assertable, the animation is not"
+    },
+    "TC-NEXOLVIADMINPANEL-034": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_OBSERVE"
+      ],
+      "expect": "GENERATED",
+      "mustCall": [
+        "loginClickSignInButtonFlow"
+      ],
+      "why": "NETWORK_OBSERVE on the postAuthLoginRequest endpoint member"
+    },
+    "TC-NEXOLVIADMINPANEL-035": {
+      "expectTags": [
+        "UI_DOM",
+        "NETWORK_OBSERVE"
+      ],
+      "expect": "GENERATED",
+      "mustCall": [
+        "loginClickSignInButtonFlow"
+      ],
+      "why": "NETWORK_OBSERVE on the getUsersMeAccessCompactRequest endpoint member"
+    },
+    "TC-NEXOLVIADMINPANEL-036": {
+      "expectTags": [
+        "UI_DOM"
+      ],
+      "expect": "GENERATED",
+      "stepMembers": {
+        "2": [
+          "signInButton"
+        ]
+      }
+    }
+  },
+  "twins": [
+    [
+      "TC-NEXOLVIADMINPANEL-007",
+      "TC-NEXOLVIADMINPANEL-008"
+    ],
+    [
+      "TC-NEXOLVIADMINPANEL-009",
+      "TC-NEXOLVIADMINPANEL-010",
+      "TC-NEXOLVIADMINPANEL-011"
+    ]
+  ],
+  "_notes": [
+    "Frozen from run_1791472633997, whose page map predates page-map v3 and the auth probe. The stage's own freeze path produced the contract, bindings and capabilities; the items below were synthesized to match what the fixed discovery records, and nothing else was changed.",
+    "SYNTHESIZED state loginWithAlert: the login state's elements plus the alert element from the AUT profile's extraLocator loginErrorAlert (css div[role=\"alert\"]), authPhase signedOut, variant alert.",
+    "SYNTHESIZED auth.probe.failedSignIn: fill workEmailInput (fixture ariaProbeInvalidEmail), fill passwordInput (fixture ariaProbeInvalidPassword), click signInButton, from login to loginWithAlert; rendered as the failSignIn method member.",
+    "SYNTHESIZED network[]: POST /auth/login (body keys login_id, password) and GET /users/me/access/compact (bearer, sent twice) on the api gateway origin, both triggered by click signInButton in login; rendered as the endpoint members postAuthLoginRequest and getUsersMeAccessCompactRequest (names from observers.requestMemberName, i.e. without an Api infix).",
+    "SYNTHESIZED storage[]: access_token (jwt), token (jwt), currentUser (json), auth_expires_at (epochMs), access_context (json), all local, written after click signInButton; declaredStorageKeys is the profile's auth_expires_at plus these.",
+    "SYNTHESIZED re-answers: the stored run still carried legacy pasted answers as expected results. TC-003 step 2 was \"Yes reword it\"; TC-013 step 2 ended with the pasted sentence \"We should assert that only Sign in button remains disabled if no data is entered in both fields\"; TC-016 step 2 was \"Check that the current URL is <the login URL>\". Each was replaced by the re-answer a human would give from the requirement, and the three test cases' capabilities were reclassified from the new wording.",
+    "REDACTED: the contract's static-text member for the signed-in account's display name in the avatar menu was removed; the account identifier is addressed by accountIdentifierText, which reads NEXOLVI_EMAIL at runtime. No credential value, token or account email is stored in this file: the secrets are the env vars NEXOLVI_EMAIL and NEXOLVI_PASSWORD.",
+    "LABELS follow the plan table 'Expected outcome for nexolvi-new after the change'. TC-030 is approved (PASSED) in the stored run although the plan listed it as held, and is labelled GENERATED. TC-004, TC-018, TC-019 and TC-033 are held (review status MANUAL) and are therefore not in the case, which is how the format represents a test case that is not approved."
+  ]
+}

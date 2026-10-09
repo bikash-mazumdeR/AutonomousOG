@@ -16,9 +16,10 @@
   "auth": {
     "strategy": "form",
     "credentialEnvVars": { "validEmail": "MUT_APP_EMAIL", "validPassword": "MUT_APP_PASSWORD" },
+    "loginStateDescription": "The sign-in form posts to /api/login, which answers after a short delay; the Sign in button reads \"Signing in…\" and is disabled while the request is in flight. A failed sign-in shows a role=alert banner and keeps the typed values. The visually hidden \"Remember me\" checkbox is toggled through its label: checked, the session is remembered in local storage for 30 days (sessionExpiresAt); unchecked, it lives in session storage only.",
     "credentialStorage": "env"
   },
-  "storageKeys": [],
+  "storageKeys": ["sessionExpiresAt"],
   "secretsEnvVars": ["MUT_APP_EMAIL", "MUT_APP_PASSWORD"],
   "couplingGuardTokens": []
 }

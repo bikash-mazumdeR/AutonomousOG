@@ -31,5 +31,67 @@
     "steps": [
       { "index": 1, "keyword": "When", "action": "the user clicks Sign out", "expected": ["The Email field and the Sign in button are displayed"], "testData": "", "data": [] }
     ]
+  },
+  {
+    "tcKey": "TC-005", "title": "Whitespace-only values enable Sign in and are sent untrimmed", "type": "Edge", "priority": "Medium", "labels": [], "featureId": "F-01",
+    "userStoryId": "US-01", "requirementRefs": ["AC-6"], "objective": "Verify AC-6", "precondition": "the user is on the sign-in page",
+    "steps": [
+      { "index": 1, "keyword": "Given", "action": "the user opens the sign-in page", "expected": ["The Email field is displayed"], "testData": "", "data": [] },
+      { "index": 2, "keyword": "When", "action": "the user enters {{whitespaceEmail}} in Email and {{whitespacePassword}} in Password", "expected": ["The Sign in button is enabled"], "testData": "{{whitespaceEmail}}, {{whitespacePassword}}",
+        "data": [{ "token": "{{whitespaceEmail}}", "fixtureKey": "whitespaceEmail" }, { "token": "{{whitespacePassword}}", "fixtureKey": "whitespacePassword" }] },
+      { "index": 3, "keyword": "And", "action": "the user clicks Sign in", "expected": ["The error \"Incorrect email or password\" is displayed", "Exactly one POST is sent to the login endpoint with the email and password exactly as typed, with no trimming"], "testData": "", "data": [] }
+    ]
+  },
+  {
+    "tcKey": "TC-006", "title": "Remember me keeps the session for 30 days", "type": "Positive", "priority": "High", "labels": [], "featureId": "F-01",
+    "userStoryId": "US-02", "requirementRefs": ["AC-7"], "objective": "Verify AC-7", "precondition": "the user is on the sign-in page",
+    "steps": [
+      { "index": 1, "keyword": "When", "action": "the user checks Remember me, enters {{validEmail}} in Email and {{validPassword}} in Password and clicks Sign in", "expected": ["The \"Dashboard\" heading is displayed", "The session expiry stored under \"sessionExpiresAt\" in local storage is 30 days from now"], "testData": "{{validEmail}}, {{validPassword}}",
+        "data": [{ "token": "{{validEmail}}", "envVar": "MUT_APP_EMAIL" }, { "token": "{{validPassword}}", "envVar": "MUT_APP_PASSWORD" }] }
+    ]
+  },
+  {
+    "tcKey": "TC-007", "title": "A remembered session expires after 30 days", "type": "Positive", "priority": "High", "labels": [], "featureId": "F-01",
+    "userStoryId": "US-02", "requirementRefs": ["AC-8"], "objective": "Verify AC-8", "precondition": "the user is on the sign-in page",
+    "steps": [
+      { "index": 1, "keyword": "When", "action": "the user checks Remember me, enters {{validEmail}} in Email and {{validPassword}} in Password and clicks Sign in", "expected": ["The \"Dashboard\" heading is displayed"], "testData": "{{validEmail}}, {{validPassword}}",
+        "data": [{ "token": "{{validEmail}}", "envVar": "MUT_APP_EMAIL" }, { "token": "{{validPassword}}", "envVar": "MUT_APP_PASSWORD" }] },
+      { "index": 2, "keyword": "And", "action": "31 days pass and the user reloads the page", "expected": ["The Email field and the Sign in button are displayed"], "testData": "", "data": [] }
+    ]
+  },
+  {
+    "tcKey": "TC-008", "title": "Without Remember me the session is not shared with a new tab", "type": "Positive", "priority": "High", "labels": [], "featureId": "F-01",
+    "userStoryId": "US-02", "requirementRefs": ["AC-9"], "objective": "Verify AC-9", "precondition": "the user is on the sign-in page",
+    "steps": [
+      { "index": 1, "keyword": "When", "action": "the user leaves Remember me unchecked, enters {{validEmail}} in Email and {{validPassword}} in Password and clicks Sign in", "expected": ["The \"Dashboard\" heading is displayed"], "testData": "{{validEmail}}, {{validPassword}}",
+        "data": [{ "token": "{{validEmail}}", "envVar": "MUT_APP_EMAIL" }, { "token": "{{validPassword}}", "envVar": "MUT_APP_PASSWORD" }] },
+      { "index": 2, "keyword": "And", "action": "the user opens the dashboard address in a new tab", "expected": ["The Email field and the Sign in button are displayed in the new tab"], "testData": "", "data": [] }
+    ]
+  },
+  {
+    "tcKey": "TC-009", "title": "Tab order of the sign-in form", "type": "Positive", "priority": "Medium", "labels": ["Accessibility"], "featureId": "F-01",
+    "userStoryId": "US-01", "requirementRefs": ["AC-10"], "objective": "Verify AC-10", "precondition": "the user is on the sign-in page",
+    "steps": [
+      { "index": 1, "keyword": "Given", "action": "the user enters {{validEmail}} in Email and {{validPassword}} in Password and clicks in the Email field", "expected": ["The Email field is focused"], "testData": "{{validEmail}}, {{validPassword}}",
+        "data": [{ "token": "{{validEmail}}", "envVar": "MUT_APP_EMAIL" }, { "token": "{{validPassword}}", "envVar": "MUT_APP_PASSWORD" }] },
+      { "index": 2, "keyword": "When", "action": "the user presses Tab three times", "expected": ["Focus moves to the Password field, then to the Remember me checkbox, then to the Sign in button, in that order"], "testData": "", "data": [] }
+    ]
+  },
+  {
+    "tcKey": "TC-010", "title": "The Remember me label toggles its checkbox", "type": "Positive", "priority": "Medium", "labels": ["Accessibility"], "featureId": "F-01",
+    "userStoryId": "US-01", "requirementRefs": ["AC-11"], "objective": "Verify AC-11", "precondition": "the user is on the sign-in page",
+    "steps": [
+      { "index": 1, "keyword": "Given", "action": "the user opens the sign-in page", "expected": ["The Remember me checkbox is not checked"], "testData": "", "data": [] },
+      { "index": 2, "keyword": "When", "action": "the user clicks the Remember me label", "expected": ["The Remember me checkbox is checked"], "testData": "", "data": [] },
+      { "index": 3, "keyword": "And", "action": "the user clicks the Remember me label again", "expected": ["The Remember me checkbox is not checked"], "testData": "", "data": [] }
+    ]
+  },
+  {
+    "tcKey": "TC-011", "title": "A failed sign-in shows the alert and keeps the field values", "type": "Negative", "priority": "High", "labels": [], "featureId": "F-01",
+    "userStoryId": "US-01", "requirementRefs": ["AC-12"], "objective": "Verify AC-12", "precondition": "the user is on the sign-in page",
+    "steps": [
+      { "index": 1, "keyword": "When", "action": "the user enters {{validEmail}} in Email and {{wrongPassword}} in Password and clicks Sign in", "expected": ["The alert reads exactly \"Incorrect email or password\"", "The Email field still holds {{validEmail}} and the Password field still holds {{wrongPassword}}"], "testData": "{{validEmail}}, {{wrongPassword}}",
+        "data": [{ "token": "{{validEmail}}", "envVar": "MUT_APP_EMAIL" }, { "token": "{{wrongPassword}}", "fixtureKey": "wrongPassword" }] }
+    ]
   }
 ]
