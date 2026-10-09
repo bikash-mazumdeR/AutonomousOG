@@ -88,6 +88,19 @@ describe('Review — what still covers each criterion afterwards', () => {
     expect(coverage.criteria).toHaveLength(4);
   });
 
+  it('reports a criterion nothing can cover apart from the coverage gaps', () => {
+    const evidenced = {
+      ...story,
+      criteriaEvidence: [{ ref: 'AC-2', tags: ['CODE'], observability: 'CODE_ONLY', source: 'DOCUMENT' }],
+    };
+    const coverage = coverageAfterReview([{ userStories: [evidenced] }], [tc('TC-1', ['AC-1'], [], 'PASSED')], statuses, { declaredNotAutomatable: ['US-01:BR-1'] });
+    expect(coverage.notObservable).toEqual([
+      { id: 'US-01:AC-2', reason: 'not observable through the application (CODE_ONLY)' },
+      { id: 'US-01:BR-1', reason: 'declared not automatable by test case generation' },
+    ]);
+    expect(coverage.uncovered).toEqual(['US-01:AC-3']);
+  });
+
   it('does not credit a criterion with a test case of another story', () => {
     const other = { ...tc('TC-9', ['AC-1'], [], 'PASSED'), userStoryId: 'US-02' };
     expect(coverageAfterReview([{ userStories: [story] }], [other], statuses).uncovered).toContain('US-01:AC-1');

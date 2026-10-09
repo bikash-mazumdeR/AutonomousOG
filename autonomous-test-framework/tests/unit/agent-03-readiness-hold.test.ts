@@ -124,6 +124,18 @@ describe('Agent 03 automation-readiness hold', () => {
     expect(current.listOpen({ tcKeys: ['TC-007'] })).toHaveLength(1);
   });
 
+  it('retires open questions about test cases that no longer exist in the review', () => {
+    const store = new ClarificationStore(`${PROJECT}-d3`, 'run-C');
+    store.raise({ sourceStage: '05-playwright-script-generator', owningStage: '03-test-case-reviewer', tcKey: 'TC-OLD-1', kind: 'STATE', question: 'Which steps reach the state?' });
+    store.raise({ sourceStage: '03-test-case-reviewer', owningStage: '03-test-case-reviewer', tcKey: 'TC-OLD-2', kind: 'EXPECTED_RESULT', ruleId: 'UNQUOTED_TEXT', question: 'What is the exact text?' });
+    const tc = testCase('TC-008', {
+      testSteps: [{ ...givenStep }, { keyword: 'When', description: 'the user signs in', testData: '{{validUsername}}', expectedResult: 'The "Dashboard" heading is displayed' }],
+    });
+    holdUnreadyTestCases([tc], store);
+    expect(store.listOpen({ tcKeys: ['TC-OLD-1', 'TC-OLD-2'] })).toEqual([]);
+    expect(tc.reviewStatus).toBe('PASSED');
+  });
+
   it('marks a test case manual when a human decides so and refreshes the stored review counts', () => {
     const store = new ClarificationStore(`${PROJECT}-e`);
     const storage = testCase('TC-005', {

@@ -257,6 +257,8 @@ class TestCaseReviewerAgent {
         input.analyzedRequirements?.features || [],
         reviewedTCs.map((tc: any) => ({ ...tc, reviewStatus: isAutomationApproved(tc) ? COVERS : tc.reviewStatus })),
         { continuing: [COVERS], held: [REVIEW_STATUS.HELD], manual: [REVIEW_STATUS.MANUAL] },
+        // What generation already declared not automatable (code-only, unknown or unobservable items)
+        { declaredNotAutomatable: input.testCases?.zephyrExport?.requirementCoverage?.notAutomatable || [] },
       );
       // Shown at the gate with the rest of the output
       Object.assign(output, { criterionCoverage: coverage });
@@ -270,6 +272,7 @@ class TestCaseReviewerAgent {
         ...coverage.uncovered.map((id: string) => `[COVERAGE] ${id} is covered by no test case that goes on to automation`),
         ...coverage.heldOnly.map((id: string) => `[COVERAGE] ${id} is covered only by held test cases: nothing verifies it until their questions are answered`),
         ...coverage.manualOnly.map(({ id, reason }) => `[COVERAGE] ${id} is ${reason}`),
+        ...coverage.notObservable.map(({ id, reason }) => `[COVERAGE] ${id} has no test case: ${reason}`),
       ];
 
       const agentResult = this._buildAgentResult(output, warnings, durationMs);

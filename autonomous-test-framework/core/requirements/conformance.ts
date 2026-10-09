@@ -93,6 +93,8 @@ export interface CoverageAfterReview {
   heldOnly: string[];
   /** Criteria cited only by manual test cases: verified, but by a person, not by the generated tests. */
   manualOnly: ManualOnlyCriterion[];
+  /** Criteria nothing covers because nothing can: code-only by evidence, or declared not automatable by generation. */
+  notObservable: ManualOnlyCriterion[];
 }
 
 /** Review statuses that go on, those held, and those verified manually. */
@@ -101,6 +103,23 @@ export interface CoverageStatuses {
   held: string[];
   /** Absent: no status counts as manual. */
   manual?: string[];
+}
+
+/** What else the coverage check may know about the criteria. */
+export interface CoverageKnowledge {
+  /** Criterion ids ("US-01:AC-3") generation declared not automatable (code-only, unknown or unobservable). */
+  declaredNotAutomatable?: string[];
+}
+
+/** Observability values under which a criterion has no form a browser test can observe. */
+const NOT_OBSERVABLE: ReadonlySet<string> = new Set(['CODE_ONLY', 'UNKNOWN']);
+
+/** Why nothing can cover a criterion, or null when something could. */
+function notObservableReason(story: Story, ref: string, id: string, knowledge: CoverageKnowledge): string | null {
+  const evidence = (Array.isArray((story as any).criteriaEvidence) ? (story as any).criteriaEvidence : []).find((e: any) => e?.ref === ref);
+  if (evidence && NOT_OBSERVABLE.has(String(evidence.observability))) return `not observable through the application (${evidence.observability})`;
+  if ((knowledge.declaredNotAutomatable || []).includes(id)) return 'declared not automatable by test case generation';
+  return null;
 }
 
 /** Why a manual test case is manual: the capability the harness lacks, else the reviewer's decision. */
@@ -120,9 +139,11 @@ export function coverageAfterReview(
   features: Array<{ userStories?: Story[] }>,
   testCases: ReviewedTestCase[],
   statuses: CoverageStatuses,
+  knowledge: CoverageKnowledge = {},
 ): CoverageAfterReview {
   const criteria: CriterionCoverage[] = [];
   const manualReasons = new Map<string, string>();
+  const notObservableReasons = new Map<string, string>();
   for (const story of features.flatMap((feature) => feature.userStories || [])) {
     const own = testCases.filter((tc) => tc.userStoryId === story.id);
     const citing = (ref: string, wanted: string[]) => own
@@ -139,15 +160,19 @@ export function coverageAfterReview(
         const reasons = [...new Set(manualBy.map((key) => manualReasonFor(own.find((tc) => tc.key === key) as ReviewedTestCase)))];
         manualReasons.set(id, `verified manually (${reasons.join('; ')})`);
       }
+      const reason = notObservableReason(story, ref, id, knowledge);
+      if (reason) notObservableReasons.set(id, reason);
     });
     add('AC', story.acceptanceCriteria);
     add('BR', story.businessRules);
   }
   const nothingContinues = (c: CriterionCoverage) => c.coveredBy.length === 0 && c.heldBy.length === 0;
+  const nothingAtAll = (c: CriterionCoverage) => nothingContinues(c) && c.manualBy.length === 0;
   return {
     criteria,
-    uncovered: criteria.filter((c) => nothingContinues(c) && c.manualBy.length === 0).map((c) => c.id),
+    uncovered: criteria.filter((c) => nothingAtAll(c) && !notObservableReasons.has(c.id)).map((c) => c.id),
     heldOnly: criteria.filter((c) => c.coveredBy.length === 0 && c.heldBy.length > 0).map((c) => c.id),
     manualOnly: criteria.filter((c) => nothingContinues(c) && c.manualBy.length > 0).map((c) => ({ id: c.id, reason: manualReasons.get(c.id) as string })),
+    notObservable: criteria.filter((c) => nothingAtAll(c) && notObservableReasons.has(c.id)).map((c) => ({ id: c.id, reason: notObservableReasons.get(c.id) as string })),
   };
 }

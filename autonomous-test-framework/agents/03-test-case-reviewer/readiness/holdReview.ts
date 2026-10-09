@@ -219,5 +219,20 @@ export function holdUnreadyTestCases(testCases: any[], store: ClarificationStore
     applyHold(tc, open);
     if (open.length > 0) summary.held.push(tc.key);
   }
+  retireOrphanedQuestions(store, testCases);
   return summary;
+}
+
+/**
+ * Resolves open questions about test cases that no longer exist in this review: a regeneration hands out new keys,
+ * and a question about a key nobody has any more can only mislead the gate.
+ */
+function retireOrphanedQuestions(store: ClarificationStore, testCases: any[]): void {
+  const keys = new Set(testCases.map((tc) => String(tc.key)));
+  const orphans = store.listOpen().filter((c) => c.tcKey && !keys.has(String(c.tcKey)));
+  const scopes = new Set(orphans.map((c) => `${c.sourceStage}\u0000${c.tcKey}`));
+  for (const scope of scopes) {
+    const [sourceStage, tcKey] = scope.split('\u0000');
+    store.resolveMissing({ sourceStage, tcKey, firingKeys: [] });
+  }
 }

@@ -213,6 +213,8 @@ export class TestCaseGeneratorAgent {
           testCases: generation.testCases,
           generationMeta: generation.meta,
           surveyStatus: generation.surveyStatus,
+          // What was covered, left uncovered or declared not automatable: the review's coverage check reads it
+          requirementCoverage: generation.coverage,
           ...(generation.surveySummary
             ? { applicationDifferences: generation.applicationDifferences, surveySummary: generation.surveySummary } : {}),
         },

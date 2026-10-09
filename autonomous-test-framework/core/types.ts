@@ -224,6 +224,13 @@ export interface TestCasesArtifact {
     surveySummary?: SurveySummary;
     /** Whether the application survey ran for this generation and, when it did not, why (shown at the gate and in the UI). */
     surveyStatus?: { taken: boolean; expected: boolean; reason?: string };
+    /** Which criteria the generated test cases cover, which they leave uncovered, and which were declared not automatable. */
+    requirementCoverage?: {
+      acceptanceCriteria: { covered: number; total: number };
+      businessRules: { covered: number; total: number };
+      uncovered: string[];
+      notAutomatable?: string[];
+    };
   };
 }
 
