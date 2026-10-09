@@ -125,6 +125,19 @@ Scenario: Public site paths never show the sign-in screen
     expect(falseDeclaration).toMatch(/AC-1 .* is declared @code-only but is observable \(UI\)/);
   });
 
+  it('accepts an @unobservable declaration only for a mixed-evidence item', () => {
+    const mixed = analysis();
+    (mixed.features[0].userStories[0] as any).businessRules.push('The token is valid for 24 hours; a 401 then returns the user to the sign-in screen.');
+    (mixed.features[0].userStories[0] as any).criteriaEvidence.push({ ref: 'BR-2', tags: ['UI', 'CODE'], observability: 'UI', source: 'DOCUMENT' });
+    const [feature] = normalizeAnalysis(mixed).features;
+    const ctx = contextFor({ feature, story: feature.userStories[0] });
+    const declared = validate(`${COMPLETE}\n# UNCOVERED BR-2: @unobservable`, ctx);
+    expect(declared.errors).toEqual([]);
+    expect(declared.warnings.join('\n')).toMatch(/BR-2 .* declared @unobservable: its evidence is partly code-only/);
+    const pureUi = validate(`${SIMULATED}\n${OBSERVING}\n# UNCOVERED AC-1: @unobservable\n# UNCOVERED AC-3: @code-only\n# UNCOVERED BR-1: @code-only`, contextFor());
+    expect(pureUi.errors.join('\n')).toMatch(/AC-1 .* is declared @unobservable but is observable \(UI\)/);
+  });
+
   it('treats a code-only business rule like a code-only criterion: declared, never covered', () => {
     const missingRule = validate(COMPLETE.replace('\n# UNCOVERED BR-1: @code-only', '')).errors.join('\n');
     expect(missingRule).toMatch(/BR-1 .* is CODE_ONLY — not observable through the application: write "# UNCOVERED BR-1: @code-only"/);

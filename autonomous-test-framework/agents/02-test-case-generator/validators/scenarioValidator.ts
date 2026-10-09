@@ -408,6 +408,21 @@ function selectedUiTypeTags(ctx: ScenarioContext): string[] {
   return SELECTABLE_UI_TYPE_TAGS.filter((tag) => !ctx.excludedTypeTags.has(tag));
 }
 
+/** The declaration a mixed-evidence item (UI and CODE tags) may carry when its observable part is not what it states. */
+const UNOBSERVABLE_DECLARATION = 'unobservable';
+
+/** Evidence tags that mean a statement was read in source or inferred, never seen in the running application. */
+const CODE_EVIDENCE_TAGS: ReadonlySet<string> = new Set(['CODE', 'DATA', 'INFERRED']);
+
+/**
+ * Whether an item was drawn from statements seen in the application AND statements only read in code, so part of what
+ * it states may have no observable form (a token lifetime next to a visible redirect).
+ */
+function hasMixedEvidence(item: RequirementItem): boolean {
+  const tags = (item.evidenceTags || []).map((tag) => String(tag).toUpperCase());
+  return tags.includes('UI') && tags.some((tag) => CODE_EVIDENCE_TAGS.has(tag));
+}
+
 /** The UNCOVERED declaration a criterion of this observability may carry, when it is not observable through the application. */
 function notAutomatableDeclarationFor(observability: Observability | undefined): string | null {
   if (observability === OBSERVABILITY.CODE_ONLY) return 'code-only';
@@ -433,6 +448,10 @@ function uncoveredCriterionIssues(accepted: ValidatedScenario[], ctx: ScenarioCo
     const notAutomatable = declared.find((d) => d.ref === ac.id && NOT_AUTOMATABLE_DECLARATIONS.has(d.typeTag));
     if (notAutomatable && expectedDeclaration) {
       issues.warnings.push(`${label} ${ac.id} ("${snippet(ac.text)}") not automatable: declared @${notAutomatable.typeTag} (${observability[ac.id]})`);
+      continue;
+    }
+    if (notAutomatable && notAutomatable.typeTag === UNOBSERVABLE_DECLARATION && hasMixedEvidence(ac)) {
+      issues.warnings.push(`${label} ${ac.id} ("${snippet(ac.text)}") declared @${UNOBSERVABLE_DECLARATION}: its evidence is partly code-only, so the model found nothing a page can verify`);
       continue;
     }
     if (notAutomatable) {
