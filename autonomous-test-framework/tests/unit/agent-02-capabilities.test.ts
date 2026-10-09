@@ -33,8 +33,9 @@ const analysis = () => ({
         { ref: 'AC-2', tags: ['UI-SIM'], observability: 'UI_SIMULATED', source: 'DOCUMENT' },
         { ref: 'AC-3', tags: ['CODE'], observability: 'CODE_ONLY', source: 'DOCUMENT' },
         { ref: 'AC-4', tags: ['UI', 'API'], observability: 'UI', source: 'DOCUMENT' },
+        { ref: 'BR-1', tags: ['CODE'], observability: 'CODE_ONLY', source: 'DOCUMENT' },
       ],
-      businessRules: [],
+      businessRules: ['The front end has no attempt limit, CAPTCHA or lockout UI.'],
     }],
   }],
   integrationPoints: [],
@@ -79,7 +80,7 @@ Scenario: Signing in sends exactly one login request
   Then exactly one POST is sent to /auth/login
 `;
 
-const COMPLETE = `${POSITIVE}\n${SIMULATED}\n${OBSERVING}\n# UNCOVERED AC-3: @code-only`;
+const COMPLETE = `${POSITIVE}\n${SIMULATED}\n${OBSERVING}\n# UNCOVERED AC-3: @code-only\n# UNCOVERED BR-1: @code-only`;
 
 const validate = (gherkin: string, ctx = contextFor()) => validateStoryScenarios(parseGherkinScenarios(gherkin), ctx);
 
@@ -124,6 +125,12 @@ Scenario: Public site paths never show the sign-in screen
     expect(falseDeclaration).toMatch(/AC-1 .* is declared @code-only but is observable \(UI\)/);
   });
 
+  it('treats a code-only business rule like a code-only criterion: declared, never covered', () => {
+    const missingRule = validate(COMPLETE.replace('\n# UNCOVERED BR-1: @code-only', '')).errors.join('\n');
+    expect(missingRule).toMatch(/BR-1 .* is CODE_ONLY — not observable through the application: write "# UNCOVERED BR-1: @code-only"/);
+    expect(validate(COMPLETE).errors).toEqual([]);
+  });
+
   it('rejects an absolute address of the application and asks for the path', () => {
     const ctx = contextFor({ autOrigin: 'https://app.example.test' });
     const errors = validate(COMPLETE.replace('Then the URL is /dashboard', 'Then the URL is https://app.example.test/dashboard'), ctx).errors.join('\n');
@@ -146,10 +153,10 @@ describe('Agent 02 capabilities — built test cases, coverage and tags', () => 
   it('reports not-automatable criteria apart from the coverage gaps, and the gate ignores them', () => {
     const coverage = computeRequirementCoverage([ctx.feature], testCases, [{ storyId: 'US-01', declarations: declaredUncovered }]);
     expect(coverage).toEqual({
-      acceptanceCriteria: { covered: 3, total: 4 }, businessRules: { covered: 0, total: 0 }, uncovered: [], notAutomatable: ['US-01:AC-3'],
+      acceptanceCriteria: { covered: 3, total: 4 }, businessRules: { covered: 0, total: 1 }, uncovered: [], notAutomatable: ['US-01:AC-3', 'US-01:BR-1'],
     });
     expect(generationBlockers(testCases.length, coverage.uncovered, [])).toEqual([]);
-    expect(computeRequirementCoverage([ctx.feature], testCases).uncovered).toEqual(['US-01:AC-3']);
+    expect(computeRequirementCoverage([ctx.feature], testCases).uncovered).toEqual(['US-01:AC-3', 'US-01:BR-1']);
   });
 
   it('writes @cap-* and @lane-* tags on feature files', () => {

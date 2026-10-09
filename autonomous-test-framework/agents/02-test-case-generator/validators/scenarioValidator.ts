@@ -151,7 +151,7 @@ function classifyTags(tags: string[]): TagBuckets {
 /** Observability of each criterion of the story: the context's table, else what Agent 01 recorded on the criteria. */
 function criteriaObservabilityOf(ctx: ScenarioContext): Record<string, Observability> {
   if (ctx.criteriaObservability) return ctx.criteriaObservability;
-  return Object.fromEntries(ctx.story.acceptanceCriteria
+  return Object.fromEntries([...ctx.story.acceptanceCriteria, ...ctx.story.businessRules]
     .filter((item: RequirementItem) => item.observability)
     .map((item: RequirementItem) => [item.id, item.observability as Observability]));
 }
@@ -421,7 +421,9 @@ function uncoveredCriterionIssues(accepted: ValidatedScenario[], ctx: ScenarioCo
   const observability = criteriaObservabilityOf(ctx);
   const issues: StoryIssues = { errors: [], warnings: [] };
   const label = `[${ctx.feature.id}/${ctx.story.id}]`;
-  for (const ac of ctx.story.acceptanceCriteria.filter((item) => !covered.has(item.id))) {
+  // A business rule is checked for its observability only: its coverage is the stage gate's call, not a retry.
+  const rules = new Set(ctx.story.businessRules);
+  for (const ac of [...ctx.story.acceptanceCriteria, ...ctx.story.businessRules].filter((item) => !covered.has(item.id))) {
     const declaration = declared.find((d) => d.ref === ac.id && ctx.excludedTypeTags.has(d.typeTag));
     if (declaration) {
       issues.warnings.push(`${label} ${ac.id} ("${snippet(ac.text)}") not covered: requires @${declaration.typeTag} (excluded for this run)`);
@@ -441,6 +443,7 @@ function uncoveredCriterionIssues(accepted: ValidatedScenario[], ctx: ScenarioCo
       issues.errors.push(`${ac.id} ("${snippet(ac.text)}") is ${observability[ac.id]} — not observable through the application: write "# UNCOVERED ${ac.id}: @${expectedDeclaration}" instead of a scenario`);
       continue;
     }
+    if (rules.has(ac)) continue;
     const hint = excluded.length === 0 ? ''
       : ` — cover it with a selected type, or if ONLY an excluded type (@${excluded.join('/@')}) can verify it, write "# UNCOVERED ${ac.id}: @<type>"`;
     issues.errors.push(`${ac.id} ("${snippet(ac.text)}") is not covered by any valid scenario${hint}`);

@@ -212,6 +212,8 @@ function normalizeStory(
   }
   const acceptanceCriteria = toRequirementItems(raw?.acceptanceCriteria, REQUIREMENT_REF_PREFIX.AC, true);
   attachEvidence(acceptanceCriteria, raw?.criteriaEvidence);
+  const businessRules = toRequirementItems(raw?.businessRules, REQUIREMENT_REF_PREFIX.BR, false);
+  attachEvidence(businessRules, raw?.criteriaEvidence);
   const story: NormalizedStory = {
     id,
     ...(textOf(raw?.sourceStoryId) ? { sourceStoryId: textOf(raw?.sourceStoryId) } : {}),
@@ -220,7 +222,7 @@ function normalizeStory(
     goal: textOf(raw?.goal),
     benefit: textOf(raw?.benefit),
     acceptanceCriteria,
-    businessRules: toRequirementItems(raw?.businessRules, REQUIREMENT_REF_PREFIX.BR, false),
+    businessRules,
     stateTransitions: toStringList(raw?.stateTransitions),
     assumptions: toStringList(raw?.assumptions),
     outOfScope: toStringList(raw?.outOfScope),

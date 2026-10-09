@@ -38,6 +38,8 @@ const analysis = () => ({
       acceptanceCriteriaEvidence: [
         { ref: 'AC-1', tags: ['UI', 'API'] }, { ref: 'AC-2', tags: ['[UI-SIM]'] }, { ref: 'AC-3', tags: ['code'] }, { ref: 'AC-4', tags: ['UI'] },
       ],
+      businessRules: ['Sessions stored without an expiry stamp never expire client-side.'],
+      businessRulesEvidence: [{ ref: 'BR-1', tags: ['CODE'] }],
       testDataValues: [
         { name: 'invalidPassword', value: 'wrong-pass', sourceRef: 'AC-1', sensitive: true },
         { name: 'validPassword', sourceRef: 'AC-1', sensitive: true },
@@ -74,13 +76,15 @@ describe('Agent 01 evidence — legend and observability', () => {
       { ref: 'AC-2', tags: ['UI-SIM'], observability: 'UI_SIMULATED', source: EVIDENCE_SOURCE.DOCUMENT },
       { ref: 'AC-3', tags: ['CODE'], observability: 'CODE_ONLY', source: EVIDENCE_SOURCE.DOCUMENT },
       { ref: 'AC-4', tags: ['UI'], observability: 'UI', source: EVIDENCE_SOURCE.DOCUMENT },
+      { ref: 'BR-1', tags: ['CODE'], observability: 'CODE_ONLY', source: EVIDENCE_SOURCE.DOCUMENT },
     ]);
 
     const untagged = analysis();
     delete (untagged.features[0].userStories[0] as any).acceptanceCriteriaEvidence;
+    delete (untagged.features[0].userStories[0] as any).businessRulesEvidence;
     normalizeCriteriaEvidence(untagged, 'A plain document with no legend.');
     expect((untagged.features[0].userStories[0] as any).criteriaEvidence.map((e: any) => [e.observability, e.source]))
-      .toEqual(Array(4).fill(['UI', EVIDENCE_SOURCE.DEFAULT]));
+      .toEqual(Array(5).fill(['UI', EVIDENCE_SOURCE.DEFAULT]));
 
     const partial = { acceptanceCriteria: ['a', 'b'], acceptanceCriteriaEvidence: [{ ref: 'AC-2', tags: [] }] };
     expect(criteriaEvidenceFor(partial, true).map((e) => e.observability)).toEqual(['UI', 'UNKNOWN']);
@@ -111,6 +115,18 @@ describe('Agent 01 schema — evidence entries', () => {
       expect.stringMatching(/acceptanceCriteriaEvidence\[1\]\.tags must be a list of tags/),
       expect.stringMatching(/names AC-3, but the story has 2 acceptance criteria/),
       expect.stringMatching(/lists AC-1 more than once/),
+    ]);
+  });
+
+  it('checks business-rule evidence against the rules the story lists', () => {
+    const raw: any = valid();
+    raw.features[0].userStories[0].businessRules = ['Tokens live 24 hours.', 'No lockout exists.'];
+    raw.features[0].userStories[0].acceptanceCriteriaEvidence = [{ ref: 'AC-1', tags: ['UI'] }, { ref: 'AC-2', tags: ['UI'] }];
+    expect(validateAnalysisSchema(raw, { requireEvidence: true })).toEqual([expect.stringMatching(/businessRulesEvidence has no entry for BR-1, BR-2/)]);
+    raw.features[0].userStories[0].businessRulesEvidence = [{ ref: 'BR-1', tags: ['CODE'] }, { ref: 'BR-3', tags: ['CODE'] }];
+    expect(validateAnalysisSchema(raw, { requireEvidence: true })).toEqual([
+      expect.stringMatching(/businessRulesEvidence names BR-3, but the story has 2 business rules/),
+      expect.stringMatching(/businessRulesEvidence has no entry for BR-2/),
     ]);
   });
 

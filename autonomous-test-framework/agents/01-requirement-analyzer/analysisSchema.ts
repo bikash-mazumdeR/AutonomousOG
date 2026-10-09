@@ -25,6 +25,7 @@ export const CLARIFICATION_SOURCE_REF = 'CLARIFICATION';
 
 const SOURCE_REF = new RegExp(`^((AC|BR)-\\d+|${CLARIFICATION_SOURCE_REF})$`, 'i');
 const AC_REF = /^AC-\d+$/i;
+const BR_REF = /^BR-\d+$/i;
 
 const REQUIRED = { required_error: 'is required', invalid_type_error: 'must be a list' };
 
@@ -43,6 +44,12 @@ const criterionEvidence = z.object({
   tags: z.array(z.string({ invalid_type_error: 'must be a string' }), { required_error: 'is required', invalid_type_error: 'must be a list of tags' }),
 }).passthrough();
 
+/** Evidence tags of one business rule, copied from the document's tagged statements. */
+const ruleEvidence = z.object({
+  ref: z.string().regex(BR_REF, 'must be "BR-n"'),
+  tags: z.array(z.string({ invalid_type_error: 'must be a string' }), { required_error: 'is required', invalid_type_error: 'must be a list of tags' }),
+}).passthrough();
+
 const userStory = z.object({
   id: text,
   sourceStoryId: z.string().nullable().optional(),
@@ -51,6 +58,7 @@ const userStory = z.object({
     .min(1, 'must list at least one acceptance criterion'),
   testDataValues: z.array(testDataValue, REQUIRED).optional(),
   acceptanceCriteriaEvidence: z.array(criterionEvidence, REQUIRED).optional(),
+  businessRulesEvidence: z.array(ruleEvidence, REQUIRED).optional(),
 }).passthrough();
 
 const feature = z.object({
@@ -88,19 +96,31 @@ function duplicates(values: string[]): string[] {
  * evidence legend — every criterion has an entry, so no criterion's observability is left to be guessed downstream.
  */
 function evidenceIssues(story: any, index: number, requireEvidence: boolean): string[] {
-  const count = Array.isArray(story?.acceptanceCriteria) ? story.acceptanceCriteria.length : 0;
-  const entries: any[] = Array.isArray(story?.acceptanceCriteriaEvidence) ? story.acceptanceCriteriaEvidence : [];
   const location = `features[].userStories[${index}]`;
+  return [
+    ...evidenceListIssues(story, location, requireEvidence, { field: 'acceptanceCriteriaEvidence', items: 'acceptanceCriteria', prefix: 'AC', noun: 'acceptance criteria' }),
+    ...evidenceListIssues(story, location, requireEvidence, { field: 'businessRulesEvidence', items: 'businessRules', prefix: 'BR', noun: 'business rules' }),
+  ];
+}
+
+/** One evidence list (criteria or rules) checked against the items it names. */
+function evidenceListIssues(
+  story: any, location: string, requireEvidence: boolean,
+  list: { field: string; items: string; prefix: string; noun: string },
+): string[] {
+  const count = Array.isArray(story?.[list.items]) ? story[list.items].length : 0;
+  const entries: any[] = Array.isArray(story?.[list.field]) ? story[list.field] : [];
+  const pattern = new RegExp(`^${list.prefix}-\\d+$`, 'i');
   const refs = entries.map((entry) => String(entry?.ref || '').toUpperCase());
   const issues = refs
-    .filter((ref) => AC_REF.test(ref) && (Number(ref.split('-')[1]) < 1 || Number(ref.split('-')[1]) > count))
-    .map((ref) => `${location}.acceptanceCriteriaEvidence names ${ref}, but the story has ${count} acceptance criteria`);
-  issues.push(...duplicates(refs).map((ref) => `${location}.acceptanceCriteriaEvidence lists ${ref} more than once`));
+    .filter((ref) => pattern.test(ref) && (Number(ref.split('-')[1]) < 1 || Number(ref.split('-')[1]) > count))
+    .map((ref) => `${location}.${list.field} names ${ref}, but the story has ${count} ${list.noun}`);
+  issues.push(...duplicates(refs).map((ref) => `${location}.${list.field} lists ${ref} more than once`));
   if (requireEvidence) {
-    const missing = Array.from({ length: count }, (_, i) => `AC-${i + 1}`).filter((ref) => !refs.includes(ref));
+    const missing = Array.from({ length: count }, (_, i) => `${list.prefix}-${i + 1}`).filter((ref) => !refs.includes(ref));
     if (missing.length > 0) {
-      issues.push(`${location}.acceptanceCriteriaEvidence has no entry for ${missing.join(', ')}: the document tags its statements with evidence, `
-        + 'so copy the tags of the statements each criterion is drawn from');
+      issues.push(`${location}.${list.field} has no entry for ${missing.join(', ')}: the document tags its statements with evidence, `
+        + `so copy the tags of the statements each ${list.prefix === 'AC' ? 'criterion' : 'rule'} is drawn from`);
     }
   }
   return issues;

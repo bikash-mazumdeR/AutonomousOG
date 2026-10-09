@@ -46,7 +46,7 @@ export const AUTOMATION_CAPABILITY_RULES: readonly string[] = Object.freeze([
   `- A simulated-gateway scenario opens with EXACTLY this Given, stating the response it needs: "${SIMULATED_GATEWAY_GIVEN_FORM}"`
     + ' (e.g. "Given the gateway is simulated to answer 500 with an empty body"). It is reviewed as a manual test — generated tests never mock — so write it anyway: the routing must be explicit.',
   '- Wording that needs a capability without its tag is rejected; a tag without such wording is a warning. Prefer the page: when the same outcome is visible on screen, assert the screen and drop the capability.',
-  '- A criterion marked {evidence: CODE → not observable} (or UNKNOWN) gets NO scenario. Write the line "# UNCOVERED AC-N: @code-only" (or "@unknown") for it instead.',
+  '- A criterion or business rule marked {evidence: CODE → not observable} (or UNKNOWN) gets NO scenario. Write the line "# UNCOVERED AC-N: @code-only" (or "# UNCOVERED BR-N: @code-only", or "@unknown") for it instead.',
   '- Write every address of the application as its PATH ("/login", "/dashboard?tab=1"), never with a host. Keep an absolute URL only for another system (a CDN, a mail link).',
   `- Mail, SMS, file downloads and backend facts (database rows, server logs, hashing) are not observable from a browser: tag ${tag('EXTERNAL')} / ${tag('UNOBSERVABLE')} only when a criterion states nothing else; such scenarios are reviewed as manual tests.`,
 ]);
@@ -235,7 +235,7 @@ export function buildStoryPrompt(input: StoryPromptInput): string {
     'Generate the Gherkin scenarios for the user story below. Use ONLY this context.',
     section('STORY', storyLines(input)),
     section('ACCEPTANCE CRITERIA (tag covering scenarios with @ac-N)', story.acceptanceCriteria.map(criterionLine), '(none)'),
-    section('BUSINESS RULES (tag scenarios that verify them with @br-N)', story.businessRules.map((br) => `- ${br.id}: ${br.text}`), '(none)'),
+    section('BUSINESS RULES (tag scenarios that verify them with @br-N)', story.businessRules.map(criterionLine), '(none)'),
     section('STATE TRANSITIONS', stateTransitionLines(input)),
     section('TEST DATA — placeholder names for test inputs', testDataLines(input)),
     section(SURVEY_PROMPT.SECTION_TITLE, surveySectionLines(input)),

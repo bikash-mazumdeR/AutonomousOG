@@ -70,6 +70,13 @@ const MIN_TAGGED_STATEMENTS = 3;
 /** Model order of the tags, for stable output. */
 const TAG_ORDER: readonly string[] = EVIDENCE_TAGS;
 const AC_REF = /^AC-(\d+)$/i;
+const BR_REF = /^BR-(\d+)$/i;
+
+/** The two evidence lists a story carries: one per acceptance criterion, one per business rule. */
+const EVIDENCE_LISTS = Object.freeze([
+  { field: 'acceptanceCriteriaEvidence', items: 'acceptanceCriteria', prefix: 'AC' },
+  { field: 'businessRulesEvidence', items: 'businessRules', prefix: 'BR' },
+] as const);
 
 /**
  * Canonical form of a tag as a human or a model wrote it: "[ui-sim]", "UI_SIM" and "ui sim" all become "UI-SIM".
@@ -133,8 +140,25 @@ const storiesOf = (report: any): any[] => (report?.features || []).flatMap((f: a
 
 /** The ref an evidence entry names, normalised ("ac-3" → "AC-3"); null when it names none. */
 function refOf(entry: any): string | null {
-  const match = String(entry?.ref ?? '').trim().match(AC_REF);
-  return match ? `AC-${Number(match[1])}` : null;
+  const raw = String(entry?.ref ?? '').trim();
+  const ac = raw.match(AC_REF);
+  if (ac) return `AC-${Number(ac[1])}`;
+  const br = raw.match(BR_REF);
+  return br ? `BR-${Number(br[1])}` : null;
+}
+
+/** Every entry of every evidence list of a story, as the model wrote it. */
+function evidenceEntriesOf(story: any): any[] {
+  return EVIDENCE_LISTS.flatMap((list) => (Array.isArray(story?.[list.field]) ? story[list.field] : []));
+}
+
+/** The criterion or rule text an evidence ref points at. */
+function requirementTextOf(story: any, ref: string): string {
+  const [prefix, number] = ref.split('-');
+  const list = EVIDENCE_LISTS.find((entry) => entry.prefix === prefix);
+  const items = list && Array.isArray(story?.[list.items]) ? story[list.items] : [];
+  const item = items[Number(number) - 1];
+  return String(typeof item === 'string' ? item : item?.text ?? item?.description ?? '');
 }
 
 /**
@@ -145,22 +169,24 @@ function refOf(entry: any): string | null {
  * @returns {CriterionEvidence[]}
  */
 export function criteriaEvidenceFor(story: any, legendPresent: boolean): CriterionEvidence[] {
-  const count = Array.isArray(story?.acceptanceCriteria) ? story.acceptanceCriteria.length : 0;
   const declared = new Map<string, EvidenceTag[]>();
-  for (const entry of Array.isArray(story?.acceptanceCriteriaEvidence) ? story.acceptanceCriteriaEvidence : []) {
+  for (const entry of evidenceEntriesOf(story)) {
     const ref = refOf(entry);
     if (ref) declared.set(ref, knownEvidenceTags(entry?.tags));
   }
   const evidence: CriterionEvidence[] = [];
-  for (let idx = 1; idx <= count; idx += 1) {
-    const ref = `AC-${idx}`;
-    const tags = legendPresent ? declared.get(ref) : undefined;
-    if (tags && tags.length > 0) {
-      evidence.push({ ref, tags, observability: observabilityOf(tags), source: EVIDENCE_SOURCE.DOCUMENT });
-    } else if (legendPresent && declared.has(ref)) {
-      evidence.push({ ref, tags: [], observability: OBSERVABILITY.UNKNOWN, source: EVIDENCE_SOURCE.DOCUMENT });
-    } else {
-      evidence.push({ ref, tags: [EVIDENCE_TAG.UI], observability: OBSERVABILITY.UI, source: EVIDENCE_SOURCE.DEFAULT });
+  for (const list of EVIDENCE_LISTS) {
+    const count = Array.isArray(story?.[list.items]) ? story[list.items].length : 0;
+    for (let idx = 1; idx <= count; idx += 1) {
+      const ref = `${list.prefix}-${idx}`;
+      const tags = legendPresent ? declared.get(ref) : undefined;
+      if (tags && tags.length > 0) {
+        evidence.push({ ref, tags, observability: observabilityOf(tags), source: EVIDENCE_SOURCE.DOCUMENT });
+      } else if (legendPresent && declared.has(ref)) {
+        evidence.push({ ref, tags: [], observability: OBSERVABILITY.UNKNOWN, source: EVIDENCE_SOURCE.DOCUMENT });
+      } else {
+        evidence.push({ ref, tags: [EVIDENCE_TAG.UI], observability: OBSERVABILITY.UI, source: EVIDENCE_SOURCE.DEFAULT });
+      }
     }
   }
   story.criteriaEvidence = evidence;
@@ -211,14 +237,13 @@ export function verifyCriteriaEvidence(report: any, requirementText: string): st
   const lines = String(requirementText || '').split(/\r?\n/);
   const warnings: string[] = [];
   for (const story of storiesOf(report)) {
-    for (const entry of Array.isArray(story?.acceptanceCriteriaEvidence) ? story.acceptanceCriteriaEvidence : []) {
+    for (const entry of evidenceEntriesOf(story)) {
       const unknown: string[] = (Array.isArray(entry?.tags) ? entry.tags : []).map(normalizeEvidenceTag).filter((tag: string) => tag && !isEvidenceTag(tag));
       if (unknown.length > 0) warnings.push(`${EVIDENCE_WARNING_PREFIX} ${story.id} ${entry?.ref} uses tag(s) ${unknown.map((t) => `[${t}]`).join('')} the legend does not define.`);
     }
     for (const evidence of story?.criteriaEvidence || []) {
       if (evidence.source !== EVIDENCE_SOURCE.DOCUMENT) continue;
-      const index = Number(evidence.ref.split('-')[1]) - 1;
-      const quotes = quotedIn(String(story.acceptanceCriteria?.[index] ?? ''));
+      const quotes = quotedIn(requirementTextOf(story, evidence.ref));
       if (quotes.length === 0) continue;
       const documentTags = tagsOfLinesQuoting(lines, quotes);
       if (documentTags.length === 0 || documentTags.some((tags) => tags.some((tag) => evidence.tags.includes(tag)))) continue;

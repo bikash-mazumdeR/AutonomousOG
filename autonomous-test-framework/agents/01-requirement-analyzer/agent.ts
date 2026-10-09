@@ -547,7 +547,9 @@ add to EVERY user story an "acceptanceCriteriaEvidence" list with one entry per 
 { "ref": "AC-n", "tags": ["UI", "CODE"] } — the tags of the document statements the criterion is drawn from, copied
 exactly, every tag those statements carry and nothing else. A criterion drawn from several statements lists the union of
 their tags. Never invent a tag, never drop [UI-SIM]: it tells the test designers that the behaviour was only seen with the
-gateway response simulated. When the document has no evidence legend, omit "acceptanceCriteriaEvidence" entirely.
+gateway response simulated. Add likewise a "businessRulesEvidence" list with one entry per business rule, in order
+({ "ref": "BR-n", "tags": [...] }, BR-1 being the story's first business rule), under the same rule; a story with no
+business rules has none. When the document has no evidence legend, omit both lists entirely.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 REQUIRED JSON OUTPUT FORMAT:
@@ -574,6 +576,7 @@ Return ONLY a single valid JSON object (no prose, no markdown outside the JSON b
           "benefit": "buy several products in one order",
           "acceptanceCriteria": ["[@functional] Clicking Add to cart adds the item to the cart"],
           "acceptanceCriteriaEvidence": [{ "ref": "AC-1", "tags": ["UI"] }],
+          "businessRulesEvidence": [{ "ref": "BR-1", "tags": ["CODE"] }],
           "testDataValues": [{ "name": "productName", "value": "<value quoted in the requirement>", "sourceRef": "AC-1", "sensitive": false }],
           "testTypes": ["Functional", "UI"]
         }
