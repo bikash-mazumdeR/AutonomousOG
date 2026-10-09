@@ -10,17 +10,24 @@ import {
   TYPE_TAGS, LABEL_TAGS, K6_SCENARIOS, HTTP_METHODS, TAG_PATTERN, IGNORED_TAGS, PLACEHOLDER_TOKEN,
   VALID_PLACEHOLDER, TITLE_LENGTH, MIN_OUT_OF_SCOPE_PHRASE_LENGTH, MIN_SURVEY_WORDING_LENGTH, SMOKE_REQUIRED_RISKS, TC_TYPE,
   SELECTABLE_UI_TYPE_TAGS, MIN_TC_PER_STORY_PER_TYPE, FAILURE_OUTCOME_PATTERN, NEGATED_FAILURE_PHRASE, maxTcPerStoryPerType,
-  isClientErrorStatus,
+  isClientErrorStatus, NOT_AUTOMATABLE_DECLARATIONS, SIMULATED_GATEWAY_GIVEN, SIMULATED_GATEWAY_GIVEN_FORM,
 } from '../constants';
 import {
   GherkinParseResult, ParsedScenario, ParsedStep, UncoveredDeclaration,
 } from '../parsers/GherkinToZephyrParser';
-import { IntegrationPoint, NormalizedFeature, NormalizedStory } from '../analysis/normalizeAnalysis';
+import {
+  IntegrationPoint, NormalizedFeature, NormalizedStory, RequirementItem,
+} from '../analysis/normalizeAnalysis';
 import { GateResult, integrationTag } from '../analysis/requirementGates';
 import { KnownSecret, secretsIn } from '../../../core/aut/knownSecrets';
 import {
   concreteClaims, isGroundedClaim, namesAsSource, normalizeForMatch, numbersIn, quotedTexts,
 } from '../../../core/requirements/groundedText';
+import {
+  CAPABILITIES, CAPABILITY, Capability, capabilityFromTag, capabilityTag, uniqueCapabilities,
+} from '../../../core/capabilities/capabilities';
+import { OBSERVABILITY, Observability, classifyCapabilityDemands } from '../../../core/capabilities/capabilityRules';
+import { toAutPath } from '../../../core/aut/autBaseUrl';
 
 /** Everything the validator needs to judge one story's scenarios. */
 export interface ScenarioContext {
@@ -39,6 +46,13 @@ export interface ScenarioContext {
    * action and rejected in an expected result: the application names its controls, the requirement decides outcomes.
    */
   surveyNames?: string[];
+  /**
+   * Observability of each criterion of the story ("AC-3" → UI_SIMULATED), from Agent 01's evidence. Read from the
+   * story's criteria when omitted.
+   */
+  criteriaObservability?: Record<string, Observability>;
+  /** The application's origin, when the AUT profile gives one: an absolute address on it must be written as a path. */
+  autOrigin?: string;
 }
 
 /** A scenario that passed validation, with its tags resolved. */
@@ -46,6 +60,8 @@ export interface ValidatedScenario extends ParsedScenario {
   type: string;
   labels: string[];
   requirementRefs: string[];
+  /** Capabilities the scenario declares with @cap-* tags, UI_DOM always included. */
+  capabilities: Capability[];
   api?: { integration: IntegrationPoint; method: string; statusCode: number };
   performance?: { scenario: string; integration: IntegrationPoint };
 }
@@ -69,6 +85,9 @@ interface TagBuckets {
   methods: string[];
   statuses: string[];
   k6: string[];
+  capabilities: Capability[];
+  /** "@cap-*" tags naming no known capability. */
+  unknownCapabilities: string[];
   unknown: string[];
 }
 
@@ -103,24 +122,100 @@ export function computeStepsHash(type: string, steps: Array<Pick<ParsedStep, 'ke
   return crypto.createHash('md5').update(content).digest('hex').slice(0, 12);
 }
 
+/** Every capability tag a scenario may carry, for error messages. */
+const CAPABILITY_TAG_LIST = CAPABILITIES.filter((c) => c !== CAPABILITY.UI_DOM).map((c) => `@${capabilityTag(c)}`).join(' ');
+
 function classifyTags(tags: string[]): TagBuckets {
   const buckets: TagBuckets = {
-    types: [], refs: [], labels: [], integrations: [], methods: [], statuses: [], k6: [], unknown: [],
+    types: [], refs: [], labels: [], integrations: [], methods: [], statuses: [], k6: [], capabilities: [], unknownCapabilities: [], unknown: [],
   };
   for (const tag of new Set(tags)) {
     const ref = tag.match(TAG_PATTERN.REQUIREMENT_REF);
     const method = tag.match(TAG_PATTERN.METHOD);
     const status = tag.match(TAG_PATTERN.STATUS);
+    const capability = TAG_PATTERN.CAPABILITY.test(tag) ? capabilityFromTag(tag) : null;
     if (hasKey(TYPE_TAGS, tag)) buckets.types.push(tag);
     else if (ref) buckets.refs.push(`${ref[1].toUpperCase()}-${Number(ref[2])}`);
     else if (hasKey(LABEL_TAGS, tag)) buckets.labels.push(tag);
     else if (K6_SCENARIOS.includes(tag)) buckets.k6.push(tag);
     else if (method) buckets.methods.push(method[1].toUpperCase());
     else if (status) buckets.statuses.push(status[1]);
+    else if (capability) buckets.capabilities.push(capability);
+    else if (TAG_PATTERN.CAPABILITY.test(tag)) buckets.unknownCapabilities.push(tag);
     else if (TAG_PATTERN.INTEGRATION.test(tag)) buckets.integrations.push(tag);
-    else if (!TAG_PATTERN.TC_KEY.test(tag) && !IGNORED_TAGS.has(tag)) buckets.unknown.push(tag);
+    else if (!TAG_PATTERN.TC_KEY.test(tag) && !TAG_PATTERN.LANE.test(tag) && !IGNORED_TAGS.has(tag)) buckets.unknown.push(tag);
   }
   return buckets;
+}
+
+/** Observability of each criterion of the story: the context's table, else what Agent 01 recorded on the criteria. */
+function criteriaObservabilityOf(ctx: ScenarioContext): Record<string, Observability> {
+  if (ctx.criteriaObservability) return ctx.criteriaObservability;
+  return Object.fromEntries(ctx.story.acceptanceCriteria
+    .filter((item: RequirementItem) => item.observability)
+    .map((item: RequirementItem) => [item.id, item.observability as Observability]));
+}
+
+/** The scenario as the capability classifier reads it: Given lines are the precondition and every line is a step. */
+function capabilityDemandsOf(scenario: ParsedScenario): Capability[] {
+  const demands = classifyCapabilityDemands({
+    precondition: scenario.steps.filter((step) => step.keyword === 'Given').map((step) => step.description).join('; '),
+    steps: scenario.steps.map((step, idx) => ({
+      index: idx + 1, action: step.description, expected: step.expectedResult.split('\n').filter(Boolean), testData: step.testData, data: [],
+    })),
+  });
+  return uniqueCapabilities(demands.map((d) => d.capability)).filter((c) => c !== CAPABILITY.UI_DOM);
+}
+
+/** Whether a scenario opens with the Given that states the simulated gateway shape. */
+function hasSimulatedGatewayGiven(scenario: ParsedScenario): boolean {
+  return scenario.steps.some((step) => step.keyword === 'Given' && SIMULATED_GATEWAY_GIVEN.test(step.description.trim()));
+}
+
+/** Absolute addresses on the application's origin anywhere in the scenario; each must be written as a path. */
+function absoluteAutUrlsIn(scenario: ParsedScenario, autOrigin: string | undefined): string[] {
+  if (!autOrigin) return [];
+  const text = [scenario.title, ...scenario.steps.flatMap((s) => [s.description, s.testData, s.expectedResult])].join('\n');
+  return [...new Set((text.match(/https?:\/\/[^\s"'“”‘’)<>\]]+/g) || []).filter((url) => Boolean(toAutPath(url, autOrigin).path)))];
+}
+
+/**
+ * The capability contract of one scenario: a criterion seen only with a simulated gateway needs the tag and the Given
+ * that say so; wording that demands a capability needs its tag; a scenario that cites only code-only criteria must be
+ * an UNCOVERED declaration instead; an address of the application is written as a path.
+ * @param {ParsedScenario} scenario
+ * @param {TagBuckets} tags
+ * @param {ScenarioContext} ctx
+ * @returns {string[]}
+ */
+export function capabilityErrors(scenario: ParsedScenario, tags: Pick<TagBuckets, 'refs' | 'capabilities' | 'unknownCapabilities'>, ctx: ScenarioContext): string[] {
+  const errors: string[] = [];
+  if (tags.unknownCapabilities.length > 0) {
+    errors.push(`unknown capability tag(s) ${tags.unknownCapabilities.map((t) => `@${t}`).join(' ')} — valid capability tags: ${CAPABILITY_TAG_LIST}`);
+  }
+  const observability = criteriaObservabilityOf(ctx);
+  const cited = tags.refs.filter((ref) => ref.startsWith('AC-'));
+  const simulated = cited.filter((ref) => observability[ref] === OBSERVABILITY.UI_SIMULATED);
+  const tagged = new Set(tags.capabilities);
+  if (simulated.length > 0 && !tagged.has(CAPABILITY.NETWORK_SIMULATE)) {
+    errors.push(`cites ${simulated.join(', ')}, observed only with a simulated gateway response: tag the scenario @${capabilityTag(CAPABILITY.NETWORK_SIMULATE)} `
+      + `and open it with "${SIMULATED_GATEWAY_GIVEN_FORM}"`);
+  }
+  if ((simulated.length > 0 || tagged.has(CAPABILITY.NETWORK_SIMULATE)) && !hasSimulatedGatewayGiven(scenario)) {
+    errors.push(`a simulated-gateway scenario must open with the Given "${SIMULATED_GATEWAY_GIVEN_FORM}" stating the response it needs`);
+  }
+  const demanded = capabilityDemandsOf(scenario).filter((c) => !tagged.has(c));
+  if (demanded.length > 0) {
+    errors.push(`its wording needs ${demanded.join(', ')} beyond the page: tag the scenario ${demanded.map((c) => `@${capabilityTag(c)}`).join(' ')}, `
+      + 'or reword it to what the page shows');
+  }
+  if (cited.length > 0 && cited.every((ref) => observability[ref] === OBSERVABILITY.CODE_ONLY)) {
+    errors.push(`cites only ${cited.join(', ')}, which cannot be observed through the application: write "# UNCOVERED ${cited[0]}: @code-only" instead of a scenario`);
+  }
+  absoluteAutUrlsIn(scenario, ctx.autOrigin).forEach((url) => {
+    errors.push(`writes the application's address ${url}: write the path (${toAutPath(url, ctx.autOrigin).path}) instead`);
+  });
+  return errors;
 }
 
 function sortRefs(refs: string[]): string[] {
@@ -292,16 +387,19 @@ function validateScenario(scenario: ParsedScenario, ctx: ScenarioContext): Scena
     ...checkOutOfScope(scenario, ctx.story),
     ...checkSecrets(scenario, ctx.secrets || []),
     ...checkExpectedWording(scenario, ctx),
+    ...capabilityErrors(scenario, tags, ctx),
   );
   const api = resolveApi(typeTag, tags, ctx, errors);
   const performance = resolvePerformance(typeTag, tags, ctx, errors);
   if (errors.length > 0) return { errors };
 
   const labels = Object.keys(LABEL_TAGS).filter((tag) => tags.labels.includes(tag)).map((tag) => LABEL_TAGS[tag]);
+  // An API scenario calls the API directly; its type tag says so, no @cap-api-direct is needed.
+  const capabilities = uniqueCapabilities([...tags.capabilities, ...(typeTag === 'api' ? [CAPABILITY.API_DIRECT] : [])]);
   return {
     errors,
     scenario: {
-      ...scenario, type: TYPE_TAGS[typeTag], labels, requirementRefs: sortRefs(tags.refs), api, performance,
+      ...scenario, type: TYPE_TAGS[typeTag], labels, requirementRefs: sortRefs(tags.refs), capabilities, api, performance,
     },
   };
 }
@@ -310,15 +408,37 @@ function selectedUiTypeTags(ctx: ScenarioContext): string[] {
   return SELECTABLE_UI_TYPE_TAGS.filter((tag) => !ctx.excludedTypeTags.has(tag));
 }
 
+/** The UNCOVERED declaration a criterion of this observability may carry, when it is not observable through the application. */
+function notAutomatableDeclarationFor(observability: Observability | undefined): string | null {
+  if (observability === OBSERVABILITY.CODE_ONLY) return 'code-only';
+  if (observability === OBSERVABILITY.UNKNOWN) return 'unknown';
+  return null;
+}
+
 function uncoveredCriterionIssues(accepted: ValidatedScenario[], ctx: ScenarioContext, declared: UncoveredDeclaration[]): StoryIssues {
   const covered = new Set(accepted.flatMap((s) => s.requirementRefs));
   const excluded = SELECTABLE_UI_TYPE_TAGS.filter((tag) => ctx.excludedTypeTags.has(tag));
+  const observability = criteriaObservabilityOf(ctx);
   const issues: StoryIssues = { errors: [], warnings: [] };
+  const label = `[${ctx.feature.id}/${ctx.story.id}]`;
   for (const ac of ctx.story.acceptanceCriteria.filter((item) => !covered.has(item.id))) {
     const declaration = declared.find((d) => d.ref === ac.id && ctx.excludedTypeTags.has(d.typeTag));
     if (declaration) {
-      issues.warnings.push(`[${ctx.feature.id}/${ctx.story.id}] ${ac.id} ("${snippet(ac.text)}") not covered: `
-        + `requires @${declaration.typeTag} (excluded for this run)`);
+      issues.warnings.push(`${label} ${ac.id} ("${snippet(ac.text)}") not covered: requires @${declaration.typeTag} (excluded for this run)`);
+      continue;
+    }
+    const expectedDeclaration = notAutomatableDeclarationFor(observability[ac.id]);
+    const notAutomatable = declared.find((d) => d.ref === ac.id && NOT_AUTOMATABLE_DECLARATIONS.has(d.typeTag));
+    if (notAutomatable && expectedDeclaration) {
+      issues.warnings.push(`${label} ${ac.id} ("${snippet(ac.text)}") not automatable: declared @${notAutomatable.typeTag} (${observability[ac.id]})`);
+      continue;
+    }
+    if (notAutomatable) {
+      issues.errors.push(`${ac.id} ("${snippet(ac.text)}") is declared @${notAutomatable.typeTag} but is observable (${observability[ac.id] || OBSERVABILITY.UI}): cover it with a scenario`);
+      continue;
+    }
+    if (expectedDeclaration) {
+      issues.errors.push(`${ac.id} ("${snippet(ac.text)}") is ${observability[ac.id]} — not observable through the application: write "# UNCOVERED ${ac.id}: @${expectedDeclaration}" instead of a scenario`);
       continue;
     }
     const hint = excluded.length === 0 ? ''

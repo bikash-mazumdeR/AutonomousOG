@@ -36,9 +36,14 @@ import { clarificationRequestFor, normalizeAmbiguities, normalizeQuestion } from
 import { ClarificationStore } from '../../core/clarifications/ClarificationStore';
 import { AnalysisPromptParts, buildPromptTrace, PromptTraceInput, UTILITY_STAGE_ID } from './promptTrace';
 import { loadAutProfile } from '../../core/aut/AutProfile';
+import { assertPreflight, requirementTextOf } from '../../core/pipeline/preflight';
 import {
-  KnownSecret, SECRET_WARNING_PREFIX, UNGROUNDED_WARNING_PREFIX, findUngroundedClaims, profileSecrets, redactSecrets, redactText,
+  KnownSecret, ResolvedClarification, SECRET_WARNING_PREFIX, UNGROUNDED_WARNING_PREFIX, URL_WARNING_PREFIX, exposeDeliberateValues,
+  findUngroundedClaims, linkClarificationValues, normalizeAutUrls, profileSecrets, redactSecrets, redactText,
 } from './guardrails';
+import {
+  EVIDENCE_TAGS, EVIDENCE_WARNING_PREFIX, detectEvidenceLegend, normalizeCriteriaEvidence, verifyCriteriaEvidence,
+} from './evidence';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -122,7 +127,9 @@ export class RequirementAnalyzerAgent {
       
       const analysisReport = await this._resolveAnalysis(rawRequirements, inputFingerprint, input, memoryContext);
       Object.assign(trace, { analysisSource: analysisReport.analysisSource, inputFingerprint });
-      this._applyGuardrails(analysisReport, this._groundingSource(trace.originalRequirements as string, memoryContext));
+      this._applyGuardrails(analysisReport, this._groundingSource(trace.originalRequirements as string, memoryContext), this._profileSecrets(), {
+        baseURL: this._profileBaseUrl(), resolved: await this._resolvedClarificationsOfThisStage(memoryContext),
+      });
       this._noteStrippedContent(analysisReport, prepared);
       await this._savePromptTrace(input, trace, 'COMPLETED');
       analysisReport.featureFilePaths = [];
@@ -348,14 +355,48 @@ export class RequirementAnalyzerAgent {
     report.analysisWarnings = warning ? [warning, ...earlier] : earlier;
   }
 
-  private _applyGuardrails(report: any, originalRequirements: string, knownSecrets: KnownSecret[] = this._profileSecrets()): void {
+  private _applyGuardrails(
+    report: any,
+    originalRequirements: string,
+    knownSecrets: KnownSecret[] = this._profileSecrets(),
+    context: { baseURL?: string | null; resolved?: ResolvedClarification[] } = {},
+  ): void {
+    // Deliberately invalid values are test inputs, not secrets: decided before redaction, which would drop their values.
+    const exposed = exposeDeliberateValues(report);
+    if (exposed.length > 0) this._logger.info('Deliberately invalid test data values kept as plain inputs', { names: exposed });
+    linkClarificationValues(report, context.resolved || []);
+    const urlWarnings = normalizeAutUrls(report, context.baseURL);
+    normalizeCriteriaEvidence(report, originalRequirements);
+    const evidenceWarnings = verifyCriteriaEvidence(report, originalRequirements);
     const { secrets, warnings: secretWarnings } = redactSecrets(report, knownSecrets);
     const ungrounded = findUngroundedClaims(report, redactText(originalRequirements, secrets));
-    const earlier = (report.analysisWarnings || [])
-      .filter((warning: string) => !warning.startsWith(UNGROUNDED_WARNING_PREFIX) && !warning.startsWith(SECRET_WARNING_PREFIX));
-    report.analysisWarnings = [...earlier, ...secretWarnings, ...ungrounded];
+    const ownPrefixes = [UNGROUNDED_WARNING_PREFIX, SECRET_WARNING_PREFIX, URL_WARNING_PREFIX, EVIDENCE_WARNING_PREFIX];
+    const earlier = (report.analysisWarnings || []).filter((warning: string) => !ownPrefixes.some((prefix) => warning.startsWith(prefix)));
+    report.analysisWarnings = [...earlier, ...secretWarnings, ...urlWarnings, ...evidenceWarnings, ...ungrounded];
     report.ungroundedClaims = ungrounded.length;
     if (ungrounded.length > 0) this._logger.warn(`${ungrounded.length} claim(s) in the analysis are not in the requirement document`, { ungrounded });
+  }
+
+  /** The application's base URL from the project's AUT profile; null without a profile or an unset variable. */
+  private _profileBaseUrl(): string | null {
+    try {
+      return loadAutProfile(stateManager.getProjectId()).baseURL;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** Answers to this stage's own questions, from memory and from the clarification store, with their ids. */
+  private async _resolvedClarificationsOfThisStage(memoryContext: any): Promise<ResolvedClarification[]> {
+    const fromMemory: ResolvedClarification[] = (memoryContext?.resolvedClarifications || []).filter((c: any) => c.stageId === STAGE_ID);
+    try {
+      const fromStore = (await this._clarificationStore()).listResolvedFor(STAGE_ID)
+        .filter((c) => c.owningStage === STAGE_ID && c.answer)
+        .map((c) => ({ id: c.id, question: c.question, answer: c.answer }));
+      return [...fromStore, ...fromMemory];
+    } catch (_) {
+      return fromMemory;
+    }
   }
 
   /**
@@ -368,10 +409,18 @@ export class RequirementAnalyzerAgent {
    * @param {KnownSecret[]} secrets - Secrets to redact, as the project's AUT profile would name them
    * @returns {Promise<{ report: any, modelOutput: any }>} The guarded analysis, and a copy of it before the guardrails
    */
-  async analyzeForEval(requirements: string, projectName: string, memoryContext: any, secrets: KnownSecret[]): Promise<{ report: any; modelOutput: any }> {
+  async analyzeForEval(
+    requirements: string,
+    projectName: string,
+    memoryContext: any,
+    secrets: KnownSecret[],
+    baseURL: string | null = null,
+  ): Promise<{ report: any; modelOutput: any }> {
     const report = await this._performLLMAnalysis(requirements, projectName, memoryContext);
     const modelOutput = JSON.parse(JSON.stringify(report));
-    this._applyGuardrails(report, this._groundingSource(requirements, memoryContext), secrets);
+    this._applyGuardrails(report, this._groundingSource(requirements, memoryContext), secrets, {
+      baseURL, resolved: (memoryContext?.resolvedClarifications || []).filter((c: any) => c.stageId === STAGE_ID),
+    });
     return { report, modelOutput };
   }
 
@@ -485,6 +534,20 @@ TEST DATA VALUES: list every concrete test input value the requirement states in
 When the value comes from a RESOLVED CLARIFICATIONS answer rather than the document, set "sourceRef": "CLARIFICATION";
 never point a value at a criterion or rule that does not contain it.
 For passwords, tokens and other secrets set "sensitive": true and omit "value".
+A DELIBERATELY INVALID value — a wrong password, an unknown login id, a malformed or mismatched input the requirement
+uses for a negative case — is a test input, not a secret: set "sensitive": false and keep its value when the document
+states one (name it e.g. "invalidPassword", "unknownEmail").
+
+URLS AS PATHS: write every address of the application under test as its path ("/login", "/dashboard?tab=1"), never as
+an absolute URL with a host. Keep an absolute URL only for an address on another system (a CDN, a mail link).
+
+ACCEPTANCE CRITERIA EVIDENCE: when the document marks its statements with evidence tags in square brackets (a legend
+such as "Evidence tags: [UI] observed in the running app, [UI-SIM] …, [CODE] …", known tags: ${EVIDENCE_TAGS.map((t) => `[${t}]`).join(' ')}),
+add to EVERY user story an "acceptanceCriteriaEvidence" list with one entry per acceptance criterion, in order:
+{ "ref": "AC-n", "tags": ["UI", "CODE"] } — the tags of the document statements the criterion is drawn from, copied
+exactly, every tag those statements carry and nothing else. A criterion drawn from several statements lists the union of
+their tags. Never invent a tag, never drop [UI-SIM]: it tells the test designers that the behaviour was only seen with the
+gateway response simulated. When the document has no evidence legend, omit "acceptanceCriteriaEvidence" entirely.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 REQUIRED JSON OUTPUT FORMAT:
@@ -510,6 +573,7 @@ Return ONLY a single valid JSON object (no prose, no markdown outside the JSON b
           "goal": "Allow users to add items to their cart",
           "benefit": "buy several products in one order",
           "acceptanceCriteria": ["[@functional] Clicking Add to cart adds the item to the cart"],
+          "acceptanceCriteriaEvidence": [{ "ref": "AC-1", "tags": ["UI"] }],
           "testDataValues": [{ "name": "productName", "value": "<value quoted in the requirement>", "sourceRef": "AC-1", "sensitive": false }],
           "testTypes": ["Functional", "UI"]
         }
@@ -589,7 +653,9 @@ CRITICAL:
    */
   private _checkAnalysis(text: string, rawRequirements: string): { report: any; structure: string[]; schema: string[]; warnings: string[] } {
     const report = this._parseAnalysis(text);
-    const schema = validateAnalysisSchema(this._repairAndParseJson(text));
+    // A document that tags its statements with evidence must have every criterion's tags copied, or Agent 02 cannot
+    // tell a behaviour seen in the application from one seen only with a simulated gateway.
+    const schema = validateAnalysisSchema(this._repairAndParseJson(text), { requireEvidence: detectEvidenceLegend(rawRequirements).present });
     const quality = assessAnalysisQuality(report, rawRequirements);
     return { report, structure: quality.issues, schema, warnings: quality.warnings };
   }
@@ -1126,6 +1192,8 @@ if (require.main === module) {
       }
     }
 
+    // The project's AUT profile, base URL and credentials are checked (or the profile scaffolded) before any state is touched.
+    await assertPreflight(opts.project || 'default', { requirementText: requirementTextOf(opts.requirements || opts.req) });
     // initialize, not startNewRun: a new run per invocation left an orphan run (and a full set of
     // stage rows) behind on every upload, and duplicate uploads must not create a run at all.
     await stateManager.initialize(opts.project || 'default');

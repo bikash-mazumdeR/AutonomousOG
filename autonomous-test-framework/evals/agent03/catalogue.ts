@@ -91,6 +91,8 @@ export interface ExpectedFinding {
   tcKey?: string;
   /** The planted test case's review status afterwards, when the rule sets one. */
   status?: string;
+  /** The lane the capability gate routes the planted test case to, when the defect is about capabilities. */
+  lane?: string;
 }
 
 /** One catalogued defect: how to plant it into the clean suite and what Agent 03 must report. */
@@ -129,6 +131,10 @@ export const DEFECTS: Defect[] = [
   { id: 'perf-bad-scenario', description: 'Performance test case with an unknown K6 scenario', tcKey: 'TC-009', plant: (s) => { s.push({ ...find(s, 'TC-001'), key: 'TC-009', hash: 'hash-TC-009', name: 'Sign-in holds up under load', type: 'Performance', labels: ['Functional'], performanceRef: { scenario: 'burst', targetEndpoint: '/api/session' } }); }, expect: { dimension: 'PERFORMANCE', severity: 'MAJOR' } },
   { id: 'too-few-negatives', description: 'A HIGH-risk feature below its negative minimum', tcKey: 'FEATURE-F-01', plant: (s) => { s.splice(s.findIndex((tc) => tc.key === 'TC-006'), 1); }, expect: { dimension: 'COVERAGE', severity: 'MINOR' } },
   { id: 'no-smoke', description: 'A HIGH-risk feature with no Smoke test case', tcKey: 'FEATURE-F-01', plant: (s) => { find(s, 'TC-001').labels = ['Functional']; }, expect: { dimension: 'COVERAGE', severity: 'MAJOR' } },
+  // Capability routing: informational findings that route the test case, never a score change.
+  { id: 'unsupported-capability', description: 'A test case that needs a simulated gateway response (no-mocking rule)', tcKey: 'TC-004', plant: (s) => { find(s, 'TC-004').testSteps[1].expectedResult = "the gateway returns a 2xx with an empty body and the error 'Email or password is incorrect' is displayed"; }, expect: { dimension: 'CAPABILITY', severity: 'INFO', status: 'MANUAL', lane: 'MANUAL' } },
+  { id: 'capability-disagreement', description: 'A capability Agent 02 tagged that no wording demands', tcKey: 'TC-002', plant: (s) => { find(s, 'TC-002').capabilities = ['UI_DOM', 'STORAGE_READ']; }, expect: { dimension: 'CAPABILITY', severity: 'MINOR', status: 'PASSED', lane: 'UI' } },
+  { id: 'api-lane', description: 'An API test case, routed to the API lane', tcKey: 'TC-009', plant: (s) => { s.push({ ...find(s, 'TC-001'), key: 'TC-009', hash: 'hash-TC-009', name: 'The session API returns the signed-in user', type: 'API', labels: ['Functional'], apiDetails: { method: 'GET', endpoint: '/api/session', expectedStatusCode: 200 } }); }, expect: { dimension: 'CAPABILITY', severity: 'INFO', status: 'PASSED', lane: 'API' } },
 ];
 
 /** Defects a structural reviewer cannot see; found only by running the tests. Listed so the catalogue states its limits. */

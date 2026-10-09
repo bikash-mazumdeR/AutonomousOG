@@ -11,6 +11,7 @@ import { Logger } from '../core/logger/Logger';
 import path from 'path';
 import * as http from 'http';
 import { LATEST_PROJECT_SQL } from '../core/state-manager/projectResolver';
+import { preflightGate } from './agentServerKit';
 
 const app = express();
 const PORT = parseInt(process.env.AGENT02_UI_PORT || '3001', 10);
@@ -123,6 +124,9 @@ app.post('/api/agent02/run', async (req: Request, res: Response) => {
   const skipPerf = req.body?.skipPerf ? '--skip-perf' : '';
   // The application survey runs when the project's AUT profile enables it; `survey: false` turns it off for this run.
   const noSurvey = req.body?.survey === false ? '--no-survey' : '';
+
+  // Profile, base URL and credentials first: a failed preflight answers 400 and spawns nothing.
+  if (!(await preflightGate(projectName, res))) return;
 
   try {
     await stateManager.initialize(projectName);

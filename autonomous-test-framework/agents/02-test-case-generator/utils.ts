@@ -19,6 +19,7 @@ const REVIEW_STATUS_TAGS: Readonly<Record<string, string>> = Object.freeze({
   [REVIEW_STATUS.MANUAL]: '@manual',
 });
 import { TC_TYPE, TYPE_TAGS } from './constants';
+import { CAPABILITY, capabilityTag, storedCapabilities } from '../../core/capabilities/capabilities';
 
 const GHERKIN_KEYWORDS: readonly GherkinKeyword[] = ['Given', 'When', 'Then', 'And', 'But'];
 const ACTION_KEYWORDS: ReadonlySet<string> = new Set(['Given', 'When']);
@@ -115,6 +116,9 @@ export function buildScenarioTags(tc: any): string[] {
   if (tc.apiDetails?.method) tags.push(toTag(`method-${tc.apiDetails.method}`));
   if (tc.apiDetails?.expectedStatusCode) tags.push(toTag(`status-${tc.apiDetails.expectedStatusCode}`));
   if (tc.performanceRef?.scenario) tags.push(toTag(tc.performanceRef.scenario));
+  // What the test needs beyond the page, and the lane the reviewer routed it to (never UI_DOM: every UI test has it).
+  storedCapabilities(tc).filter((capability) => capability !== CAPABILITY.UI_DOM).forEach((capability) => tags.push(`@${capabilityTag(capability)}`));
+  if (tc.automationLane) tags.push(toTag(`lane-${tc.automationLane}`));
   if (tc.key) tags.push(toTag(tc.key));
   if (!isTestCaseSelected(tc)) tags.push('@obsolete');
   if (REVIEW_STATUS_TAGS[tc.reviewStatus]) tags.push(REVIEW_STATUS_TAGS[tc.reviewStatus]);

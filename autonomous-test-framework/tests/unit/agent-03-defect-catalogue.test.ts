@@ -37,8 +37,23 @@ describe('Agent 03 defect catalogue', () => {
     if (defect.expect.status) {
       expect(result.reviewedTCs.find((tc: any) => tc.key === tcKey)?.reviewStatus).toBe(defect.expect.status);
     }
+    if (defect.expect.lane) {
+      expect(result.reviewedTCs.find((tc: any) => tc.key === tcKey)?.automationLane).toBe(defect.expect.lane);
+    }
     // One planted defect never takes the whole suite down.
     expect(result.decision).not.toBe('REJECT');
+  });
+
+  it('routes without touching the score: a capability finding leaves the grade where the clean suite has it', () => {
+    const suite = cleanSuite();
+    DEFECTS.find((d) => d.id === 'unsupported-capability')!.plant(suite);
+    const result = review(suite);
+    expect(result.qualityScore.overall).toBe(review(cleanSuite()).qualityScore.overall);
+    const routed = result.reviewedTCs.find((tc: any) => tc.key === 'TC-004');
+    expect(routed.capabilityVerdict).toMatchObject({ lane: 'MANUAL', unsupported: ['NETWORK_SIMULATE'] });
+    expect(routed.capabilityVerdict.reason).toMatch(/Needs NETWORK_SIMULATE \(step 2: '.*'\), which the harness does not support/);
+    expect(routed.labels).toEqual(expect.arrayContaining(['Manual', 'Needs: NETWORK_SIMULATE']));
+    expect(result.routing.manual).toEqual(['TC-004']);
   });
 
   it('never lets a secret through, even while it reports it', () => {

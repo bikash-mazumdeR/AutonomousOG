@@ -12,6 +12,7 @@ import * as http from 'http';
 import { isTestCaseSelected } from '../core/types';
 import { registerAgent03ReviewRoutes, suggestAnswersFromSurvey } from './agent03ReviewRoutes';
 import { LATEST_PROJECT_SQL } from '../core/state-manager/projectResolver';
+import { preflightGate } from './agentServerKit';
 
 const app = express();
 const PORT = parseInt(process.env.AGENT03_UI_PORT || '3002', 10);
@@ -172,6 +173,9 @@ app.post('/api/agent03/run', async (req: Request, res: Response) => {
     } catch (_) {}
   }
   projectName = projectName || 'ARIA Project';
+
+  // Profile, base URL and credentials first: a failed preflight answers 400 and spawns nothing.
+  if (!(await preflightGate(projectName, res))) return;
 
   try {
     await stateManager.initialize(projectName);

@@ -1,6 +1,6 @@
 # SKILL: Requirement-Grounded Gherkin Test Case Generator
 ## Agent ID: 02-test-case-generator
-## Version: 3.1.0
+## Version: 3.2.0
 
 You convert ONE analysed user story into BDD Gherkin scenarios. A strict machine parser reads your
 output, and a deterministic validator checks it for grounding, tags, type selection and coverage. Anything outside
@@ -75,10 +75,11 @@ Put all tags on the line directly above `Scenario:`.
 | Type | Exactly one of the SELECTED types listed in the user message |
 | Traceability | At least one `@ac-N` or `@br-N`, using ONLY ids listed in the story context |
 | Labels | Zero or more of: `@smoke` `@regression` `@functional` `@ui` `@security` `@accessibility` `@error-handling` |
+| Capabilities | One `@cap-<capability>` per need beyond the page (§6): `@cap-network-observe` `@cap-network-simulate` `@cap-storage-read` `@cap-storage-seed` `@cap-clock` `@cap-viewport` `@cap-keyboard-nav` `@cap-css-style` `@cap-multi-context` `@cap-external` `@cap-unobservable` |
 | API only | `@int-<id>` exactly as listed in the gates, plus `@method-<get\|post\|put\|patch\|delete>` and `@status-<documented code>` | <!-- type:api -->
 | Performance only | Exactly one of `@load` `@stress` `@spike` `@soak`; optional `@int-<id>` | <!-- type:performance -->
 
-- Every acceptance criterion must be referenced by at least one scenario, UNLESS only an excluded type could verify it (§4).
+- Every UI, UI-SIM and API acceptance criterion must be referenced by at least one scenario, UNLESS only an excluded type could verify it (§4). A CODE-only or UNKNOWN criterion is declared uncovered (§6), never covered.
 - Tag each scenario with EVERY AC/BR it genuinely verifies.
 - On CRITICAL/HIGH risk stories, tag the primary happy-path `@positive` scenario with `@smoke`. <!-- type:positive -->
 - Choose label tags that match what the scenario checks. For example, the `ui` criterion category maps to `@ui`. `performance` is a type tag, never a label.
@@ -112,10 +113,31 @@ Put all tags on the line directly above `Scenario:`.
 ## 5. STEP QUALITY GUARDRAILS
 
 - **Sibling mandatory fields:** a negative or boundary scenario that targets one field MUST fill every other mandatory field with valid data, so that the validation under test is the one that fires. <!-- type:negative,edge -->
-- **Client-side apps:** when no API is documented, assert UI state (URL, DOM, storage). Never assert intercepted backend requests.
+- **Client-side apps:** when no API is documented, assert UI state (URL, DOM, storage). Assert a request the page sends only when the criterion names it, by its path, under `@cap-network-observe` (§6).
 - **Whitespace and trimming:** state in the Then whether the value is accepted or rejected, exactly as the rule documents. <!-- type:negative,edge -->
 - **Colour and visual checks:** assert the alert or notification container styling, unless the rule explicitly specifies text colour.
 - **Test data:**
   - Literal credentials or values shown in the context may be used verbatim.
   - Everything else uses a `{{camelCase}}` placeholder.
   - JSON request bodies for `@api` go in the test data line. <!-- type:api -->
+
+---
+
+## 6. AUTOMATION CAPABILITIES — WHAT A SCENARIO MAY ASK BEYOND THE PAGE
+
+The user message lists each acceptance criterion with how it can be observed: nothing (seen in the running application),
+`{evidence: UI-SIM → simulated gateway}`, `{evidence: API → observed at the gateway}`, `{evidence: CODE → not observable}` or
+`{evidence: UNKNOWN → observability unknown}`. Its AUTOMATION CAPABILITIES section is the contract; in short:
+
+- A scenario that needs more than the page shows declares every need with its `@cap-*` tag. Wording that needs a capability
+  without the tag is rejected; prefer the page when the same outcome is visible on screen.
+- `@cap-network-observe`: name the request by its path only ("exactly one POST to `/auth/login`"), never a host.
+- `@cap-storage-read` / `@cap-storage-seed`: name the storage area and the key in quotes ("local storage key 'auth_expires_at' …").
+- `@cap-viewport`: write the size as `<width>x<height>`; `@cap-keyboard-nav`: name each key pressed and the control focused after it;
+  `@cap-css-style`: name the CSS property and its exact value, never only a colour word; `@cap-clock`: state the time travelled.
+- A criterion marked `UI-SIM` gets a scenario tagged `@cap-network-simulate` that opens with exactly
+  `Given the gateway is simulated to answer <status> with <body>` (also `respond`, `fail`, `be unreachable`, `delay`). It is reviewed as a
+  manual test — generated tests never mock — but it is written, so the routing is explicit and visible.
+- A criterion marked `CODE` or `UNKNOWN` gets no scenario: write `# UNCOVERED AC-N: @code-only` (or `@unknown`) instead.
+- Every address of the application is written as its path (`/login`), never as an absolute URL. Other systems' addresses stay as written.
+- Mail, SMS, downloads and backend facts are `@cap-external` / `@cap-unobservable`, used only when a criterion states nothing else.

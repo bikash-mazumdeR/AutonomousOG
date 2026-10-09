@@ -1160,9 +1160,28 @@
       if (tc.apiDetails?.method) tags.push(toGherkinTag(`method-${tc.apiDetails.method}`));
       if (tc.apiDetails?.expectedStatusCode) tags.push(toGherkinTag(`status-${tc.apiDetails.expectedStatusCode}`));
       if (tc.performanceRef?.scenario) tags.push(toGherkinTag(tc.performanceRef.scenario));
+      // Capabilities beyond the page's DOM (@cap-network-observe …) and, after review, the lane (@lane-manual)
+      (tc.capabilities || []).filter(c => c !== 'UI_DOM').forEach(c => tags.push(toGherkinTag(`cap-${c}`)));
+      if (tc.automationLane) tags.push(toGherkinTag(`lane-${tc.automationLane}`));
       if (tc.key) tags.push(toGherkinTag(tc.key));
       if (!isTcSelected(tc)) tags.push('@obsolete');
       return [...new Set(tags)];
+    }
+
+    /** Chips for the capabilities a test case declares beyond the page (none for a plain UI test case). */
+    function capabilityChipsHtml(tc) {
+      const caps = (tc.capabilities || []).filter(c => c !== 'UI_DOM');
+      if (caps.length === 0) return '';
+      return caps.map(c => `<span class="diff-badge" style="background:rgba(99,102,241,0.2);color:#a5b4fc;margin-right:4px" title="Needs ${escapeHtml(c)} beyond the page (tag @cap-${escapeHtml(c.toLowerCase().replace(/_/g, '-'))})">@cap-${escapeHtml(c.toLowerCase().replace(/_/g, '-'))}</span>`).join('');
+    }
+
+    /** One line about the application survey: what it found, or why it was not taken. */
+    function surveyStatusHtml(exportData) {
+      const status = exportData.surveyStatus;
+      if (exportData.surveySummary || !status) return '';
+      const tone = status.expected ? 'var(--warning)' : 'var(--text-muted, #94a3b8)';
+      return `<div class="diff-title" style="color:${tone}">Application survey: not taken — ${escapeHtml(status.reason || 'no survey')}</div>`
+        + (status.expected ? '<div class="diff-note">The AUT profile enables the survey, so these test cases were generated from the requirement alone; in auto-approve mode this blocks the gate.</div>' : '');
     }
 
     function buildGherkinScenarioText(tc) {
@@ -1220,7 +1239,7 @@
       const box = document.getElementById('warningsList');
       if (!box) return;
       const summary = exportData.surveySummary;
-      if (!summary) { box.innerHTML = ''; return; }
+      if (!summary) { box.innerHTML = surveyStatusHtml(exportData); return; }
       const differences = exportData.applicationDifferences || [];
       const groups = new Map();
       differences.forEach((d) => {
@@ -1267,7 +1286,7 @@
         tr.innerHTML = `
           <td><input type="checkbox" class="tc-checkbox" data-key="${tc.key}" ${isChecked ? 'checked' : ''}></td>
           <td class="tc-key">${tc.key}</td>
-          <td><span class="tc-type type-${typeClass}" id="type-badge-${tc.key}">${escapeHtml(tc.type)}</span>${differenceBadgeHtml(tc)}</td>
+          <td><span class="tc-type type-${typeClass}" id="type-badge-${tc.key}">${escapeHtml(tc.type)}</span>${differenceBadgeHtml(tc)}<div>${capabilityChipsHtml(tc)}</div></td>
           <td>
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
               <a href="javascript:void(0)" class="tc-name-link" data-key="${tc.key}" id="name-${tc.key}" title="Click to view/edit test steps">${escapeHtml(tc.name)}</a>

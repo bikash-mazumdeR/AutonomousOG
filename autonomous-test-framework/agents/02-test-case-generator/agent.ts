@@ -12,6 +12,7 @@
 
 import * as path from 'path';
 import { unapprovedInputReason } from '../../core/pipeline/upstreamApproval';
+import { assertPreflight } from '../../core/pipeline/preflight';
 import * as fs from 'fs';
 import pLimit from 'p-limit';
 
@@ -61,13 +62,26 @@ export interface TestCaseGeneratorInput {
   previousTestCases?: TestCase[];
 }
 
+/** Whether the application survey ran for a generation, and why not when it did not. */
+export interface SurveyStatus {
+  taken: boolean;
+  /** The project's AUT profile enables the survey, so a generation without one is incomplete. */
+  expected: boolean;
+  reason?: string;
+}
+
 /** The project facts generation depends on; resolved from the AUT profile unless given (the eval suite gives them). */
 export interface GenerationEnvironment {
   credentialNames: string[];
   secrets: KnownSecret[];
   /** The read-only survey of the running application, when the project enables one and it could be taken. */
   survey?: ApplicationSurvey | null;
+  /** The application's origin from the AUT profile; scenarios must write its addresses as paths. */
+  autOrigin?: string;
 }
+
+/** The survey status a generation records when none was attempted (the eval suite, a project without a profile). */
+const SURVEY_NOT_ATTEMPTED: SurveyStatus = Object.freeze({ taken: false, expected: false, reason: 'not attempted' });
 
 /** What one generation produced. */
 export interface GenerationSummary {
@@ -82,6 +96,8 @@ export interface GenerationSummary {
   applicationDifferences: ApplicationDifference[];
   /** Present only when the generation used an application survey. */
   surveySummary?: SurveySummary;
+  /** Whether the survey ran, and why not otherwise: shown at the gate, so a silently skipped survey cannot pass unseen. */
+  surveyStatus: SurveyStatus;
 }
 
 /** What the prompt trace records about a run, filled in as the run progresses. */
@@ -103,14 +119,24 @@ export function resolveExcludedTypeTags(opts: Record<string, unknown> = {}): Rea
   return new Set(Object.entries(SKIP_OPTIONS).filter(([flag]) => Boolean(opts[flag])).map(([, tag]) => tag));
 }
 
-/** What the gate summary says about the survey; nothing when the generation used none. */
+/** What the gate summary says about the survey: what it found, or why it was not taken. */
 function surveySummaryLine(generation: GenerationSummary): Record<string, string> {
-  const { surveySummary, applicationDifferences } = generation;
-  if (!surveySummary) return {};
+  const { surveySummary, applicationDifferences, surveyStatus = SURVEY_NOT_ATTEMPTED } = generation;
+  if (!surveySummary) return { 'Application Survey': `not taken — ${surveyStatus.reason || 'no survey'}` };
   return {
     'Application Survey': `${surveySummary.pages.length} page(s) and opened view(s) surveyed, ${applicationDifferences.length} difference(s) `
       + `from the requirement, ${surveySummary.notOpened.length} listed control(s) not opened`,
   };
+}
+
+/**
+ * Reasons this generation must not be approved unseen, beyond the coverage ones: without a person at the gate, a
+ * generation the project meant to ground in a survey of the running application must not pass on the requirement alone.
+ */
+function surveyBlockers(generation: GenerationSummary): string[] {
+  const { surveyStatus = SURVEY_NOT_ATTEMPTED } = generation;
+  if (FRAMEWORK_CONFIG.approvalMode !== 'auto' || surveyStatus.taken || !surveyStatus.expected) return [];
+  return [`The application survey the AUT profile enables was not taken — ${surveyStatus.reason || 'unknown reason'}.`];
 }
 
 function buildApprovalSummary(testCases: TestCase[], generation: GenerationSummary) {
@@ -171,9 +197,10 @@ export class TestCaseGeneratorAgent {
 
       const surveyed = await this._surveyApplication(input);
       const generation = await this._generate(input, memoryContext, trace, {
-        credentialNames: this._credentialNames(), secrets: this._knownSecrets(), survey: surveyed.survey,
+        credentialNames: this._credentialNames(), secrets: this._knownSecrets(), survey: surveyed.survey, autOrigin: this._autOrigin(),
       });
       generation.warnings.push(...surveyed.warnings);
+      generation.surveyStatus = surveyed.status;
       assertTestCasesGenerated(generation);
       generation.inputChanges = describeInputChanges(previous?.generationMeta, generation.meta);
       if (generation.inputChanges?.length === 0 && previous.totalTestCases !== generation.testCases.length) {
@@ -185,6 +212,7 @@ export class TestCaseGeneratorAgent {
           totalTestCases: generation.testCases.length,
           testCases: generation.testCases,
           generationMeta: generation.meta,
+          surveyStatus: generation.surveyStatus,
           ...(generation.surveySummary
             ? { applicationDifferences: generation.applicationDifferences, surveySummary: generation.surveySummary } : {}),
         },
@@ -252,12 +280,17 @@ export class TestCaseGeneratorAgent {
       modelsUsed: llmClient.getStageModels(STAGE_ID),
       surveyFingerprint: survey?.fingerprint,
     });
+    const coverage = computeRequirementCoverage(
+      normalized.features, testCases, outcomes.map((outcome) => ({ storyId: outcome.story.id, declarations: outcome.declaredUncovered || [] })),
+    );
     const warnings = [
       ...normalized.warnings,
       ...outcomes.flatMap((outcome) => outcome.warnings),
       ...buildCoverageWarnings(normalized.features, testCases, excludedTypeTags),
       ...ambiguityWarnings,
       ...(surveySummary ? differenceWarnings(applicationDifferences, surveySummary) : []),
+      ...(coverage.notAutomatable?.length
+        ? [`${coverage.notAutomatable.length} criteria are not observable through the application and have no test case: ${coverage.notAutomatable.join(', ')}`] : []),
     ];
     Object.assign(trace, { outcomes, warnings, testCaseCount: testCases.length });
     return {
@@ -266,9 +299,10 @@ export class TestCaseGeneratorAgent {
       inputChanges: null,
       warnings,
       clarifications: normalized.clarifications,
-      coverage: computeRequirementCoverage(normalized.features, testCases),
+      coverage,
       applicationDifferences,
       ...(surveySummary ? { surveySummary } : {}),
+      surveyStatus: survey ? { taken: true, expected: true } : SURVEY_NOT_ATTEMPTED,
     };
   }
 
@@ -277,7 +311,9 @@ export class TestCaseGeneratorAgent {
     excludedTypeTags: ReadonlySet<string>,
     memoryContext: any,
     systemPrompt: string,
-    { credentialNames, secrets, survey }: GenerationEnvironment,
+    {
+      credentialNames, secrets, survey, autOrigin,
+    }: GenerationEnvironment,
   ): Promise<StoryGenerationOutcome[]> {
     const limit = pLimit(Math.max(1, FRAMEWORK_CONFIG.maxThreads));
     const jobs = normalized.features.flatMap((feature) => feature.userStories.map((story) => limit(async () => {
@@ -298,6 +334,7 @@ export class TestCaseGeneratorAgent {
         credentialNames,
         secrets,
         survey,
+        autOrigin,
       }, (messages) => {
         attempt += 1;
         return this._chat(messages, `${storyKey} #${attempt}`);
@@ -341,29 +378,44 @@ export class TestCaseGeneratorAgent {
    * fails the stage: without a survey, generation proceeds from the requirement alone, with one warning when a survey
    * was asked for and could not be taken.
    */
-  private async _surveyApplication(input: TestCaseGeneratorInput): Promise<{ survey: ApplicationSurvey | null; warnings: string[] }> {
-    const none = { survey: null, warnings: [] };
-    if (input.opts?.[NO_SURVEY_OPTION]) return none;
+  private async _surveyApplication(input: TestCaseGeneratorInput): Promise<{ survey: ApplicationSurvey | null; warnings: string[]; status: SurveyStatus }> {
+    const notTaken = (reason: string, expected: boolean, warn = expected) => ({
+      survey: null,
+      warnings: warn ? [`Application survey not taken — ${reason}. Test cases were generated from the requirement alone.`] : [],
+      status: { taken: false, expected, reason },
+    });
+    if (input.opts?.[NO_SURVEY_OPTION]) return notTaken(`turned off for this run (--${NO_SURVEY_OPTION})`, false);
     const projectId = stateManager.getProjectId();
     let profile: ResolvedAutProfile;
     try {
       profile = loadAutProfile(projectId);
-    } catch (_) {
-      return none;
+    } catch (error: any) {
+      // Visible, never silent: a project whose profile is missing or invalid generates with no knowledge of its application.
+      this._logger.warn('Application survey not taken — the AUT profile could not be loaded', { project: projectId, error: error.message });
+      return notTaken(`no AUT profile for ${projectId} (${error.message})`, false, true);
     }
-    if (!profile.discovery.survey?.enabled) return none;
+    if (!profile.discovery.survey?.enabled) return notTaken('disabled in the AUT profile (discovery.survey.enabled)', false);
     try {
       // Loaded here, not at the top: only a project that enables the survey needs the browser machinery.
       const { runApplicationSurvey } = await import('../05-playwright-script-generator/survey/applicationSurvey');
       const outcome = await runApplicationSurvey({ profile, analysis: input.analyzedRequirements, logger: this._logger });
-      if (outcome.survey) {
-        await stateManager.setPipelineArtifact(SURVEY_ARTIFACT, outcome.survey);
-        saveSurvey(surveyFileFor(projectId, input.analyzedRequirements), outcome.survey);
-      }
-      return outcome;
+      if (!outcome.survey) return { ...notTaken(outcome.warnings.join('; ') || 'the survey captured nothing', true, false), warnings: outcome.warnings };
+      await stateManager.setPipelineArtifact(SURVEY_ARTIFACT, outcome.survey);
+      saveSurvey(surveyFileFor(projectId, input.analyzedRequirements), outcome.survey);
+      return { ...outcome, status: { taken: true, expected: true } };
     } catch (error: any) {
       this._logger.warn('Application survey could not run', { error: error.message });
-      return { survey: null, warnings: [`Application survey skipped — ${error.message}. Test cases were generated from the requirement alone.`] };
+      return notTaken(error.message, true);
+    }
+  }
+
+  /** The application's origin, from the AUT profile's base URL; undefined without a profile or an unset variable. */
+  private _autOrigin(): string | undefined {
+    try {
+      const { baseURL } = loadAutProfile(stateManager.getProjectId());
+      return baseURL ? new URL(baseURL).origin : undefined;
+    } catch (_) {
+      return undefined;
     }
   }
 
@@ -426,7 +478,11 @@ export class TestCaseGeneratorAgent {
       warnings: generation.warnings,
       clarifications: generation.clarifications,
       usage,
-      blockers: generationBlockers(testCases.length, generation.coverage.uncovered, generation.warnings),
+      // Criteria declared not automatable are not in `uncovered`: they never block the gate.
+      blockers: [
+        ...generationBlockers(testCases.length, generation.coverage.uncovered, generation.warnings),
+        ...surveyBlockers(generation),
+      ],
     });
 
     agentResult.approvalStatus = gateResult.status;
@@ -552,6 +608,8 @@ if (require.main === module) {
   (async () => {
     const opts = parseCliArgs(process.argv.slice(2));
     const projectId = resolveProjectId(opts);
+    // The project's AUT profile, base URL and credentials are checked before any state is touched (--skip-preflight to bypass).
+    await assertPreflight(projectId);
     await stateManager.initialize(projectId);
     // This process works on one run from here on, whatever other processes open meanwhile
     await stateManager.pinRun();

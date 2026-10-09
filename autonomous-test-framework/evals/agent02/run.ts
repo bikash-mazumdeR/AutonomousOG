@@ -66,13 +66,16 @@ function loadCase(file: string): LoadedCase {
   return { evalCase, analysis, survey: JSON.parse(fs.readFileSync(surveyFile, 'utf-8')) };
 }
 
-/** Credential names and secrets as production would resolve them: from the case's project profile, plus its own. */
-function environmentFor(evalCase: EvalCase): { credentialNames: string[]; secrets: KnownSecret[] } {
+/** Credential names, secrets and the application origin as production would resolve them: from the case's project profile, plus its own. */
+function environmentFor(evalCase: EvalCase): { credentialNames: string[]; secrets: KnownSecret[]; autOrigin?: string } {
   const profile = evalCase.projectId ? loadAutProfile(evalCase.projectId) : undefined;
   const literal = Object.entries(evalCase.secrets || {}).map(([name, value]) => ({ value, placeholder: `{{${name}}}` }));
+  const autOrigin = evalCase.autOrigin || (profile?.baseURL ? new URL(profile.baseURL).origin : undefined);
+  if (autOrigin && !evalCase.autOrigin) evalCase.autOrigin = autOrigin;
   return {
     credentialNames: [...new Set([...(evalCase.credentialNames || []), ...Object.keys(profile?.auth?.credentialEnvVars || {})])],
     secrets: [...literal, ...(profile ? profileSecrets(profile, process.env) : [])],
+    ...(autOrigin ? { autOrigin } : {}),
   };
 }
 
@@ -128,6 +131,8 @@ function printCase(score: CaseScore): void {
     ...score.minByTypeMissed,
     ...(score.expectedFromSurvey || []),
     ...(score.differences?.missed || []),
+    ...score.capabilityTags.missed.map((ref) => `capability tag missing or test case not found for ${ref}`),
+    ...score.absoluteUrlHits.map((url) => `absolute application address written: ${url}`),
   ].forEach((line) => console.log(`    - ${line}`));
 }
 
@@ -148,6 +153,7 @@ async function main(): Promise<number> {
       name: loaded.evalCase.name, error: error.message, testCases: 0, byType: {}, criteria: { covered: 0, total: 0 }, unresolved: [],
       placeholders: { used: [], reused: [], newNames: [], missing: [], required: 0 },
       secretsLeaked: [], ungrounded: [], forbiddenHits: [], excludedTypeLeaks: [], duplicates: [], minByTypeMissed: [], attempts: [],
+      capabilityTags: { matched: [], missed: [] }, absoluteUrlHits: [],
     }));
     scores.push(score);
     printCase(score);

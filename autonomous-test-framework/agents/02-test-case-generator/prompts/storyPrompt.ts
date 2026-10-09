@@ -8,10 +8,48 @@
 
 import {
   LABEL_TAGS, K6_SCENARIOS, HTTP_METHODS, MIN_TC_BY_RISK, MAX_REJECTION_FEEDBACK_IN_PROMPT, STAGE_ID, ALL_STAGES,
-  SELECTABLE_UI_TYPE_TAGS, MIN_TC_PER_STORY_PER_TYPE, SURVEY_PROMPT, maxTcPerStoryPerType,
+  SELECTABLE_UI_TYPE_TAGS, MIN_TC_PER_STORY_PER_TYPE, SURVEY_PROMPT, SIMULATED_GATEWAY_GIVEN_FORM, maxTcPerStoryPerType,
 } from '../constants';
-import { NormalizedFeature, NormalizedStory, OpenAmbiguity } from '../analysis/normalizeAnalysis';
+import {
+  NormalizedFeature, NormalizedStory, OpenAmbiguity, RequirementItem,
+} from '../analysis/normalizeAnalysis';
 import { GateResult, integrationTag } from '../analysis/requirementGates';
+import { CAPABILITY, capabilityTag } from '../../../core/capabilities/capabilities';
+import { OBSERVABILITY } from '../../../core/capabilities/capabilityRules';
+
+/** How each observability reads on an acceptance-criterion line of the prompt. */
+const EVIDENCE_NOTE: Readonly<Record<string, string>> = Object.freeze({
+  [OBSERVABILITY.UI_SIMULATED]: 'UI-SIM → simulated gateway',
+  [OBSERVABILITY.CODE_ONLY]: 'CODE → not observable',
+  [OBSERVABILITY.API]: 'API → observed at the gateway',
+  [OBSERVABILITY.UNKNOWN]: 'UNKNOWN → observability unknown',
+});
+
+const tag = (capability: keyof typeof CAPABILITY): string => `@${capabilityTag(CAPABILITY[capability])}`;
+
+/**
+ * What a scenario may ask of the automation beyond the page, and how to say it so the harness can do it. Every
+ * capability beyond the DOM is declared with its @cap-* tag; a simulated gateway is declared too, and reviewed as a
+ * manual test, since generated tests never mock.
+ */
+export const AUTOMATION_CAPABILITY_RULES: readonly string[] = Object.freeze([
+  '- A scenario that needs more than the page shows declares it with ONE tag per need, next to its other tags:',
+  `  ${tag('NETWORK_OBSERVE')} — counts or inspects the requests the page sends ("exactly one POST to /auth/login"). Name the request by its PATH only, never a host.`,
+  `  ${tag('STORAGE_READ')} — reads local or session storage, or a cookie. Name the KEY in quotes and the area: "local storage key 'auth_expires_at' holds …".`,
+  `  ${tag('STORAGE_SEED')} — a Given that plants a stored value before the test ("Given local storage key 'auth_expires_at' holds a timestamp in the past").`,
+  `  ${tag('CLOCK')} — time travel: "30 days later", "past its expiry".`,
+  `  ${tag('VIEWPORT')} — a viewport size or breakpoint: write it as "<width>x<height>" ("at a viewport of 1149x800", "below 1150px").`,
+  `  ${tag('KEYBOARD_NAV')} — Tab order or focus order: name each key pressed ("presses Tab", "presses Shift+Tab") and the control that must be focused after it.`,
+  `  ${tag('CSS_STYLE')} — a computed style: name the CSS PROPERTY and its exact VALUE ("has text-decoration underline", "has cursor not-allowed"). Never only a colour word.`,
+  `  ${tag('MULTI_CONTEXT')} — a second tab, window or browser context.`,
+  `  ${tag('NETWORK_SIMULATE')} — the gateway response is shaped by the test (a simulated status, body, delay or failure). Required for every criterion marked {evidence: UI-SIM}.`,
+  `- A simulated-gateway scenario opens with EXACTLY this Given, stating the response it needs: "${SIMULATED_GATEWAY_GIVEN_FORM}"`
+    + ' (e.g. "Given the gateway is simulated to answer 500 with an empty body"). It is reviewed as a manual test — generated tests never mock — so write it anyway: the routing must be explicit.',
+  '- Wording that needs a capability without its tag is rejected; a tag without such wording is a warning. Prefer the page: when the same outcome is visible on screen, assert the screen and drop the capability.',
+  '- A criterion marked {evidence: CODE → not observable} (or UNKNOWN) gets NO scenario. Write the line "# UNCOVERED AC-N: @code-only" (or "@unknown") for it instead.',
+  '- Write every address of the application as its PATH ("/login", "/dashboard?tab=1"), never with a host. Keep an absolute URL only for another system (a CDN, a mail link).',
+  `- Mail, SMS, file downloads and backend facts (database rows, server logs, hashing) are not observable from a browser: tag ${tag('EXTERNAL')} / ${tag('UNOBSERVABLE')} only when a criterion states nothing else; such scenarios are reviewed as manual tests.`,
+]);
 
 /** Memory context slice used in prompts. */
 export interface PromptMemoryContext {
@@ -116,9 +154,11 @@ function coverageLines({
     return `${Math.min(Math.max(riskTarget, MIN_TC_PER_STORY_PER_TYPE), max)} @${typeTag}`;
   });
   const lines = hasExcludedUiType(excludedTypeTags)
-    ? ['- Every acceptance criterion MUST be covered by ≥1 scenario tagged @ac-N, EXCEPT a criterion that only an excluded type '
-      + 'could verify: write the line "# UNCOVERED AC-N: @<excluded type>" for it instead.']
-    : ['- Every acceptance criterion MUST be covered by ≥1 scenario tagged @ac-N.'];
+    ? ['- Every UI, UI-SIM and API acceptance criterion MUST be covered by ≥1 scenario tagged @ac-N, EXCEPT a criterion that only an excluded type '
+      + 'could verify: write the line "# UNCOVERED AC-N: @<excluded type>" for it instead. A CODE-only or UNKNOWN criterion is declared '
+      + '"# UNCOVERED AC-N: @code-only" / "@unknown", never covered.']
+    : ['- Every UI, UI-SIM and API acceptance criterion MUST be covered by ≥1 scenario tagged @ac-N. A CODE-only or UNKNOWN criterion is '
+      + 'declared "# UNCOVERED AC-N: @code-only" / "@unknown", never covered.'];
   if (targets.length > 0) {
     lines.push(`- Per story: at least ${MIN_TC_PER_STORY_PER_TYPE} and at most ${max} scenarios of EACH selected type; `
       + `aim for up to ${targets.join(', ')} when enough distinct behaviour is documented.`);
@@ -163,6 +203,12 @@ function surveySectionLines({ surveyLines = [] }: StoryPromptInput): string[] {
   return surveyLines.length === 0 ? [] : [...SURVEY_PROMPT.RULES, ...surveyLines];
 }
 
+/** One acceptance-criterion line: id, category, and how it can be observed when that is not plainly the page. */
+function criterionLine(ac: RequirementItem): string {
+  const note = ac.observability && EVIDENCE_NOTE[ac.observability] ? ` {evidence: ${EVIDENCE_NOTE[ac.observability]}}` : '';
+  return `- ${ac.id}${ac.category ? ` [${ac.category}]` : ''}${note}: ${ac.text}`;
+}
+
 function memoryLines({ memoryContext }: StoryPromptInput): string[] {
   const rules = (memoryContext.improvementRules || [])
     .filter((rule) => (rule.appliesTo === STAGE_ID || rule.appliesTo === ALL_STAGES) && rule.description)
@@ -188,8 +234,7 @@ export function buildStoryPrompt(input: StoryPromptInput): string {
   return [
     'Generate the Gherkin scenarios for the user story below. Use ONLY this context.',
     section('STORY', storyLines(input)),
-    section('ACCEPTANCE CRITERIA (tag covering scenarios with @ac-N)',
-      story.acceptanceCriteria.map((ac) => `- ${ac.id}${ac.category ? ` [${ac.category}]` : ''}: ${ac.text}`), '(none)'),
+    section('ACCEPTANCE CRITERIA (tag covering scenarios with @ac-N)', story.acceptanceCriteria.map(criterionLine), '(none)'),
     section('BUSINESS RULES (tag scenarios that verify them with @br-N)', story.businessRules.map((br) => `- ${br.id}: ${br.text}`), '(none)'),
     section('STATE TRANSITIONS', stateTransitionLines(input)),
     section('TEST DATA — placeholder names for test inputs', testDataLines(input)),
@@ -198,6 +243,7 @@ export function buildStoryPrompt(input: StoryPromptInput): string {
     section('OUT OF SCOPE — never test these', story.outOfScope.map((item) => `- ${item}`)),
     section('OPEN AMBIGUITIES — do not assume an answer; skip behaviour that depends on them', ambiguities),
     section('TEST TYPE GATES', gateLines(input)),
+    section('AUTOMATION CAPABILITIES — what a scenario may ask of the automation beyond the page', [...AUTOMATION_CAPABILITY_RULES]),
     section('COVERAGE', coverageLines(input)),
     section('LEARNINGS FROM PAST RUNS', memoryLines(input)),
     section('OUTPUT', [

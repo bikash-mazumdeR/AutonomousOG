@@ -18,11 +18,15 @@ import {
 } from '../../../core/readiness/readinessTypes';
 import { REVIEW_STATUS } from '../../../core/types';
 import { targetedBrowsers } from '../../../core/readiness/browserTargets';
+import { SUPPORTED_CAPABILITIES } from '../../05-playwright-script-generator/capabilities';
 
 const STAGE_ID = OWNING_STAGE.TEST_CASE_REVIEW;
 
 /** Label added to test cases a human decided to keep manual. */
 export const MANUAL_LABEL = 'Manual';
+
+/** Who settles the open questions of a test case the capability gate routed manual. */
+const CAPABILITY_GATE_DECIDER = 'capability-gate';
 
 /** Owners whose open questions hold a test case at review; data and environment gaps are asked by their own stages later. */
 const HOLDING_OWNERS: ReadonlySet<string> = new Set([OWNING_STAGE.TEST_CASE_REVIEW, OWNING_STAGE.REQUIREMENTS]);
@@ -37,6 +41,8 @@ const REVIEW_EVALUATED_RULES: ReadonlySet<string> = new Set(Object.values(RULE).
 export interface ReviewReadinessContext {
   /** Performance threshold env var from the AUT profile, when the project defines one. */
   thresholdEnv?: string;
+  /** Capabilities the harness supports; a line that needs only those is assertable. Defaults to Agent 05's published support. */
+  supportedCapabilities?: readonly string[];
 }
 
 /** Test cases held or marked manual. */
@@ -176,14 +182,22 @@ function manualTestCaseKeys(store: ClarificationStore, testCases: any[]): Set<st
 export function holdUnreadyTestCases(testCases: any[], store: ClarificationStore, ctx: ReviewReadinessContext = {}): HoldSummary {
   const summary: HoldSummary = { held: [], manual: [] };
   const manualKeys = manualTestCaseKeys(store, testCases);
+  const supportedCapabilities = ctx.supportedCapabilities || [...SUPPORTED_CAPABILITIES.keys()];
   for (const tc of testCases.filter((candidate) => candidate.reviewStatus !== REVIEW_STATUS.REJECTED)) {
+    if (tc.reviewStatus === REVIEW_STATUS.MANUAL) {
+      // Routed out by the capability gate (or kept manual by a human): no question of its own stays open.
+      store.listOpen({ tcKeys: [tc.key] }).forEach((c) => store.markManual(c.id, CAPABILITY_GATE_DECIDER));
+      markManual(tc);
+      summary.manual.push(tc.key);
+      continue;
+    }
     if (manualKeys.has(tc.key)) {
       markManual(tc);
       summary.manual.push(tc.key);
       continue;
     }
     const items = assessReadiness(readinessInputFor(tc), {
-      mode: modeFor(tc), baseURL: null, baseUrlEnv: '', authStrategy: 'none', thresholdEnv: ctx.thresholdEnv, phase: READINESS_PHASE.REVIEW,
+      mode: modeFor(tc), baseURL: null, baseUrlEnv: '', authStrategy: 'none', thresholdEnv: ctx.thresholdEnv, phase: READINESS_PHASE.REVIEW, supportedCapabilities,
     });
     const raised = items.map((item) => store.raise(requestFor(tc, item)));
     store.resolveMissing({ sourceStage: STAGE_ID, tcKey: tc.key, firingKeys: raised.map((c) => c.dedupeKey) });

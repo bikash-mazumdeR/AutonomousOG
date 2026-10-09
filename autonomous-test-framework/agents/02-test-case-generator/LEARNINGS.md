@@ -16,11 +16,11 @@ Rules learned from test cases that could not be automated or that proved nothing
 
 ---
 
-## 2. Test What the Requirement Makes Observable
+## 2. Test What the Requirement Makes Observable, and Declare What the Test Needs
 * **Issue:** A test case that expects an artefact the requirement never describes (a specific network request, a token in a request header, a server-side hashing scheme) cannot be verified from the documented behaviour and times out or is parked.
-* **Rule:** Write a test case only for behaviour the requirement makes observable, through the user interface or through an interface it documents.
-  * Do not require intercepting network calls unless the requirement documents the endpoint.
-  * A security or architecture statement with no documented observable outcome is not a test case: leave it uncovered and let the coverage report show it, so a person can decide how it is verified.
+* **Rule:** Write a test case only for behaviour the requirement makes observable, through the user interface or through an interface it documents, and declare every need beyond the page with its `@cap-*` tag.
+  * A request the page sends may be asserted when the criterion names it (its path, its count, its body) under `@cap-network-observe`, or when the criterion is a simulated-gateway shape (`UI-SIM`) under `@cap-network-simulate` with the "Given the gateway is simulated to …" opening. Never assert a request the requirement does not name.
+  * A security or architecture statement with no documented observable outcome (`CODE`, `UNKNOWN`) is not a test case: declare it `# UNCOVERED AC-N: @code-only` so the coverage report shows it as not automatable, and a person can decide how it is verified.
 
 <!-- type:negative,edge -->
 ---

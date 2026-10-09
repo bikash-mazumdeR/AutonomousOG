@@ -30,7 +30,11 @@ export interface EvalCase {
    * receive a live one, so the eval never opens a browser.
    */
   survey?: string;
+  /** The application's origin; an absolute address on it in a test case is a miss (read from the project's profile when omitted). */
+  autOrigin?: string;
   expect: {
+    /** Test cases found by keywords that must carry a capability tag (e.g. a request count → NETWORK_OBSERVE). */
+    capabilities?: Array<{ ref: string; capability: string; all?: string[]; any?: string[] }>;
     /** Placeholder names the test cases must use (extracted test data or credentials). */
     mustUsePlaceholders?: string[];
     /** Terms no test case may contain: out-of-scope features, or behaviour an open ambiguity leaves undecided. */
@@ -66,6 +70,10 @@ export interface CaseScore {
   expectedFromSurvey?: string[];
   /** Seeded differences the case declares, and those the generation did not report. */
   differences?: { expected: number; missed: string[] };
+  /** Labelled test cases that carry the expected capability tag, and those that do not (or were not found). */
+  capabilityTags: { matched: string[]; missed: string[] };
+  /** Absolute addresses on the application's origin written into test cases (must be paths). */
+  absoluteUrlHits: string[];
 }
 
 /** Pass bars for the suite. */
@@ -84,6 +92,10 @@ export interface Thresholds {
   expectedResultsFromSurvey?: number;
   /** Least share of seeded differences that must be reported, over the cases that declare any (default 1). */
   seededDifferencesRecall?: number;
+  /** Least share of labelled test cases that carry their expected capability tag (default 1). */
+  capabilityTagRecall?: number;
+  /** Most absolute application addresses written into test cases (default 0). */
+  absoluteUrlHits?: number;
 }
 
 /** One suite-level metric and whether it met its bar. */
@@ -188,6 +200,48 @@ export function surveyUse(tcs: any[], source: string, survey: ApplicationSurvey)
   };
 }
 
+function keywordHit(text: string, keyword: string): boolean {
+  return keyword.split('|').some((alternative) => text.includes(normalize(alternative.trim())));
+}
+
+/** Whether a test case's text satisfies a keyword label (every `all`, at least one `any`). */
+function matchesLabel(text: string, label: { all?: string[]; any?: string[] }): boolean {
+  const haystack = normalize(text);
+  return (label.all || []).every((k) => keywordHit(haystack, k)) && ((label.any || []).length === 0 || (label.any || []).some((k) => keywordHit(haystack, k)));
+}
+
+/**
+ * Checks that every test case a label finds carries the capability the label expects; a label that finds none is a miss.
+ * @param {any[]} tcs
+ * @param {string[]} texts - Each test case's text, in the same order
+ * @param {EvalCase['expect']['capabilities']} labels
+ * @returns {{ matched: string[], missed: string[] }}
+ */
+export function scoreCapabilityTags(tcs: any[], texts: string[], labels: EvalCase['expect']['capabilities'] = []): { matched: string[]; missed: string[] } {
+  const matched: string[] = [];
+  const missed: string[] = [];
+  for (const label of labels) {
+    const found = tcs.filter((_tc, idx) => matchesLabel(texts[idx], label));
+    const ok = found.length > 0 && found.every((tc) => (tc.capabilities || []).includes(label.capability));
+    (ok ? matched : missed).push(label.ref);
+  }
+  return { matched, missed };
+}
+
+const ABSOLUTE_URL = /https?:\/\/[^\s"'“”‘’)<>\]]+/g;
+
+/**
+ * Absolute addresses on the application's origin that any test case writes; a path is what a test must say.
+ * @param {string[]} texts
+ * @param {string | undefined} autOrigin
+ * @returns {string[]}
+ */
+export function absoluteUrlHitsIn(texts: string[], autOrigin: string | undefined): string[] {
+  if (!autOrigin) return [];
+  const origin = normalize(autOrigin).replace(/\/+$/, '');
+  return [...new Set(texts.flatMap((text) => text.match(ABSOLUTE_URL) || []).filter((url) => normalize(url).startsWith(origin)))];
+}
+
 /** The seeded differences of a case that the generation did not report. */
 function missedDifferences(evalCase: EvalCase, result: GenerationResult): string[] {
   const reported = new Set((result.applicationDifferences || []).map((d) => `${d.criterionRef}|${d.requirementText}`));
@@ -263,6 +317,8 @@ export function scoreCase(
     ...(use ? { expectedFromSurvey: use.expectedFromSurvey } : {}),
     ...(evalCase.expect.differences
       ? { differences: { expected: evalCase.expect.differences.length, missed: missedDifferences(evalCase, result) } } : {}),
+    capabilityTags: scoreCapabilityTags(tcs, texts, evalCase.expect.capabilities),
+    absoluteUrlHits: absoluteUrlHitsIn(texts, evalCase.autOrigin),
   };
 }
 
@@ -281,6 +337,7 @@ export function summarize(scores: CaseScore[], bars: Thresholds): { metrics: Met
   const repeated = ok.filter((s) => s.stability !== undefined);
   const surveyed = ok.filter((s) => s.expectedFromSurvey !== undefined);
   const seeded = ok.filter((s) => s.differences !== undefined);
+  const capabilityTotal = sum((s) => s.capabilityTags.matched.length + s.capabilityTags.missed.length);
   const attempts = ok.flatMap((s) => s.attempts);
   const metric = (name: string, value: number, bar: number, kind: 'max' | 'min', informational = false): Metric => ({
     name, value, bar, kind, informational, pass: informational || (errored === 0 && (kind === 'max' ? value <= bar : value >= bar)),
@@ -303,6 +360,10 @@ export function summarize(scores: CaseScore[], bars: Thresholds): { metrics: Met
       ? [metric('Seeded application differences reported', ratio(
         sum((s) => (s.differences ? s.differences.expected - s.differences.missed.length : 0)), sum((s) => s.differences?.expected || 0),
       ), bars.seededDifferencesRecall ?? 1, 'min')]
+      : []),
+    metric('Absolute application URLs written', sum((s) => s.absoluteUrlHits.length), bars.absoluteUrlHits ?? 0, 'max'),
+    ...(capabilityTotal > 0
+      ? [metric('Capability tags on labelled test cases', ratio(sum((s) => s.capabilityTags.matched.length), capabilityTotal), bars.capabilityTagRecall ?? 1, 'min')]
       : []),
     metric('New placeholder names', sum((s) => s.placeholders.newNames.length), 0, 'max', true),
     metric('Attempts per story (mean)', attempts.length ? attempts.reduce((a, b) => a + b, 0) / attempts.length : 0, 0, 'max', true),

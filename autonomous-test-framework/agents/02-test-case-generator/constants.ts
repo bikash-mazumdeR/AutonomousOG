@@ -83,8 +83,28 @@ export const FAILURE_OUTCOME_PATTERN = new RegExp(
 /** Negated failure phrases that describe a success outcome ("no error message is displayed"). */
 export const NEGATED_FAILURE_PHRASE = /\b(?:no|without(?: an?| any)?|not display(?:ing)?(?: an?| any)?)\s+(?:\w+\s+){0,2}?(?:error|errors|failure)s?\b/gi;
 
-/** Output line declaring a criterion that only an excluded type could verify: "# UNCOVERED AC-3: @negative". */
-export const UNCOVERED_DECLARATION = /^#\s*UNCOVERED\s+((?:AC|BR)-\d+)\s*:\s*@?([a-z]+)/i;
+/**
+ * Output line declaring a criterion no scenario covers: "# UNCOVERED AC-3: @negative" (only an excluded type could
+ * verify it) or "# UNCOVERED AC-3: @code-only" (the criterion is not observable: see NOT_AUTOMATABLE_DECLARATIONS).
+ */
+export const UNCOVERED_DECLARATION = /^#\s*UNCOVERED\s+((?:AC|BR)-\d+)\s*:\s*@?([a-z][a-z-]*)/i;
+
+/**
+ * UNCOVERED declarations for criteria no test can verify through the application: observable only in code or
+ * configuration, of unknown observability, or stating a backend fact. They are reported as "not automatable", never
+ * as a coverage gap.
+ */
+export const NOT_AUTOMATABLE_DECLARATIONS: ReadonlySet<string> = new Set(['code-only', 'unknown', 'unobservable']);
+
+/**
+ * The Given step a scenario for a simulated-gateway criterion must open with, so the gateway shape it needs is
+ * explicit: "Given the gateway is simulated to answer 500 with an empty body". Such a scenario is tagged
+ * @cap-network-simulate and routed to manual verification at review; generated tests never mock.
+ */
+export const SIMULATED_GATEWAY_GIVEN = /^the gateway is simulated to (answer|respond|fail|be unreachable|delay)\b/i;
+
+/** The simulated-gateway Given, as the prompt shows it. */
+export const SIMULATED_GATEWAY_GIVEN_FORM = 'Given the gateway is simulated to answer <status> with <body>';
 
 
 /** Gherkin type tag → test case type. Exactly one per scenario. */
@@ -125,10 +145,14 @@ export const TAG_PATTERN = Object.freeze({
   METHOD: /^method-([a-z]+)$/,
   STATUS: /^status-(\d{3})$/,
   TC_KEY: /^tc-(?:[a-z0-9]+-)*\d+$/,
+  /** A capability the scenario needs beyond the page's DOM: "@cap-network-observe" (core/capabilities). */
+  CAPABILITY: /^cap-([a-z-]+)$/,
+  /** The automation lane the reviewer routed the test case to, written back on feature files only. */
+  LANE: /^lane-([a-z]+)$/,
 });
 
 /** Tags written by the feature-file renderer that carry no generation meaning. */
-export const IGNORED_TAGS: ReadonlySet<string> = new Set(['obsolete']);
+export const IGNORED_TAGS: ReadonlySet<string> = new Set(['obsolete', 'held', 'manual']);
 
 export const TEST_DATA_LINE = /^with test data\s+"(.*)"$/i;
 export const PLACEHOLDER_TOKEN = /\{\{[^{}]*\}\}/g;

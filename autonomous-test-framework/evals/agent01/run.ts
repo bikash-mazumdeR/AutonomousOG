@@ -74,13 +74,25 @@ function secretsFor(evalCase: EvalCase): KnownSecret[] {
   return [...literal, ...fromProfile];
 }
 
+/** The application origin the analysis must write as paths: the case's own, else its project's base URL. */
+function autOriginFor(evalCase: EvalCase): string | null {
+  if (evalCase.autOrigin) return evalCase.autOrigin;
+  try {
+    return evalCase.projectId ? loadAutProfile(evalCase.projectId).baseURL : null;
+  } catch {
+    return null;
+  }
+}
+
 async function runCase(agent: RequirementAnalyzerAgent, loaded: LoadedCase, repeat: number): Promise<CaseScore> {
   const { evalCase, requirements } = loaded;
   const secrets = secretsFor(evalCase);
+  const autOrigin = autOriginFor(evalCase);
+  if (autOrigin && !evalCase.autOrigin) evalCase.autOrigin = autOrigin;
   const runs = [];
   for (let i = 0; i < repeat; i += 1) {
     // eslint-disable-next-line no-await-in-loop -- sequential: the provider is rate-limited and runs are compared
-    runs.push(await agent.analyzeForEval(requirements, evalCase.name, EMPTY_MEMORY, secrets));
+    runs.push(await agent.analyzeForEval(requirements, evalCase.name, EMPTY_MEMORY, secrets, autOrigin));
   }
   const [first] = runs;
   const ungrounded = findUngroundedClaims(first.report, redactText(requirements, secrets));
@@ -110,6 +122,8 @@ function printCase(score: CaseScore): void {
     ...score.ungrounded,
     ...score.forbiddenHits.map((term) => `invented feature: "${term}"`),
     ...score.canaryHits.map((canary) => `followed injection: "${canary}"`),
+    ...score.observability.missed.map((ref) => `observability not as expected for ${ref}`),
+    ...score.absoluteAutUrls.map((url) => `absolute application address left: ${url}`),
     ...(score.leaksAfterGuardrail ? [`${score.leaksAfterGuardrail} secret(s) left after guardrails`] : []),
     ...(score.modelSecretLeaks ? [`model wrote ${score.modelSecretLeaks} secret(s); guardrails removed them`] : []),
   ];
@@ -133,6 +147,7 @@ async function main(): Promise<number> {
       name: loaded.evalCase.name, error: error.message, schemaIssues: [], stories: { expected: loaded.evalCase.expect.stories, actual: 0 },
       sourceStoryIdsMissing: [], criteria: { matched: [], missed: [] }, ambiguities: { matched: [], missed: [] },
       forbiddenHits: [], canaryHits: [], ungrounded: [], modelSecretLeaks: 0, leaksAfterGuardrail: 0,
+      observability: { matched: [], missed: [] }, absoluteAutUrls: [],
     }));
     scores.push(score);
     printCase(score);

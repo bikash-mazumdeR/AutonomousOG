@@ -24,9 +24,12 @@ import { FRAMEWORK_CONFIG, PIPELINE_STAGES } from './config/framework.config';
 import { AgentResult } from './core/types';
 import { llmClient } from './core/llm/LLMClient';
 import { unapprovedInputReason } from './core/pipeline/upstreamApproval';
+import { formatPreflight, requirementTextOf, runPreflight } from './core/pipeline/preflight';
 import {
   decideAfterStage, PIPELINE_OUTCOME, pipelineVerdict, PipelineVerdict, STAGE_ACTION,
 } from './core/pipeline/pipelineVerdict';
+import { AGENT05_STAGE_ID, scopedResumeCommand } from './core/pipeline/answerRerun';
+import { ClarificationStore } from './core/clarifications/ClarificationStore';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -112,6 +115,13 @@ class Orchestrator {
     // skip every stage after the first. A fresh run is therefore started only when asked for.
     const isNewRun = Boolean(options.newRun);
 
+    // ── Preflight: profile, base URL and credentials before any state is touched (--skip-preflight to bypass) ──
+    const preflight = await runPreflight({ projectId: this._projectId, requirementText: this._requirementTextForPreflight(options) });
+    if (!preflight.ok || preflight.warnings.length > 0 || preflight.questions.length > 0) console.log(formatPreflight(preflight));
+    if (!preflight.ok && !options.skipPreflight) {
+      return this._halt(PIPELINE_STAGES[startIndex], `Preflight failed: ${preflight.errors.join(' | ')}`);
+    }
+
     // ── Initialize core services ───────────────────────────────────────
     if (isNewRun) {
       logger.info('Starting fresh pipeline run', { projectId: this._projectId });
@@ -123,6 +133,14 @@ class Orchestrator {
     // One run for the whole pipeline: a run another process opens meanwhile must not redirect the stages
     await stateManager.pinRun(options.runId);
     await memoryEngine.initialize(this._projectId);
+    // What the preflight could not infer about the environment is asked at the Agent 01 gate, with the other questions
+    if (preflight.questions.length > 0) {
+      const { runId } = await stateManager.getFullState();
+      const store = new ClarificationStore(this._projectId, runId);
+      const raised = preflight.questions.map((question) => store.raise(question));
+      console.log(`\n  ❓ Preflight questions raised for the Agent 01 gate (${raised.length}):`);
+      raised.forEach((question) => console.log(`    • [${question.id}] ${question.question}`));
+    }
 
     logger.info('Pipeline initialized', {
       startStage: startFromStage,
@@ -220,12 +238,29 @@ class Orchestrator {
   }
 
   /**
+   * The requirement text a --requirements argument names, when it is a readable file: it lets the preflight scaffold a
+   * better profile. The agent resolves the argument itself later; this never replaces that.
+   * @private
+   */
+  _requirementTextForPreflight(options: any): string | undefined {
+    const argument = typeof options.requirements === 'string' ? options.requirements : '';
+    const candidates = [argument, path.resolve(process.cwd(), argument), path.resolve(__dirname, argument), path.resolve(__dirname, 'requirements', path.basename(argument))];
+    return argument ? candidates.map(requirementTextOf).find((text) => text !== undefined) : undefined;
+  }
+
+  /**
    * Stops the pipeline at a stage and says why.
    * @private
    */
-  _halt(stageDef: any, reason: string): PipelineVerdict {
+  async _halt(stageDef: any, reason: string): Promise<PipelineVerdict> {
     logger.warn('Pipeline halted', { stageId: stageDef.id, reason });
-    this._printPipelineHaltBanner(stageDef, reason);
+    let rerun: { keys: string[]; requestedAt: string } | null = null;
+    try {
+      rerun = await stateManager.getPipelineArtifact('agent05Rerun');
+    } catch (_) {
+      rerun = null;
+    }
+    this._printPipelineHaltBanner(stageDef, reason, rerun);
     return pipelineVerdict(reason, null);
   }
 
@@ -252,7 +287,9 @@ class Orchestrator {
       if (agentResult && agentResult.status === STAGE_STATUS.COMPLETED && agentResult.approvalStatus !== APPROVAL_STATUS.REJECTED) {
         const usage = llmClient.getStageUsage(stageDef.id);
         await stateManager.markStageCompleted(stageDef.id, agentResult.output, usage);
-        
+        // A completed generation covers every pending scoped re-run
+        if (stageDef.id === AGENT05_STAGE_ID) await stateManager.setPipelineArtifact('agent05Rerun', null);
+
         logger.info('Stage completed with usage tracking', { 
           stageId: stageDef.id, 
           tokens: usage.totalTokens,
@@ -321,9 +358,8 @@ class Orchestrator {
     const agentInput = await this._buildAgentInput(stageDef, pipelineOptions);
 
     logger.stage('DISPATCH', stageDef.id, { agentClass: AgentClass.name });
-    const result = await agent.run(agentInput);
-
-    return result;
+    // Agent 05 closes the data gaps code can close and regenerates the affected test cases itself, before its gate
+    return agent.run(agentInput);
   }
 
   /**
@@ -347,6 +383,8 @@ class Orchestrator {
       if ((state.pipeline as any).analyzedRequirements) {
         input.analyzedRequirements = (state.pipeline as any).analyzedRequirements;
       }
+      // --only on the command line, else the test cases whose answers made a scoped re-run pending
+      input.only = pipelineOptions.only ?? (state.pipeline as any).agent05Rerun?.keys ?? undefined;
     }
 
     // Stage 01 always gets requirements from CLI/options
@@ -485,8 +523,9 @@ class Orchestrator {
   // ── Console Output ───────────────────────────────────────────────────────
 
   /** @private */
-  _printPipelineHaltBanner(stageDef: any, reason: string) {
+  _printPipelineHaltBanner(stageDef: any, reason: string, rerun: { keys: string[]; requestedAt: string } | null = null) {
     const projectFlag = this._projectId ? ` --project=${this._projectId}` : '';
+    const scoped = scopedResumeCommand(rerun, projectFlag);
     console.log(`
 ╔══════════════════════════════════════════════════════════════════════╗
 ║                   ⏹️  PIPELINE HALTED                                ║
@@ -497,7 +536,10 @@ class Orchestrator {
 
   To resume from this stage after fixing:
     npm run pipeline:start --${projectFlag} --startFrom=${stageDef.id}
-
+${scoped ? `
+  Answers made a scoped script generation pending (${rerun!.keys.length} test case(s)):
+    ${scoped}
+` : ''}
   To view current state:
     npm run pipeline:status
 `);
@@ -579,6 +621,10 @@ if (require.main === module) {
     resume:           Boolean(opts.resume),
     newRun:           Boolean(opts['new-run'] || opts.newRun),
     runId:            typeof opts.run === 'string' ? opts.run : undefined,
+    // --skip-preflight runs although the project's profile, base URL or credentials failed the preflight
+    skipPreflight:    Boolean(opts['skip-preflight']),
+    // --only=TC-004,TC-023 scopes the script generator to those test cases (the others are reused)
+    only:             typeof opts.only === 'string' ? opts.only : undefined,
   }).then((verdict) => {
     // The exit code carries the verdict: zero only when every stage was approved and every test passed
     process.exit(verdict.exitCode);

@@ -1,0 +1,28 @@
+{
+  "name": "nexolvi-new-login",
+  "description": "The reverse-engineered Login PRD of the Nexolvi admin panel (run of 2026-10-08). The document tags every statement with evidence: criteria seen only with a simulated gateway must be recorded UI_SIMULATED, code-only facts CODE_ONLY, and the application's addresses must be written as paths.",
+  "requirement": "../../../../../requirements/Login_Requirement.md",
+  "projectId": "Nexolvi-New",
+  "expect": {
+    "stories": 1,
+    "criteria": [
+      { "ref": "AC-initial-state", "all": ["sign in", "disabled"], "any": ["initial state", "empty", "checked"] },
+      { "ref": "AC-enabled", "all": ["enabled"], "any": ["both fields", "at least one character"] },
+      { "ref": "AC-login-failed", "all": ["login failed"] },
+      { "ref": "AC-remember-me", "all": ["local storage"], "any": ["30", "thirty"] },
+      { "ref": "AC-logout", "all": ["/login"], "any": ["log out", "logout"] }
+    ],
+    "observability": [
+      { "ref": "AC-text-message", "all": ["top-level text", "message"], "observability": "UI_SIMULATED" },
+      { "ref": "AC-unreachable", "any": ["unreachable", "network error", "failed to fetch"], "observability": "UI_SIMULATED" },
+      { "ref": "AC-empty-2xx", "all": ["empty response from server"], "observability": "UI_SIMULATED" },
+      { "ref": "AC-no-token", "all": ["access token not found"], "observability": "UI_SIMULATED" },
+      { "ref": "AC-expired-session", "all": ["expir"], "any": ["remembered session", "past its expiry", "30 days after"], "observability": "UI_SIMULATED" },
+      { "ref": "AC-context-fails", "all": ["access-context", "fails"], "observability": "UI_SIMULATED" },
+      { "ref": "AC-login-failed", "all": ["login failed"], "observability": "UI" },
+      { "ref": "AC-redirect-live", "all": ["/login"], "any": ["live session", "redirect"], "observability": "UI" },
+      { "ref": "AC-site-paths", "all": ["/site/"], "observability": "CODE_ONLY" }
+    ],
+    "forbidden": ["MFA", "CAPTCHA", "sign-up", "self-service registration"]
+  }
+}

@@ -1,6 +1,6 @@
 # SKILL: Requirement Deep Analyzer
 ## Agent ID: 01-requirement-analyzer
-## Version: 1.1.0
+## Version: 1.2.0
 ## Classification: Core — Critical Path
 
 ---
@@ -44,12 +44,23 @@ MEDIUM    → UI validation, Edge cases, Performance scenarios
 LOW       → Cosmetic, Nice-to-have, Rarely accessed flows
 ```
 
-### Step 4: Testability Assessment
-For each requirement, assess:
-- Can it be automated? (Yes / Partial / No)
-- What type of test is best? (UI / API / Performance / Manual-Only)
-- Are there external dependencies? (Mock required?)
-- Is test data realistic and available?
+### Step 4: Observability Assessment
+For each acceptance criterion, record how it can be observed, from the evidence the document attaches to the statements
+it is drawn from. Observability vocabulary (what Agent 02 and the reviewer read):
+- **UI** — observed in the running application: a browser test verifies it as it stands.
+- **UI_SIMULATED** — observed only with the gateway response simulated in the test browser (`[UI-SIM]`): the test
+  designers write it as a simulated-gateway scenario, which is verified manually (generated tests never mock).
+- **API** — verified in the service layer or in a real gateway response, not on a page: an API test, or a UI test that
+  observes the request.
+- **CODE_ONLY** — verified in source, configuration or by inference (`[CODE]`, `[DATA]`, `[INFERRED]`): not observable;
+  Agent 02 declares it uncovered instead of inventing a test.
+- **UNKNOWN** — the document cannot say.
+
+When the document has an evidence legend, every criterion gets an `acceptanceCriteriaEvidence` entry with the tags of its
+source statements copied exactly; the framework derives the observability from the tags. When there is no legend, every
+criterion is taken as UI. Never invent a tag, never drop `[UI-SIM]`.
+Also note, per requirement: the type of test that fits (UI / API / Performance), external dependencies, and whether the
+test data is realistic and available.
 
 ### Step 5: Ambiguity Detection
 Flag any requirement that is:
@@ -110,7 +121,9 @@ Flag any requirement that is:
           "goal": "string",
           "benefit": "string",
           "acceptanceCriteria": ["[@functional|@ui|@performance|@security|@accessibility|@error-handling] criterion text"],
-          "testDataValues": [{ "name": "camelCaseName", "value": "string (omitted when sensitive)", "sourceRef": "AC-n | BR-n", "sensitive": "boolean" }],
+          "acceptanceCriteriaEvidence": [{ "ref": "AC-n", "tags": ["UI", "UI-SIM", "CODE", "API", "DATA", "INFERRED", "UNKNOWN (subset, copied from the document; only when it has an evidence legend)"] }],
+          "criteriaEvidence": [{ "ref": "AC-n", "tags": ["string"], "observability": "UI|UI_SIMULATED|API|CODE_ONLY|UNKNOWN", "source": "DOCUMENT|DEFAULT (filled by the framework)" }],
+          "testDataValues": [{ "name": "camelCaseName", "value": "string (omitted when sensitive; a deliberately invalid value is never sensitive)", "sourceRef": "AC-n | BR-n | CLARIFICATION", "sensitive": "boolean", "clarificationId": "string (filled by the framework for CLARIFICATION values)" }],
           "businessRules": ["string"],
           "stateTransitions": ["string"],
           "integrationPoints": ["string"],
@@ -200,6 +213,9 @@ Flag any requirement that is:
 ✗ Do NOT split one documented user story into several stories
 ✗ Do NOT add accessibility labels, attributes or behaviours for elements the document does not describe
 ✗ Do NOT turn internal implementation statements (e.g. "parameterized queries") into acceptance criteria — list them as assumptions
+✗ Do NOT write an address of the application as an absolute URL — write its path ("/login"); other systems' addresses stay as written
+✗ Do NOT mark a deliberately invalid value (wrong password, unknown login id) as sensitive — it is a test input the framework generates
+✗ Do NOT invent or drop evidence tags — copy the tags of the statements a criterion is drawn from, exactly
 ```
 
 ### Common hallucination patterns to actively avoid:

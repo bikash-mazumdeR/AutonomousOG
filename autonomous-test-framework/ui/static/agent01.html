@@ -921,6 +921,33 @@ function updateTokenCard(usage) {
   document.getElementById('tokenCard').classList.remove('hidden');
 }
 
+// ── Evidence / observability of a criterion (Agent 01's criteriaEvidence) ──
+// UI: seen in the running application; UI_SIMULATED: seen only with the gateway response simulated (reviewed as a
+// manual test); API: observed at the gateway; CODE_ONLY: not observable (declared uncovered by Agent 02); UNKNOWN.
+const OBSERVABILITY_BADGE = {
+  UI: ['badge-success', 'UI'],
+  UI_SIMULATED: ['badge-warning', 'UI-SIM → manual'],
+  API: ['badge-info', 'API'],
+  CODE_ONLY: ['badge-danger', 'CODE → not observable'],
+  UNKNOWN: ['badge-warning', 'UNKNOWN'],
+};
+function evidenceBadgeHtml(evidence) {
+  if (!evidence || !evidence.observability) return '';
+  const [cls, label] = OBSERVABILITY_BADGE[evidence.observability] || ['badge-info', evidence.observability];
+  const tags = (evidence.tags || []).map(t => `[${t}]`).join('');
+  const title = `${evidence.source === 'DEFAULT' ? 'No evidence legend in the document; taken as observable in the UI' : `Document evidence ${tags}`}`;
+  return `<span class="badge ${cls}" style="font-size:10px;white-space:nowrap" title="${escHtml(title)}">${escHtml(label)}</span>`;
+}
+
+/** Guidance under a question whose answer is a page or address: answers are recorded as paths, never absolute URLs. */
+const URL_ANSWER_CATEGORIES = new Set(['PAGE_URL', 'ENVIRONMENT_AUTH']);
+function urlAnswerGuidanceHtml(amb) {
+  const category = String(amb.category || '').toUpperCase();
+  if (!URL_ANSWER_CATEGORIES.has(category) && !/\burl\b|\bpage\b|\baddress\b/i.test(amb.question || '')) return '';
+  return '<div style="font-size:11px;color:var(--text-muted);margin-top:4px">Answer with the path on the application (for example <code>/dashboard</code>), not a full URL. '
+    + 'A "requires authentication" page is one that is only shown when signed in — never the sign-in page itself.</div>';
+}
+
 // ── Render ambiguities ─────────────────────────────────────────────────────
 function renderAmbiguities(pending) {
   const container = document.getElementById('ambCards');
@@ -937,6 +964,7 @@ function renderAmbiguities(pending) {
         <span class="badge ${blocking ? 'badge-danger' : 'badge-warning'}">${blocking ? '⛔' : '⚠'} ${escHtml(amb.id || ('AMB-' + String(idx+1).padStart(2,'0')))} · ${blocking ? 'Blocking' : 'Optional'}</span>
       </div>
       <div class="amb-question">${escHtml(amb.question || amb.description || '')}</div>
+      ${urlAnswerGuidanceHtml(amb)}
       <textarea class="amb-answer" data-question="${escHtml(amb.question || '')}"
                 data-id="${escHtml(amb.id || '')}" data-blocking="${blocking}"
                 placeholder="Your answer…" style="min-height:70px"></textarea>
@@ -1056,8 +1084,11 @@ function renderResults(report) {
         <div style="background:var(--surface2);border-radius:6px;padding:10px 14px;margin-bottom:6px;border-left:3px solid var(--accent)">
           <div style="font-size:12px;color:var(--accent);font-weight:600">${escHtml(us.id)}: ${escHtml(us.title)}</div>
           <div style="font-size:12px;color:var(--text-muted);margin-top:4px">${escHtml(us.goal || '')}</div>
-          ${(us.acceptanceCriteria || []).map(ac => `
-            <div style="font-size:11px;color:var(--text-dim);margin-top:3px">✓ ${escHtml(ac)}</div>
+          ${(us.acceptanceCriteria || []).map((ac, ai) => `
+            <div style="font-size:11px;color:var(--text-dim);margin-top:3px;display:flex;gap:8px;align-items:flex-start">
+              <span style="flex:1">✓ ${escHtml(ac)}</span>
+              ${evidenceBadgeHtml((us.criteriaEvidence || []).find(e => e && e.ref === `AC-${ai + 1}`))}
+            </div>
           `).join('')}
         </div>
       `).join('')}

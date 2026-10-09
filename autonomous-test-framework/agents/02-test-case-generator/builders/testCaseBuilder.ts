@@ -11,22 +11,31 @@ import {
   TC_TYPE, PRIORITY, MIN_TC_BY_RISK, RiskLevel, TYPE_TAGS, isClientErrorStatus,
 } from '../constants';
 import { NormalizedFeature, NormalizedStory } from '../analysis/normalizeAnalysis';
-import { ParsedStep } from '../parsers/GherkinToZephyrParser';
+import { ParsedStep, UncoveredDeclaration } from '../parsers/GherkinToZephyrParser';
 import { ValidatedScenario, computeStepsHash } from '../validators/scenarioValidator';
+import { CAPABILITY, CapabilityDemand, capabilityTag, storedCapabilities } from '../../../core/capabilities/capabilities';
+import { NOT_AUTOMATABLE_DECLARATIONS } from '../constants';
 
 /** Validated scenarios for one story, in generation order. */
 export interface StoryScenarios {
   feature: NormalizedFeature;
   story: NormalizedStory;
   scenarios: ValidatedScenario[];
+  /** "# UNCOVERED" declarations the model made for the story, when the generation recorded them. */
+  declaredUncovered?: UncoveredDeclaration[];
 }
 
 /** Coverage of story requirements by generated test cases. */
 export interface RequirementCoverage {
   acceptanceCriteria: { covered: number; total: number };
   businessRules: { covered: number; total: number };
-  /** "US-01:AC-3" style ids with no covering test case. */
+  /** "US-01:AC-3" style ids with no covering test case and no reason not to have one. */
   uncovered: string[];
+  /**
+   * Criteria declared not automatable ("# UNCOVERED AC-N: @code-only"): observable only in code or configuration, so no
+   * test case can verify them. Reported apart from the coverage gaps and never a reason to block the gate.
+   */
+  notAutomatable?: string[];
 }
 
 const RISK_TO_PRIORITY: Readonly<Record<RiskLevel, string>> = Object.freeze({
@@ -66,6 +75,13 @@ function extractRequestBody(steps: ParsedStep[]): Record<string, any> | any[] | 
   return null;
 }
 
+/** The demands behind each @cap-* tag the model wrote: one per capability beyond the DOM, the tag as evidence. */
+function capabilityDemandsOf(scenario: ValidatedScenario): CapabilityDemand[] {
+  return storedCapabilities(scenario)
+    .filter((capability) => capability !== CAPABILITY.UI_DOM)
+    .map((capability) => ({ capability, evidence: `@${capabilityTag(capability)}`, source: 'LLM' as const }));
+}
+
 function buildPrecondition(scenario: ValidatedScenario, story: NormalizedStory): string {
   const givens = scenario.steps.filter((step) => step.keyword === 'Given').map((step) => step.description);
   if (givens.length > 0) return givens.join('; ');
@@ -93,6 +109,8 @@ function buildTestCase(key: string, feature: NormalizedFeature, story: Normalize
     testSteps,
     hash: computeStepsHash(scenario.type, scenario.steps),
     selected: true,
+    capabilities: storedCapabilities(scenario),
+    capabilityDemands: capabilityDemandsOf(scenario),
   };
   if (scenario.api) {
     testCase.apiDetails = {
@@ -152,14 +170,28 @@ export function buildCoverageWarnings(features: NormalizedFeature[], testCases: 
   return warnings;
 }
 
+/** "US-01:AC-3" ids of the criteria the generation declared not automatable, per story. */
+function notAutomatableIds(declared: Array<{ storyId: string; declarations: UncoveredDeclaration[] }>): Set<string> {
+  return new Set(declared.flatMap(({ storyId, declarations }) => declarations
+    .filter((d) => NOT_AUTOMATABLE_DECLARATIONS.has(d.typeTag))
+    .map((d) => `${storyId}:${d.ref}`)));
+}
+
 /**
- * Computes how many acceptance criteria and business rules are referenced by test cases.
+ * Computes how many acceptance criteria and business rules are referenced by test cases. A criterion declared not
+ * automatable is counted apart: it is not covered, and it is not a gap either.
  * @param {NormalizedFeature[]} features
  * @param {TestCase[]} testCases
+ * @param {Array<{ storyId: string, declarations: UncoveredDeclaration[] }>} [declaredUncovered] - Per-story declarations
  * @returns {RequirementCoverage}
  */
-export function computeRequirementCoverage(features: NormalizedFeature[], testCases: TestCase[]): RequirementCoverage {
+export function computeRequirementCoverage(
+  features: NormalizedFeature[],
+  testCases: TestCase[],
+  declaredUncovered: Array<{ storyId: string; declarations: UncoveredDeclaration[] }> = [],
+): RequirementCoverage {
   const covered = new Set(testCases.flatMap((tc) => tc.requirementRefs.map((ref) => `${tc.userStoryId}:${ref}`)));
+  const notAutomatable = notAutomatableIds(declaredUncovered);
   const stories = features.flatMap((feature) => feature.userStories);
   const tally = (pick: (story: NormalizedStory) => { id: string }[]) => {
     const ids = stories.flatMap((story) => pick(story).map((item) => `${story.id}:${item.id}`));
@@ -167,9 +199,11 @@ export function computeRequirementCoverage(features: NormalizedFeature[], testCa
   };
   const acs = tally((story) => story.acceptanceCriteria);
   const brs = tally((story) => story.businessRules);
+  const all = [...acs.ids, ...brs.ids];
   return {
     acceptanceCriteria: { covered: acs.covered, total: acs.ids.length },
     businessRules: { covered: brs.covered, total: brs.ids.length },
-    uncovered: [...acs.ids, ...brs.ids].filter((id) => !covered.has(id)),
+    uncovered: all.filter((id) => !covered.has(id) && !notAutomatable.has(id)),
+    ...(notAutomatable.size > 0 ? { notAutomatable: all.filter((id) => !covered.has(id) && notAutomatable.has(id)) } : {}),
   };
 }

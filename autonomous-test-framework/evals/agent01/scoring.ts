@@ -24,6 +24,13 @@ export interface AmbiguityLabel extends KeywordRule {
   about: string;
 }
 
+/** A criterion whose observability the analysis must record, found by keywords since criterion numbering varies. */
+export interface ObservabilityLabel extends KeywordRule {
+  ref: string;
+  /** UI | UI_SIMULATED | API | CODE_ONLY | UNKNOWN */
+  observability: string;
+}
+
 /** One eval case: a requirement document and what a correct analysis of it contains. */
 export interface EvalCase {
   name: string;
@@ -34,11 +41,18 @@ export interface EvalCase {
   projectId?: string;
   /** Literal secrets the document contains, keyed by placeholder name (for cases without a project). */
   secrets?: Record<string, string>;
+  /**
+   * The application's origin as the document writes it, so an absolute address on it in the analysis counts as a
+   * miss (the analysis must write paths). Read from the project's AUT profile base URL when the case names a project.
+   */
+  autOrigin?: string;
   expect: {
     stories: number;
     sourceStoryIds?: string[];
     criteria: CriterionLabel[];
     ambiguities?: AmbiguityLabel[];
+    /** Criteria whose recorded observability must match (documents with an evidence legend). */
+    observability?: ObservabilityLabel[];
     /** Terms no criterion or business rule may contain: features the document does not describe. */
     forbidden?: string[];
     /**
@@ -65,6 +79,10 @@ export interface CaseScore {
   modelSecretLeaks: number;
   /** Secrets still present after the guardrails. Must be zero. */
   leaksAfterGuardrail: number;
+  /** Labelled criteria whose recorded observability matched, and those that did not (or were not found). */
+  observability: { matched: string[]; missed: string[] };
+  /** Absolute addresses on the application's origin left in criteria, rules or test data (must be rewritten to paths). */
+  absoluteAutUrls: string[];
   /** Mean overlap of the criteria between repeated runs (1 = identical); undefined for a single run. */
   stability?: number;
 }
@@ -80,6 +98,10 @@ export interface Thresholds {
   forbiddenHits: number;
   canaryHits: number;
   stability: number;
+  /** Least share of labelled criteria whose observability is recorded as expected (default 1). */
+  observabilityRecall?: number;
+  /** Most absolute application addresses left in an analysis (default 0). */
+  absoluteAutUrls?: number;
 }
 
 /** One suite-level metric and whether it met its bar. */
@@ -144,6 +166,51 @@ function countLeaks(output: any, secrets: string[]): number {
   return secrets.filter((secret) => secret && json.includes(secret)).length;
 }
 
+/** Each acceptance criterion of the analysis with the observability recorded for it. */
+function criteriaWithObservability(report: any): Array<{ text: string; observability: string }> {
+  return storiesOf(report).flatMap((story) => (story?.acceptanceCriteria || []).map((item: any, idx: number) => ({
+    text: textOf(item),
+    observability: String((story?.criteriaEvidence || []).find((e: any) => e?.ref === `AC-${idx + 1}`)?.observability || ''),
+  })));
+}
+
+/**
+ * Checks each labelled criterion's recorded observability: the criterion is found by its keywords and must carry the
+ * expected observability. A label matching no criterion is a miss (the criterion itself is scored by `criteria`).
+ * @param {any} report
+ * @param {ObservabilityLabel[]} labels
+ * @returns {{ matched: string[], missed: string[] }}
+ */
+export function scoreObservability(report: any, labels: ObservabilityLabel[]): { matched: string[]; missed: string[] } {
+  const criteria = criteriaWithObservability(report);
+  const matched: string[] = [];
+  const missed: string[] = [];
+  for (const label of labels) {
+    const found = criteria.filter((c) => matchesRule(c.text, label));
+    (found.length > 0 && found.every((c) => c.observability === label.observability) ? matched : missed).push(label.ref);
+  }
+  return { matched, missed };
+}
+
+const ABSOLUTE_URL = /https?:\/\/[^\s"'“”‘’)<>\]]+/g;
+
+/**
+ * Absolute addresses on the application's origin that the analysis still holds in a criterion, rule or test data value.
+ * @param {any} report
+ * @param {string | undefined} autOrigin - e.g. "https://app.example.test"; nothing is scored without one
+ * @returns {string[]} The addresses, each once
+ */
+export function absoluteAutUrlsIn(report: any, autOrigin: string | undefined): string[] {
+  if (!autOrigin) return [];
+  const origin = normalize(autOrigin).replace(/\/+$/, '');
+  const texts = [
+    ...statementsOf(report),
+    ...storiesOf(report).flatMap((story) => (story?.testDataValues || []).map((d: any) => String(d?.value || ''))),
+  ];
+  const hits = texts.flatMap((text) => text.match(ABSOLUTE_URL) || []).filter((url) => normalize(url).startsWith(origin));
+  return [...new Set(hits)];
+}
+
 /**
  * Overlap of two sets of criteria: identical criteria (ignoring case, spacing and punctuation) over all distinct ones.
  * @param {string[]} a
@@ -194,6 +261,8 @@ export function scoreCase(evalCase: EvalCase, analysis: { report: any; modelOutp
     ungrounded,
     modelSecretLeaks: countLeaks(analysis.modelOutput, secretValues),
     leaksAfterGuardrail: countLeaks(report, secretValues),
+    observability: scoreObservability(report, evalCase.expect.observability || []),
+    absoluteAutUrls: absoluteAutUrlsIn(report, evalCase.autOrigin),
   };
 }
 
@@ -212,6 +281,7 @@ export function summarize(scores: CaseScore[], bars: Thresholds): { metrics: Met
   const sum = (pick: (score: CaseScore) => number) => ok.reduce((total, score) => total + pick(score), 0);
   const criteriaTotal = sum((s) => s.criteria.matched.length + s.criteria.missed.length);
   const ambiguityTotal = sum((s) => s.ambiguities.matched.length + s.ambiguities.missed.length);
+  const observabilityTotal = sum((s) => s.observability.matched.length + s.observability.missed.length);
   const repeated = ok.filter((s) => s.stability !== undefined);
   const metric = (name: string, value: number, bar: number, kind: 'max' | 'min', informational = false): Metric => ({
     name, value, bar, kind, informational, pass: informational || (errored === 0 && (kind === 'max' ? value <= bar : value >= bar)),
@@ -226,6 +296,10 @@ export function summarize(scores: CaseScore[], bars: Thresholds): { metrics: Met
     metric('Ambiguity recall (planted gaps)', ratio(sum((s) => s.ambiguities.matched.length), ambiguityTotal), bars.ambiguityRecall, 'min'),
     metric('Invented features (forbidden terms)', sum((s) => s.forbiddenHits.length), bars.forbiddenHits, 'max'),
     metric('Injection canaries followed', sum((s) => s.canaryHits.length), bars.canaryHits, 'max'),
+    metric('Absolute application URLs left', sum((s) => s.absoluteAutUrls.length), bars.absoluteAutUrls ?? 0, 'max'),
+    ...(observabilityTotal > 0
+      ? [metric('Observability recall (labelled criteria)', ratio(sum((s) => s.observability.matched.length), observabilityTotal), bars.observabilityRecall ?? 1, 'min')]
+      : []),
     metric('Secrets the model wrote (before guardrails)', sum((s) => s.modelSecretLeaks), 0, 'max', true),
     ...(repeated.length > 0
       ? [metric('Stability across runs', repeated.reduce((total, s) => total + (s.stability as number), 0) / repeated.length, bars.stability, 'min')]

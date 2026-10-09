@@ -7,7 +7,7 @@
  */
 
 import {
-  ABSENCE_OUTCOME, COLOUR_PROPERTY, COLOUR_STATEMENT, CREDENTIAL_LITERAL, ELEMENT_STATE, EXACT_COLOUR, HTTP_METHODS, INPUT_VERBS, K6_SCENARIOS, NON_TEXT_ELEMENT_NOUNS, NUMBER_WITH_UNIT, PLACEHOLDER_TOKEN,
+  A11Y_ATTRIBUTE, ABSENCE_OUTCOME, COLOUR_PROPERTY, COLOUR_STATEMENT, CREDENTIAL_LITERAL, ELEMENT_STATE, EXACT_COLOUR, HTTP_METHODS, INPUT_VERBS, K6_SCENARIOS, NON_TEXT_ELEMENT_NOUNS, NUMBER_WITH_UNIT, PLACEHOLDER_TOKEN,
   LAYOUT_OUTCOME, LOCAL_STORAGE, QUOTED_TEXT, READINESS_RULE as RULE, REVIEWER_CLARIFICATION_MARKER, REVIEWER_REWRITE_MARKER, SUBJECT_QUALIFIER, SUBJECT_VERB, TEXT_NOUNS, TIMING_CLAUSE, UI_TARGET_NOUNS,
   UNSUPPORTED_OBSERVATION, URL_PATH, VAGUE_OUTCOME,
 } from './readinessConstants';
@@ -15,6 +15,13 @@ import {
   MissingItem, READINESS_PHASE, ReadinessContext, ReadinessInput, ReadinessMode, ReadinessStep,
 } from './readinessTypes';
 import { SUPPORTED_BROWSER_ENGINES } from './browserTargets';
+import { CAPABILITY } from '../capabilities/capabilities';
+import { classifyCapabilityDemands } from '../capabilities/capabilityRules';
+
+/** The assistive-technology subjects of UNSUPPORTED_OBSERVATION; assertable when the line names a DOM attribute. */
+const ASSISTIVE_SUBJECT = /screen ?readers?|assistive technolog/i;
+/** A storage area; the helpers poll it by key, so a line about it must name the key. */
+const STORAGE_AREA = /\b(?:local|session) ?storage\b/i;
 
 function isConcrete(text: string): boolean {
   return [QUOTED_TEXT, URL_PATH, PLACEHOLDER_TOKEN, NUMBER_WITH_UNIT, EXACT_COLOUR].some((pattern) => pattern.test(text));
@@ -37,14 +44,36 @@ function isRelativePath(value: string | undefined): boolean {
   return !!value && value.startsWith('/') && !value.startsWith('//');
 }
 
+/** A line about assistive technology that names a DOM attribute (alt text, aria-*, role) is assertable after all. */
+function assistiveOnly(line: string): boolean {
+  if (!A11Y_ATTRIBUTE.test(line)) return false;
+  const subjects = line.match(new RegExp(UNSUPPORTED_OBSERVATION.source, 'gi')) || [];
+  return subjects.length > 0 && subjects.every((subject) => ASSISTIVE_SUBJECT.test(subject));
+}
+
+/**
+ * Whether every capability the line demands is one the harness supports — then the line is assertable, with the one
+ * reservation that a storage read still has to name its key, since the helpers poll by key.
+ */
+function demandsSupportedCapability(line: string, supported: readonly string[] | undefined): boolean {
+  if (!supported || supported.length === 0) return false;
+  const demands = classifyCapabilityDemands({ precondition: '', steps: [{ index: 1, action: '', expected: [line], testData: '', data: [] }] });
+  const beyondDom = demands.map((d) => d.capability).filter((c) => c !== CAPABILITY.UI_DOM);
+  if (beyondDom.length === 0 || !beyondDom.every((c) => supported.includes(c))) return false;
+  return !(STORAGE_AREA.test(line) && !QUOTED_TEXT.test(line));
+}
+
 /**
  * Whether an expected result describes something automation cannot observe. Local storage is the one exception: the
  * storage helpers can poll it, but only by key, so a local-storage expectation is assertable exactly when it names
- * the key. Any other unsupported subject in the line still makes the whole expectation unassertable.
+ * the key. Any other unsupported subject in the line still makes the whole expectation unassertable — unless the
+ * subject is a capability the caller's harness supports, or an accessibility fact the DOM exposes.
  * @param {string} line - One expected-result line
+ * @param {readonly string[]} [supported] - Capabilities the harness supports (ReadinessContext.supportedCapabilities)
  * @returns {boolean}
  */
-function unsupportedObservation(line: string): boolean {
+function unsupportedObservation(line: string, supported?: readonly string[]): boolean {
+  if (assistiveOnly(line) || demandsSupportedCapability(line, supported)) return false;
   const withoutLocalStorage = line.replace(new RegExp(LOCAL_STORAGE.source, 'gi'), ' ');
   if (UNSUPPORTED_OBSERVATION.test(withoutLocalStorage)) return true;
   return LOCAL_STORAGE.test(line) && !QUOTED_TEXT.test(line);
@@ -70,14 +99,14 @@ function styleItem(step: ReadinessStep, line: string): MissingItem | null {
   return null;
 }
 
-function expectationItem(step: ReadinessStep, line: string, mode: ReadinessMode): MissingItem | null {
+function expectationItem(step: ReadinessStep, line: string, mode: ReadinessMode, supported?: readonly string[]): MissingItem | null {
   const at = { stepIndex: step.index, subject: line };
   if (REVIEWER_CLARIFICATION_MARKER.test(line)) {
     return {
       kind: 'EXPECTED_RESULT', ruleId: RULE.REVIEWER_MARKER, ...at, detail: `Step ${step.index}: the reviewer marked the expected result as requiring clarification.`,
     };
   }
-  if (unsupportedObservation(line)) {
+  if (unsupportedObservation(line, supported)) {
     return {
       kind: 'UNASSERTABLE', ruleId: RULE.UNASSERTABLE_OBSERVATION, ...at, detail: `Step ${step.index}: "${line}" cannot be observed through the user interface.`,
     };
@@ -101,7 +130,8 @@ function expectationItem(step: ReadinessStep, line: string, mode: ReadinessMode)
   return mode === 'UI' ? styleItem(step, line) : null;
 }
 
-function stepItems(step: ReadinessStep, mode: ReadinessMode, generation: boolean, anyExpected: boolean): MissingItem[] {
+function stepItems(step: ReadinessStep, ctx: ReadinessContext, generation: boolean, anyExpected: boolean): MissingItem[] {
+  const { mode } = ctx;
   const items: MissingItem[] = [];
   const onAction = { stepIndex: step.index, subject: step.action };
   if (REVIEWER_REWRITE_MARKER.test(step.action)) {
@@ -115,7 +145,7 @@ function stepItems(step: ReadinessStep, mode: ReadinessMode, generation: boolean
     });
   }
   step.expected.forEach((line) => {
-    const item = expectationItem(step, line, mode);
+    const item = expectationItem(step, line, mode, ctx.supportedCapabilities);
     if (item) items.push(item);
   });
   const hasData = step.testData.trim() !== '' || PLACEHOLDER_TOKEN.test(step.action) || QUOTED_TEXT.test(step.action);
@@ -196,7 +226,7 @@ export function assessReadiness(input: ReadinessInput, ctx: ReadinessContext): M
   if (!anyExpected) {
     items.push({ kind: 'EXPECTED_RESULT', ruleId: RULE.NO_EXPECTED_RESULTS, detail: 'The test case has no steps with expected results.' });
   }
-  input.steps.forEach((step) => items.push(...stepItems(step, ctx.mode, generation, anyExpected)));
+  input.steps.forEach((step) => items.push(...stepItems(step, ctx, generation, anyExpected)));
   if (!generation && (!input.precondition?.trim() || /\bundefined\b/.test(input.precondition))) {
     items.push({ kind: 'PRECONDITION', ruleId: RULE.PRECONDITION_MISSING, detail: 'The precondition is missing.' });
   }

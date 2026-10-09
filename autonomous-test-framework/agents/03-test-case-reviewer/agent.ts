@@ -10,6 +10,7 @@
 
 import path from 'path';
 import { unapprovedInputReason } from '../../core/pipeline/upstreamApproval';
+import { assertPreflight } from '../../core/pipeline/preflight';
 import fs from 'fs';
 import crypto from 'crypto';
 
@@ -33,6 +34,8 @@ import { profileSecrets } from '../../core/aut/knownSecrets';
 import { redactReviewSecrets } from './readiness/secrets';
 import { applyClarificationAnswers } from './readiness/applyAnswers';
 import { holdUnreadyTestCases } from './readiness/holdReview';
+import { RoutingSummary, SUPPORTED_CAPABILITY_KEYS, routeByCapability } from './readiness/capabilityGate';
+import { AUTOMATION_LANE } from '../../core/capabilities/capabilities';
 import { collectOpenClarifications, describeOpenClarifications } from './readiness/reviewReadiness';
 import { carryForwardHumanEdits, reapplyHumanStatuses } from './readiness/humanEdits';
 import { llmClient } from '../../core/llm/LLMClient';
@@ -60,6 +63,8 @@ const REVIEW_DIMENSION = Object.freeze({
   API: 'API',
   PERFORMANCE: 'PERFORMANCE',
   TRACEABILITY: 'TRACEABILITY',
+  /** Capability routing: informational, never scored; a disagreement between tags and wording is MINOR. */
+  CAPABILITY: 'CAPABILITY',
 });
 
 /** @enum {string} */
@@ -199,10 +204,14 @@ class TestCaseReviewerAgent {
 
       const restoredStatuses = reapplyHumanStatuses(reviewedTCs);
 
-      // ── Phase 7b: Automation Readiness — hold and ask (after every status change above) ──
-      const hold = holdUnreadyTestCases(reviewedTCs, store, { thresholdEnv: this._thresholdEnv() });
+      // ── Phase 7a: Capability routing — what each test case needs vs what the harness supports (before the hold) ──
+      const routing = this._routeByCapability(reviewedTCs, analysis, store);
+
+      // ── Phase 7b: Automation Readiness — hold and ask (after every status change above; manual test cases are skipped) ──
+      const hold = holdUnreadyTestCases(reviewedTCs, store, { thresholdEnv: this._thresholdEnv(), supportedCapabilities: SUPPORTED_CAPABILITY_KEYS });
       this._logger.info('Automation readiness evaluated', {
-        held: hold.held.length, manual: hold.manual.length, appliedAnswers: appliedAnswers.length, restoredStatuses: restoredStatuses.length,
+        held: hold.held.length, manual: hold.manual.length, routedManual: routing.manual.length, routedApi: routing.api.length,
+        appliedAnswers: appliedAnswers.length, restoredStatuses: restoredStatuses.length,
       });
 
       // ── Phase 8: Calculate Quality Score ──────────────────────────────
@@ -242,11 +251,12 @@ class TestCaseReviewerAgent {
         grade: qualityScore.grade, decision, durationMs,
       });
 
-      // Which criteria the test cases that go on still cover: a rejection or a hold can leave one verified by nothing
+      // Which criteria the test cases that go on still cover: a rejection or a hold can leave one verified by nothing;
+      // one covered only by manual test cases is verified by a person, which is reported as such, not as uncovered
       const coverage = coverageAfterReview(
         input.analyzedRequirements?.features || [],
         reviewedTCs.map((tc: any) => ({ ...tc, reviewStatus: isAutomationApproved(tc) ? COVERS : tc.reviewStatus })),
-        { continuing: [COVERS], held: [REVIEW_STATUS.HELD] },
+        { continuing: [COVERS], held: [REVIEW_STATUS.HELD], manual: [REVIEW_STATUS.MANUAL] },
       );
       // Shown at the gate with the rest of the output
       Object.assign(output, { criterionCoverage: coverage });
@@ -259,6 +269,7 @@ class TestCaseReviewerAgent {
         ...testData.unresolved.map((line: string) => `[TEST DATA] ${line}`),
         ...coverage.uncovered.map((id: string) => `[COVERAGE] ${id} is covered by no test case that goes on to automation`),
         ...coverage.heldOnly.map((id: string) => `[COVERAGE] ${id} is covered only by held test cases: nothing verifies it until their questions are answered`),
+        ...coverage.manualOnly.map(({ id, reason }) => `[COVERAGE] ${id} is ${reason}`),
       ];
 
       const agentResult = this._buildAgentResult(output, warnings, durationMs);
@@ -320,16 +331,37 @@ class TestCaseReviewerAgent {
    * @param {KnownSecret[]} [secrets] - Secrets to redact, as the project's AUT profile would name them
    * @returns {{ reviewedTCs: any[], annotations: any[], coverageMatrix: any, qualityScore: any, decision: string }}
    */
-  reviewForEval(testCases: any[], analysis: any, secrets: any[] = []) {
+  reviewForEval(testCases: any[], analysis: any, secrets: any[] = [], options: { allowInvalidSignIns?: boolean } = {}) {
     this._annotations = [];
     const deduped = this._removeDuplicates(JSON.parse(JSON.stringify(testCases)));
     this._redactSecrets(deduped, secrets);
     const { reviewedTCs, coverageMatrix } = this._applyReviewRules(deduped, analysis);
+    const routing = this._routeByCapability(reviewedTCs, analysis, undefined, options.allowInvalidSignIns);
     const qualityScore = this._calculateQualityScore(reviewedTCs, coverageMatrix);
     const decision = this._makeReviewDecision(qualityScore, reviewedTCs, this._annotations);
     return {
-      reviewedTCs, annotations: this._annotations, coverageMatrix, qualityScore, decision,
+      reviewedTCs, annotations: this._annotations, coverageMatrix, qualityScore, decision, routing,
     };
+  }
+
+  /**
+   * Routes each test case to its lane by the capabilities it needs; findings go to this._annotations under the
+   * CAPABILITY dimension, which never affects the score.
+   * @private
+   */
+  _routeByCapability(testCases: any[], analysis: any, store: ClarificationStore | undefined, allowInvalidSignIns = this._allowInvalidSignIns()): RoutingSummary {
+    return routeByCapability(testCases, analysis, store, (tc, finding, severity, suggestion) => {
+      this._addAnnotation(tc.key, REVIEW_DIMENSION.CAPABILITY, severity === 'MINOR' ? SEVERITY.MINOR : SEVERITY.INFO, finding, REVIEW_ACTION.FLAGGED, suggestion);
+    }, { allowInvalidSignIns });
+  }
+
+  /** auth.allowInvalidSignIns of the AUT profile; true (the default) when the project has no profile. @private */
+  _allowInvalidSignIns(): boolean {
+    try {
+      return loadAutProfile(stateManager.getProjectId()).auth?.allowInvalidSignIns !== false;
+    } catch {
+      return true;
+    }
   }
 
   /**
@@ -1145,6 +1177,10 @@ class TestCaseReviewerAgent {
       ...(unselectedTCs || []).map((t: any) => ({ ...t, reviewStatus: 'EXCLUDED', selected: false })),
     ];
 
+    const manualTCs = keptTCs.filter((tc: any) => tc.reviewStatus === REVIEW_STATUS.MANUAL);
+    const byCapability = (tc: any) => (tc.capabilityVerdict?.unsupported || []).length > 0 && !tc.humanEdit?.reviewStatus;
+    const laneOf = (tc: any) => tc.automationLane || (tc.reviewStatus === REVIEW_STATUS.MANUAL ? AUTOMATION_LANE.MANUAL : AUTOMATION_LANE.UI);
+
     return {
       reviewId: `tc_review_${Date.now()}`,
       reviewedAt: new Date().toISOString(),
@@ -1155,7 +1191,15 @@ class TestCaseReviewerAgent {
       approvedCount: approvedTCs.length,
       rejectedCount: rejectedTCs.length,
       heldCount: keptTCs.filter((tc: any) => tc.reviewStatus === REVIEW_STATUS.HELD).length,
-      manualCount: keptTCs.filter((tc: any) => tc.reviewStatus === REVIEW_STATUS.MANUAL).length,
+      manualCount: manualTCs.length,
+      /** Manual because the harness lacks a capability the test case needs, vs kept manual by a reviewer. */
+      manualByCapabilityCount: manualTCs.filter(byCapability).length,
+      manualByReviewerCount: manualTCs.filter((tc: any) => !byCapability(tc)).length,
+      lanes: {
+        [AUTOMATION_LANE.UI]: keptTCs.filter((tc: any) => laneOf(tc) === AUTOMATION_LANE.UI && tc.reviewStatus !== REVIEW_STATUS.MANUAL).length,
+        [AUTOMATION_LANE.API]: keptTCs.filter((tc: any) => laneOf(tc) === AUTOMATION_LANE.API && tc.reviewStatus !== REVIEW_STATUS.MANUAL).length,
+        [AUTOMATION_LANE.MANUAL]: manualTCs.length,
+      },
       openClarifications: collectOpenClarifications(keptTCs),
       rewrittenCount: rewrittenTCs.length,
       duplicatesRemoved: (selectedTCs || []).length - reviewedTCs.length,
@@ -1223,6 +1267,9 @@ class TestCaseReviewerAgent {
       'Rejected TCs': output.rejectedCount,
       'Held TCs (awaiting answers)': output.heldCount || 0,
       'Manual TCs': output.manualCount || 0,
+      'Manual (reviewer)': output.manualByReviewerCount || 0,
+      'Manual (unsupported capability)': output.manualByCapabilityCount || 0,
+      Lanes: `UI ${output.lanes?.UI ?? 0}, API ${output.lanes?.API ?? 0}, Manual ${output.lanes?.MANUAL ?? 0}`,
       'Open Clarifications': (output.openClarifications || []).length,
       'Rewritten TCs': output.rewrittenCount,
       'Duplicates Removed': output.duplicatesRemoved,
@@ -1377,6 +1424,8 @@ if (require.main === module) {
     }
     activeProjectId = activeProjectId || FRAMEWORK_CONFIG.projectId;
 
+    // The project's AUT profile, base URL and credentials are checked before any state is touched (--skip-preflight to bypass).
+    await assertPreflight(activeProjectId);
     await stateManager.initialize(activeProjectId);
     // This process works on one run from here on, whatever other processes open meanwhile
     await stateManager.pinRun();

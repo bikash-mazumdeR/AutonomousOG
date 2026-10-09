@@ -11,6 +11,7 @@ import {
   RISK_LEVEL, RiskLevel, TESTABILITY, REQUIREMENT_REF_PREFIX,
 } from '../constants';
 import { KnownSecret, replaceSecrets } from '../../../core/aut/knownSecrets';
+import { OBSERVABILITY, Observability } from '../../../core/capabilities/capabilityRules';
 
 /** An acceptance criterion or business rule with a stable, story-local id. */
 export interface RequirementItem {
@@ -18,6 +19,10 @@ export interface RequirementItem {
   text: string;
   /** Category parsed from a leading "[@tag]" prefix (acceptance criteria only). */
   category: string;
+  /** How the criterion can be observed, from Agent 01's evidence (acceptance criteria only; absent on older analyses). */
+  observability?: Observability;
+  /** The document's evidence tags behind the observability ("UI", "UI-SIM", "CODE"). */
+  evidenceTags?: string[];
 }
 
 /** Integration point with its enum type upper-cased. */
@@ -127,6 +132,24 @@ function toRequirementItems(value: unknown, prefix: string, parseCategory: boole
   }));
 }
 
+const OBSERVABILITIES: readonly string[] = Object.values(OBSERVABILITY);
+
+/**
+ * Attaches Agent 01's evidence (`criteriaEvidence`: ref, tags, observability) to the story's acceptance criteria.
+ * An analysis made before the evidence model leaves the fields absent, which downstream reads as "unknown, assume UI".
+ */
+function attachEvidence(criteria: RequirementItem[], rawEvidence: unknown): void {
+  if (!Array.isArray(rawEvidence)) return;
+  const byRef = new Map(rawEvidence.map((entry: any) => [String(entry?.ref || '').toUpperCase(), entry]));
+  for (const item of criteria) {
+    const entry = byRef.get(item.id);
+    if (!entry) continue;
+    const observability = toEnumValue(entry.observability);
+    if (OBSERVABILITIES.includes(observability)) item.observability = observability as Observability;
+    if (Array.isArray(entry.tags)) item.evidenceTags = entry.tags.map((tag: unknown) => String(tag)).filter(Boolean);
+  }
+}
+
 function normalizeIntegration(raw: any): IntegrationPoint {
   return {
     id: String(raw?.id ?? '').trim(),
@@ -187,6 +210,8 @@ function normalizeStory(
     warnings.push(`${label} Story "${textOf(raw?.title)}" marked MANUAL_ONLY — skipped`);
     return null;
   }
+  const acceptanceCriteria = toRequirementItems(raw?.acceptanceCriteria, REQUIREMENT_REF_PREFIX.AC, true);
+  attachEvidence(acceptanceCriteria, raw?.criteriaEvidence);
   const story: NormalizedStory = {
     id,
     ...(textOf(raw?.sourceStoryId) ? { sourceStoryId: textOf(raw?.sourceStoryId) } : {}),
@@ -194,7 +219,7 @@ function normalizeStory(
     role: textOf(raw?.role),
     goal: textOf(raw?.goal),
     benefit: textOf(raw?.benefit),
-    acceptanceCriteria: toRequirementItems(raw?.acceptanceCriteria, REQUIREMENT_REF_PREFIX.AC, true),
+    acceptanceCriteria,
     businessRules: toRequirementItems(raw?.businessRules, REQUIREMENT_REF_PREFIX.BR, false),
     stateTransitions: toStringList(raw?.stateTransitions),
     assumptions: toStringList(raw?.assumptions),

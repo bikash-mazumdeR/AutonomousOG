@@ -16,8 +16,16 @@ import {
 export { KnownSecret, profileSecrets };
 
 import { concreteClaims, normalizeForMatch as normalize } from '../../core/requirements/groundedText';
+import { toAutPath } from '../../core/aut/autBaseUrl';
+import {
+  ARBITRARY_WORDS, CASE_WORDS, DIFFERENT_WORDS, NEGATIVE_WORDS, SHORT_WORDS, splitPlaceholderWords,
+} from '../04-test-data-generator/placeholderIntent';
+import { CLARIFICATION_SOURCE_REF } from './analysisSchema';
 
 export { concreteClaims };
+
+/** Prefix of every warning about an absolute application URL rewritten to a path. */
+export const URL_WARNING_PREFIX = 'URLs:';
 
 /** Prefix of every grounding warning, so a reused analysis can replace the warnings of an earlier check. */
 export const UNGROUNDED_WARNING_PREFIX = 'Ungrounded:';
@@ -130,4 +138,137 @@ export function findUngroundedClaims(report: any, requirements: string): string[
     }
   });
   return warnings;
+}
+
+/** An absolute http(s) address inside a text, as a human or a model wrote it. */
+const ABSOLUTE_URL = /https?:\/\/[^\s"'“”‘’)<>\]]+/g;
+
+/** Trailing punctuation that belongs to the sentence, not to the address. */
+const URL_TRAILER = /[.,;:!?]+$/;
+
+/**
+ * Rewrites every absolute address on the application's origin to its path. "https://app.test/login" is the same page
+ * as "/login", and a path is what a test can assert whatever environment it runs against; an address on another origin
+ * (a CDN, a mail link) is left as written.
+ */
+function rewriteAutUrls(text: string, baseURL: string, counter: { rewritten: number }): string {
+  return String(text).replace(ABSOLUTE_URL, (match) => {
+    const trailer = (match.match(URL_TRAILER) || [''])[0];
+    const address = trailer ? match.slice(0, -trailer.length) : match;
+    const normalized = toAutPath(address, baseURL);
+    if (!normalized.path) return match;
+    counter.rewritten += 1;
+    return `${normalized.path}${trailer}`;
+  });
+}
+
+/**
+ * Replaces absolute application URLs in the acceptance criteria, business rules and test data values by their paths,
+ * so no generated test depends on the environment the requirement was written against. Needs the application's base
+ * URL: without one, nothing is rewritten and the places that hold an absolute address are reported instead.
+ * @param {any} report - Parsed analysis (updated in place)
+ * @param {string | null | undefined} baseURL - The application's origin, from the AUT profile
+ * @returns {string[]} Warnings, each starting with URL_WARNING_PREFIX
+ */
+export function normalizeAutUrls(report: any, baseURL: string | null | undefined): string[] {
+  const counter = { rewritten: 0 };
+  const places: string[] = [];
+  for (const story of storiesOf(report)) {
+    const rewrite = (list: unknown[] | undefined, label: string) => (list || []).forEach((item: any, idx: number) => {
+      const holder = typeof item === 'string' ? null : item;
+      const text = textOf(item);
+      if (!ABSOLUTE_URL.test(text)) return;
+      ABSOLUTE_URL.lastIndex = 0;
+      if (!baseURL) {
+        places.push(`${story.id} ${label}-${idx + 1}`);
+        return;
+      }
+      const next = rewriteAutUrls(text, baseURL, counter);
+      if (holder) holder.description = next;
+      else (list as string[])[idx] = next;
+    });
+    rewrite(story?.acceptanceCriteria, 'AC');
+    rewrite(story?.businessRules, 'BR');
+    for (const data of story?.testDataValues || []) {
+      if (typeof data?.value !== 'string' || !/^https?:\/\//i.test(data.value.trim())) continue;
+      if (!baseURL) {
+        places.push(`${story.id} test data "${data.name}"`);
+        continue;
+      }
+      data.value = rewriteAutUrls(data.value.trim(), baseURL, counter);
+    }
+  }
+  const warnings: string[] = [];
+  if (counter.rewritten > 0) warnings.push(`${URL_WARNING_PREFIX} rewrote ${counter.rewritten} absolute application address(es) to paths.`);
+  if (places.length > 0) {
+    warnings.push(`${URL_WARNING_PREFIX} ${places.join(', ')} hold an absolute address; no AUT profile base URL is set, so they could not be rewritten to paths.`);
+  }
+  return warnings;
+}
+
+/**
+ * Whether a test data name describes a deliberately made-up input — a wrong, arbitrary, case-variant, different or
+ * shortest-possible value. Such a value is generated for the test, never read from the environment as a secret.
+ *
+ * NOTE: Agent 04's placeholderIntent is adding an exported `isDeliberateInput(words)` with the same meaning; switch to it
+ * once it is exported, so the two stages cannot disagree.
+ * @param {string} name - Placeholder or test data name
+ * @returns {boolean}
+ */
+export function isDeliberateInputName(name: string): boolean {
+  const words = splitPlaceholderWords(name);
+  const vocabularies: readonly (readonly string[])[] = [NEGATIVE_WORDS, ARBITRARY_WORDS, CASE_WORDS, DIFFERENT_WORDS, SHORT_WORDS];
+  return vocabularies.some((vocabulary) => words.some((word) => vocabulary.includes(word)));
+}
+
+/**
+ * Marks every deliberately invalid test data value as not sensitive, so its value is kept and the test data stage can
+ * generate it instead of binding it to an environment variable nobody sets.
+ * @param {any} report - Parsed analysis (updated in place)
+ * @returns {string[]} The names whose flag was changed
+ */
+export function exposeDeliberateValues(report: any): string[] {
+  const changed: string[] = [];
+  for (const story of storiesOf(report)) {
+    for (const data of story?.testDataValues || []) {
+      const name = String(data?.name || '');
+      if (!name || !isDeliberateInputName(name) || data.sensitive !== true) continue;
+      data.sensitive = false;
+      changed.push(name);
+    }
+  }
+  return changed;
+}
+
+/** A resolved clarification as Agent 01 receives it from memory or the clarification store. */
+export interface ResolvedClarification {
+  id?: string;
+  clarificationId?: string;
+  question?: string;
+  answer?: string;
+}
+
+/**
+ * Records on each test data value taken from a clarification answer which clarification supplied it, so dismissing or
+ * re-answering that question later retires the value instead of leaving it behind as requirement data.
+ * @param {any} report - Parsed analysis (updated in place)
+ * @param {ResolvedClarification[]} resolved - Answers the analysis was given
+ * @returns {number} How many values were linked
+ */
+export function linkClarificationValues(report: any, resolved: ResolvedClarification[]): number {
+  const answers = (resolved || [])
+    .map((c) => ({ id: String(c.clarificationId || c.id || ''), answer: normalize(String(c.answer || '')) }))
+    .filter((c) => c.id && c.answer);
+  let linked = 0;
+  for (const story of storiesOf(report)) {
+    for (const data of story?.testDataValues || []) {
+      if (String(data?.sourceRef || '').trim().toUpperCase() !== CLARIFICATION_SOURCE_REF || data.clarificationId) continue;
+      const value = normalize(String(data.value || ''));
+      const match = value ? answers.find((c) => c.answer.includes(value)) : undefined;
+      if (!match) continue;
+      data.clarificationId = match.id;
+      linked += 1;
+    }
+  }
+  return linked;
 }

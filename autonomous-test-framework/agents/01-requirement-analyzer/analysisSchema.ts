@@ -24,6 +24,7 @@ const CRITERION = new RegExp(`^\\[@(${CRITERION_CATEGORIES.join('|')})\\]\\s+\\S
 export const CLARIFICATION_SOURCE_REF = 'CLARIFICATION';
 
 const SOURCE_REF = new RegExp(`^((AC|BR)-\\d+|${CLARIFICATION_SOURCE_REF})$`, 'i');
+const AC_REF = /^AC-\d+$/i;
 
 const REQUIRED = { required_error: 'is required', invalid_type_error: 'must be a list' };
 
@@ -36,6 +37,12 @@ const testDataValue = z.object({
   sensitive: z.boolean({ invalid_type_error: 'must be true or false' }),
 }).passthrough();
 
+/** Evidence tags of one acceptance criterion, copied from the document's tagged statements. */
+const criterionEvidence = z.object({
+  ref: z.string().regex(AC_REF, 'must be "AC-n"'),
+  tags: z.array(z.string({ invalid_type_error: 'must be a string' }), { required_error: 'is required', invalid_type_error: 'must be a list of tags' }),
+}).passthrough();
+
 const userStory = z.object({
   id: text,
   sourceStoryId: z.string().nullable().optional(),
@@ -43,6 +50,7 @@ const userStory = z.object({
   acceptanceCriteria: z.array(z.string().regex(CRITERION, 'must start with exactly one category prefix such as [@functional]'), REQUIRED)
     .min(1, 'must list at least one acceptance criterion'),
   testDataValues: z.array(testDataValue, REQUIRED).optional(),
+  acceptanceCriteriaEvidence: z.array(criterionEvidence, REQUIRED).optional(),
 }).passthrough();
 
 const feature = z.object({
@@ -75,8 +83,31 @@ function duplicates(values: string[]): string[] {
   return [...new Set(values.filter((value, idx) => value && values.indexOf(value) !== idx))];
 }
 
-/** Cross-references zod cannot express: unique ids, and ambiguities pointing at a feature and story that exist. */
-function referenceIssues(raw: any): string[] {
+/**
+ * Evidence references of one story: every entry names a criterion the story has, and — when the document carries an
+ * evidence legend — every criterion has an entry, so no criterion's observability is left to be guessed downstream.
+ */
+function evidenceIssues(story: any, index: number, requireEvidence: boolean): string[] {
+  const count = Array.isArray(story?.acceptanceCriteria) ? story.acceptanceCriteria.length : 0;
+  const entries: any[] = Array.isArray(story?.acceptanceCriteriaEvidence) ? story.acceptanceCriteriaEvidence : [];
+  const location = `features[].userStories[${index}]`;
+  const refs = entries.map((entry) => String(entry?.ref || '').toUpperCase());
+  const issues = refs
+    .filter((ref) => AC_REF.test(ref) && (Number(ref.split('-')[1]) < 1 || Number(ref.split('-')[1]) > count))
+    .map((ref) => `${location}.acceptanceCriteriaEvidence names ${ref}, but the story has ${count} acceptance criteria`);
+  issues.push(...duplicates(refs).map((ref) => `${location}.acceptanceCriteriaEvidence lists ${ref} more than once`));
+  if (requireEvidence) {
+    const missing = Array.from({ length: count }, (_, i) => `AC-${i + 1}`).filter((ref) => !refs.includes(ref));
+    if (missing.length > 0) {
+      issues.push(`${location}.acceptanceCriteriaEvidence has no entry for ${missing.join(', ')}: the document tags its statements with evidence, `
+        + 'so copy the tags of the statements each criterion is drawn from');
+    }
+  }
+  return issues;
+}
+
+/** Cross-references zod cannot express: unique ids, evidence refs, and ambiguities pointing at a feature and story that exist. */
+function referenceIssues(raw: any, requireEvidence: boolean): string[] {
   const features: any[] = Array.isArray(raw?.features) ? raw.features : [];
   const stories = features.flatMap((f) => (Array.isArray(f?.userStories) ? f.userStories : []));
   const featureIds = features.map((f) => String(f?.id || ''));
@@ -84,6 +115,7 @@ function referenceIssues(raw: any): string[] {
   const issues = [
     ...duplicates(featureIds).map((id) => `feature id "${id}" is used more than once`),
     ...duplicates(storyIds).map((id) => `user story id "${id}" is used more than once`),
+    ...stories.flatMap((story, idx) => evidenceIssues(story, idx, requireEvidence)),
   ];
   (Array.isArray(raw?.ambiguities) ? raw.ambiguities : []).forEach((amb: any, idx: number) => {
     if (amb?.featureId && !featureIds.includes(String(amb.featureId))) issues.push(`ambiguities[${idx}].featureId "${amb.featureId}" is not a feature of the analysis`);
@@ -92,15 +124,22 @@ function referenceIssues(raw: any): string[] {
   return issues;
 }
 
+/** What the schema check may require beyond the format itself. */
+export interface SchemaCheckOptions {
+  /** The document carries an evidence legend, so every acceptance criterion must have its evidence tags. */
+  requireEvidence?: boolean;
+}
+
 /**
  * Checks the parsed analysis against the output format the prompt requires. Read-only.
  * @param {any} raw - The LLM's parsed JSON, before normalisation fills defaults
+ * @param {SchemaCheckOptions} [options]
  * @returns {string[]} Issues, each starting with SCHEMA_ISSUE_PREFIX; empty when the analysis conforms
  */
-export function validateAnalysisSchema(raw: any): string[] {
+export function validateAnalysisSchema(raw: any, options: SchemaCheckOptions = {}): string[] {
   const parsed = analysis.safeParse(raw);
   const shape = parsed.success ? [] : parsed.error.issues.map((issue) => `${pathOf(issue.path)} ${issue.message}`);
-  return [...shape, ...referenceIssues(raw)].map((issue) => `${SCHEMA_ISSUE_PREFIX} ${issue}`);
+  return [...shape, ...referenceIssues(raw, options.requireEvidence === true)].map((issue) => `${SCHEMA_ISSUE_PREFIX} ${issue}`);
 }
 
 /**

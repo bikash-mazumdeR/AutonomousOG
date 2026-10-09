@@ -22,7 +22,9 @@ import { ClarificationStore } from '../core/clarifications/ClarificationStore';
 import { stateManager } from '../core/state-manager/StateManager';
 import { registerPipelineRoutes } from './pipelineRoutes';
 import { registerPromptTraceRoutes } from './promptTraceRoutes';
-import { onlyArgument, RUN_IN_PROGRESS, unapprovedOnlyKeys } from './agentServerKit';
+import {
+  onlyArgument, preflightGate, RUN_IN_PROGRESS, unapprovedOnlyKeys,
+} from './agentServerKit';
 import { memoryEngine } from '../core/project-memory/MemoryEngine';
 import { llmClient } from '../core/llm/LLMClient';
 import { Logger } from '../core/logger/Logger';
@@ -40,6 +42,8 @@ import { registerAgent08Routes } from './agent08Routes';
 import { registerAgent09Routes } from './agent09Routes';
 import { registerAgent11Routes } from './agent11Routes';
 import { isNonAnswer, nonAnswerMessage } from '../core/clarifications/answerQuality';
+import { checkRequirementAnswer } from '../core/clarifications/requirementAnswerGuard';
+import { loadAutProfile } from '../core/aut/AutProfile';
 import { LATEST_PROJECT_SQL, resolveProjectId } from '../core/state-manager/projectResolver';
 
 require('dotenv').config();
@@ -241,6 +245,10 @@ app.post('/api/agent01/run', upload.single('file'), async (req: Request, res: Re
   // what the agent passes to stateManager.initialize() via --project=<name>
   const projectId = projectName;
 
+  // Profile, base URL and credentials first: a failed preflight answers 400 and spawns nothing.
+  const requirementText = formatArg === 'file' ? fs.readFileSync(requirementsArg, 'utf-8') : undefined;
+  if (!(await preflightGate(projectId, res, { requirementText }))) return;
+
   // Reuse the project's existing run. startNewRun() here (and again in the agent's own CLI) created
   // two runs per upload — one of them an orphan carrying a full set of empty stage rows.
   try {
@@ -384,10 +392,22 @@ app.get('/api/agent01/logs', (req: Request, res: Response) => {
 });
 
 // ── POST /api/agent01/clarify ─────────────────────────────────────────────────
+/** The application's origin and entry paths from the AUT profile; nothing when the project has no usable profile. */
+function autProfileFacts(): { baseURL: string | null; entryPaths: string[] } {
+  try {
+    const profile = loadAutProfile(stateManager.getProjectId());
+    return { baseURL: profile.baseURL, entryPaths: profile.discovery?.entryPaths || [] };
+  } catch (_) {
+    return { baseURL: null, entryPaths: [] };
+  }
+}
+
 /**
  * Records user answers to ambiguity questions (MemoryEngine and the clarification store) and marks those
  * ambiguities resolved in the stored analysis, so the user can proceed without another LLM run. The updated
- * report is returned; a later re-analysis uses the answers automatically.
+ * report is returned; a later re-analysis uses the answers automatically. Answers are checked first: an agreement
+ * is refused for an address, element or value question; an address of the application is recorded as its path; a
+ * page that "requires authentication" cannot be the sign-in page.
  */
 app.post('/api/agent01/clarify', async (req: Request, res: Response) => {
   const { answers } = req.body as {
@@ -410,13 +430,28 @@ app.post('/api/agent01/clarify', async (req: Request, res: Response) => {
     const report = await stateManager.getPipelineArtifact('analyzedRequirements');
     const store = new ClarificationStore(stateManager.getProjectId());
     const ambiguitiesById = new Map<string, any>((report?.ambiguities || []).map((amb: any) => [amb.id, amb]));
+    // An agreement is no address, an address is recorded as its path, and a "protected" page cannot be the sign-in page
+    const aut = autProfileFacts();
+    const refused: Array<{ id: string; error: string }> = [];
+    const recorded = new Map<string, string>();
     for (const { id, question, answer } of answers) {
       if (!question || !answer?.trim()) continue;
-      await memoryEngine.recordClarification(question.trim(), answer.trim(), '01-requirement-analyzer', stateManager.getProjectId());
+      const ambiguity = ambiguitiesById.get(id);
+      const verdict = checkRequirementAnswer({ question, category: ambiguity?.category, answer, baseURL: aut.baseURL, entryPaths: aut.entryPaths });
+      if (verdict.ok) recorded.set(id, verdict.answer);
+      else refused.push({ id, error: verdict.error });
+    }
+    if (refused.length > 0) {
+      return res.status(400).json({ error: refused.map((r) => r.error).join(' '), declinedIds: refused.map((r) => r.id) });
+    }
+    for (const { id, question } of answers) {
+      const answer = recorded.get(id);
+      if (!question || !answer) continue;
+      await memoryEngine.recordClarification(question.trim(), answer, '01-requirement-analyzer', stateManager.getProjectId());
       const ambiguity = ambiguitiesById.get(id);
       if (!ambiguity) continue;
-      if (ambiguity.clarificationId) store.answer(ambiguity.clarificationId, answer.trim(), 'agent01-ui');
-      Object.assign(ambiguity, { resolved: true, resolution: answer.trim() });
+      if (ambiguity.clarificationId) store.answer(ambiguity.clarificationId, answer, 'agent01-ui');
+      Object.assign(ambiguity, { resolved: true, resolution: answer });
     }
     if (report) {
       report.ambiguitiesPending = (report.ambiguities || []).filter((amb: any) => !amb.resolved).length;
@@ -671,6 +706,9 @@ app.post('/api/agent02/run', async (req: Request, res: Response) => {
   const skipPerf = req.body?.skipPerf ? '--skip-perf' : '';
   // The application survey runs when the project's AUT profile enables it; `survey: false` turns it off for this run.
   const noSurvey = req.body?.survey === false ? '--no-survey' : '';
+
+  // Profile, base URL and credentials first: a failed preflight answers 400 and spawns nothing.
+  if (!(await preflightGate(projectName, res))) return;
 
   try {
     await stateManager.initialize(projectName);
@@ -1024,6 +1062,9 @@ app.post('/api/agent03/run', async (req: Request, res: Response) => {
     } catch (_) {}
   }
   projectName = projectName || 'ARIA Project';
+
+  // Profile, base URL and credentials first: a failed preflight answers 400 and spawns nothing.
+  if (!(await preflightGate(projectName, res))) return;
 
   try {
     await stateManager.initialize(projectName);

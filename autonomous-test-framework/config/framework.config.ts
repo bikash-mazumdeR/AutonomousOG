@@ -216,12 +216,11 @@ const FRAMEWORK_CONFIG = {
   approvalWebhookPort: parseInt(process.env.APPROVAL_WEBHOOK_PORT || '8081', 10),
   maxThreads: parseInt(process.env.FRAMEWORK_MAX_THREADS || '4', 10),
   environment: process.env.AUT_ENVIRONMENT || 'staging',
-  uncertaintyThreshold: 0.80, // Agents ask if confidence < 80%
-  maxRetries: 2,
   selfReviewRetries: parseInt(process.env.SELF_REVIEW_RETRIES || '2', 10),
-  specBatchSize: parseInt(process.env.SPEC_BATCH_SIZE || '10', 10),    // Max TCs per LLM call for spec generation
-  statePath: './.state/pipeline-state.json',
-  memoryPath: './core/project-memory/memory.json',
+  /** Most test cases per LLM call when Agent 05 generates specs (SPEC_BATCH_SIZE). */
+  specBatchSize: parseInt(process.env.SPEC_BATCH_SIZE || '10', 10),
+  // The pipeline database, vector store and memory file live under core/state-manager/statePaths (ARIA_STATE_DIR,
+  // ARIA_MEMORY_FILE); nothing reads a path from here.
   vectorDbPath: './.state/lancedb',
 
   llm: {

@@ -12,7 +12,9 @@ const MAX_LISTED = 8;
 
 /**
  * @param {number} testCaseCount - Test cases the generation produced
- * @param {string[]} uncovered - Ids of acceptance criteria and business rules no test case covers
+ * @param {string[]} uncovered - Ids of acceptance criteria and business rules no test case covers and no declaration
+ *   excuses (RequirementCoverage.uncovered). Criteria declared not automatable (RequirementCoverage.notAutomatable) are
+ *   never passed here: a criterion only code can observe is not a coverage gap
  * @param {string[]} warnings - The generation's warnings
  * @returns {string[]} One line per reason; empty when nothing stands in the way
  */

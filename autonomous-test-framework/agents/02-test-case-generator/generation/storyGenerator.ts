@@ -48,6 +48,8 @@ export interface StoryGenerationRequest {
   secrets?: KnownSecret[];
   /** The application survey, when one ran: its names may be used in step actions, never in expected results. */
   survey?: ApplicationSurvey | null;
+  /** The application's origin from the AUT profile; an absolute address on it in a scenario is rejected (write the path). */
+  autOrigin?: string;
 }
 
 /** What one generate → validate round produced (diagnostic; recorded in the prompt trace). */
@@ -69,6 +71,8 @@ export interface StoryGenerationOutcome extends StoryScenarios {
   /** The user prompt of the first attempt, exactly as sent. */
   userPrompt: string;
   attemptLog: AttemptRecord[];
+  /** Every "# UNCOVERED" declaration the model made, across attempts (absent on outcomes built without a generation). */
+  declaredUncovered?: UncoveredDeclaration[];
 }
 
 const SCENARIO_HEADER = /^\s*Scenario(?: Outline| Template)?:\s*(.*)$/i;
@@ -146,6 +150,7 @@ export async function generateStoryScenarios(request: StoryGenerationRequest, ch
     credentialNames: request.credentialNames || [],
     secrets: request.secrets || [],
     ...(request.survey ? { surveyNames: surveyNames(request.survey) } : {}),
+    ...(request.autOrigin ? { autOrigin: request.autOrigin } : {}),
   };
   const userPrompt = buildStoryPrompt({
     ...ctx,
@@ -185,6 +190,6 @@ export async function generateStoryScenarios(request: StoryGenerationRequest, ch
 
   const unresolved = errors.map((error) => `[${feature.id}/${story.id}] Unresolved after ${attempts} attempt(s): ${error}`);
   return {
-    feature, story, scenarios: accepted, attempts, warnings: [...warnings, ...unresolved], userPrompt, attemptLog,
+    feature, story, scenarios: accepted, attempts, warnings: [...warnings, ...unresolved], userPrompt, attemptLog, declaredUncovered: declared,
   };
 }

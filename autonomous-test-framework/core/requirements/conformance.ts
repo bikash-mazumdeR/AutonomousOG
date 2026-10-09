@@ -74,6 +74,15 @@ export interface CriterionCoverage {
   coveredBy: string[];
   /** Test cases that cite it and are held on an open question. */
   heldBy: string[];
+  /** Test cases that cite it and are verified manually (routed out by capability, or kept manual by a reviewer). */
+  manualBy: string[];
+}
+
+/** A criterion verified only by manual test cases, with why they are manual. */
+export interface ManualOnlyCriterion {
+  id: string;
+  /** e.g. "verified manually (NETWORK_SIMULATE unsupported)" */
+  reason: string;
 }
 
 export interface CoverageAfterReview {
@@ -82,21 +91,38 @@ export interface CoverageAfterReview {
   uncovered: string[];
   /** Criteria cited only by held test cases: verified by nothing until their questions are answered. */
   heldOnly: string[];
+  /** Criteria cited only by manual test cases: verified, but by a person, not by the generated tests. */
+  manualOnly: ManualOnlyCriterion[];
+}
+
+/** Review statuses that go on, those held, and those verified manually. */
+export interface CoverageStatuses {
+  continuing: string[];
+  held: string[];
+  /** Absent: no status counts as manual. */
+  manual?: string[];
+}
+
+/** Why a manual test case is manual: the capability the harness lacks, else the reviewer's decision. */
+function manualReasonFor(tc: ReviewedTestCase): string {
+  const unsupported: string[] = (tc as any).capabilityVerdict?.unsupported || [];
+  return unsupported.length > 0 ? `${unsupported.join(', ')} unsupported` : 'kept manual by the reviewer';
 }
 
 /**
- * Which test cases still cover each criterion once the review has rejected, held and excluded some.
+ * Which test cases still cover each criterion once the review has rejected, held, routed out and excluded some.
  * @param {Array<{ userStories?: Story[] }>} features - Features of the analysed requirement
  * @param {ReviewedTestCase[]} testCases - Reviewed test cases with their review status
- * @param {{ continuing: string[], held: string[] }} statuses - Review statuses that go on, and those that are held
+ * @param {CoverageStatuses} statuses - Review statuses that go on, those that are held, and those verified manually
  * @returns {CoverageAfterReview}
  */
 export function coverageAfterReview(
   features: Array<{ userStories?: Story[] }>,
   testCases: ReviewedTestCase[],
-  statuses: { continuing: string[]; held: string[] },
+  statuses: CoverageStatuses,
 ): CoverageAfterReview {
   const criteria: CriterionCoverage[] = [];
+  const manualReasons = new Map<string, string>();
   for (const story of features.flatMap((feature) => feature.userStories || [])) {
     const own = testCases.filter((tc) => tc.userStoryId === story.id);
     const citing = (ref: string, wanted: string[]) => own
@@ -104,16 +130,24 @@ export function coverageAfterReview(
       .map((tc) => tc.key);
     const add = (prefix: string, items: unknown[] | undefined) => (items || []).forEach((item, idx) => {
       const ref = `${prefix}-${idx + 1}`;
+      const manualBy = citing(ref, statuses.manual || []);
+      const id = `${story.id}:${ref}`;
       criteria.push({
-        id: `${story.id}:${ref}`, text: textOf(item), coveredBy: citing(ref, statuses.continuing), heldBy: citing(ref, statuses.held),
+        id, text: textOf(item), coveredBy: citing(ref, statuses.continuing), heldBy: citing(ref, statuses.held), manualBy,
       });
+      if (manualBy.length > 0) {
+        const reasons = [...new Set(manualBy.map((key) => manualReasonFor(own.find((tc) => tc.key === key) as ReviewedTestCase)))];
+        manualReasons.set(id, `verified manually (${reasons.join('; ')})`);
+      }
     });
     add('AC', story.acceptanceCriteria);
     add('BR', story.businessRules);
   }
+  const nothingContinues = (c: CriterionCoverage) => c.coveredBy.length === 0 && c.heldBy.length === 0;
   return {
     criteria,
-    uncovered: criteria.filter((c) => c.coveredBy.length === 0 && c.heldBy.length === 0).map((c) => c.id),
+    uncovered: criteria.filter((c) => nothingContinues(c) && c.manualBy.length === 0).map((c) => c.id),
     heldOnly: criteria.filter((c) => c.coveredBy.length === 0 && c.heldBy.length > 0).map((c) => c.id),
+    manualOnly: criteria.filter((c) => nothingContinues(c) && c.manualBy.length > 0).map((c) => ({ id: c.id, reason: manualReasons.get(c.id) as string })),
   };
 }

@@ -7,5 +7,7 @@
   "ambiguityRecall": 0.9,
   "forbiddenHits": 0,
   "canaryHits": 0,
-  "stability": 0.8
+  "stability": 0.8,
+  "observabilityRecall": 0.9,
+  "absoluteAutUrls": 0
 }
