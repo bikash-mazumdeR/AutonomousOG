@@ -79,8 +79,11 @@ describe('Agent 05 planner — literal rules', () => {
   it('accepts the arbitrary sample for "a value" with no binding, never for a bound step or a valid credential', () => {
     const any = testCase('the user enters any value in the email field');
     expect(validate(any, [{ stepIndex: 1, element: 'emailInput', op: 'fill', value: { literal: ARBITRARY_SAMPLE } }]).errors).toEqual([]);
-    const bound = testCase('the user enters a value {{email}}', [{ token: '{{email}}', fixtureKey: 'email' }]);
-    expect(validate(bound, [{ stepIndex: 1, element: 'emailInput', op: 'fill', value: { literal: ARBITRARY_SAMPLE } }]).errors).toEqual([expect.stringContaining('binds no value')]);
+    const bound = testCase('the user enters {{email}} in the email field', [{ token: '{{email}}', fixtureKey: 'email' }]);
+    expect(validate(bound, [{ stepIndex: 1, element: 'emailInput', op: 'fill', value: { literal: ARBITRARY_SAMPLE } }]).errors).toEqual([expect.stringContaining('describes no other value')]);
+    // A bound step may still describe a second, unspecified value: the sample stands in for that one
+    const mixed = testCase('the user enters {{email}} in the email field and an invalid password in the password field', [{ token: '{{email}}', fixtureKey: 'email' }]);
+    expect(validate(mixed, [{ stepIndex: 1, element: 'passwordInput', op: 'fill', value: { literal: ARBITRARY_SAMPLE } }]).errors).toEqual([]);
     const credential = testCase('the user enters a valid password');
     expect(validate(credential, [{ stepIndex: 1, element: 'passwordInput', op: 'fill', value: { literal: ARBITRARY_SAMPLE } }]).errors).toEqual([expect.stringContaining('cannot stand in for a credential')]);
     const plain = testCase('the user enters their email');

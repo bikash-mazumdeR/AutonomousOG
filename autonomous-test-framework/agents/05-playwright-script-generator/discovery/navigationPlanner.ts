@@ -43,7 +43,8 @@ export const KEY_NAMES: readonly string[] = Object.freeze([
 export const KEY_WORDS: Readonly<Record<string, RegExp>> = Object.freeze({
   Tab: /\btab\b(?!\s*(?:panel|list|bar))/i,
   'Shift+Tab': /\bshift\s*\+?\s*tab\b/i,
-  Enter: /\benter\b(?!s?\s+(?:a|an|the|his|her|their|valid|invalid|\{\{)|\s+(?:a |an |the )?(?:value|text|email|password|username|address|url))|\breturn\s+key\b/i,
+  // A press verb before the key: "enters a value" is typing, "presses Enter" (even when the expected result follows) is the key
+  Enter: /\b(?:press(?:es|ed|ing)?|hits?|taps?|strikes?)\s+(?:the\s+)?enter(?:\s+key)?\b|\benter\s+key\b|\breturn\s+key\b/i,
   Escape: /\besc(?:ape)?\b/i,
   Space: /\bspace\s*(?:bar|key)\b|\bpresses\s+space\b/i,
   Backspace: /\bbackspace\b/i,
@@ -64,8 +65,11 @@ const FIELD_KEYS: ReadonlySet<string> = new Set(['Enter', 'Escape']);
 /** A step that says the field holds whitespace or spaces only. */
 const WHITESPACE_STEP = /\bwhite\s?space\b|\bspaces?[- ]only\b|\bonly\s+spaces?\b|\bblank\s+(?:value|input|string|spaces?)\b|\b(?:a|the|with|enters?|types?)\s+(?:single\s+|few\s+|some\s+|multiple\s+)?spaces?\b/i;
 
-/** A step that enters an unspecified value ("a value", "any value", "some text") and binds none. */
-const ARBITRARY_STEP = /\b(?:a|any|some|an arbitrary|arbitrary|random)\s+(?:valid\s+)?(?:value|text|string|characters?|input|data)\b/i;
+/**
+ * A step that enters an unspecified value: "a value", "any value", "some text", or a throwaway credential it does not
+ * bind ("an invalid password", "a wrong email"). A value it calls valid is never one (see CREDENTIAL_STEP).
+ */
+const ARBITRARY_STEP = /\b(?:a|any|some|an arbitrary|arbitrary|random)\s+(?:valid\s+)?(?:value|text|string|characters?|input|data)\b|\b(?:an?|some)\s+(?:invalid|wrong|incorrect|unregistered|unknown|bad|malformed|random|arbitrary)\s+(?:[a-z-]+\s+){0,2}?(?:e-?mail(?: address)?|password|passcode|username|user name|login id|value|text)\b/i;
 
 /** A value a step presents as a working credential: never replaced by a sample. */
 const CREDENTIAL_STEP = /\b(?:valid|registered|working|correct|existing|real|actual)\s+(?:[a-z-]+\s+){0,2}?(?:e-?mail(?: address)?|password|passcode|username|user name|credentials?|token|api key)\b/i;
@@ -273,10 +277,12 @@ function literalErrors(action: any, label: string, step: AutomationTestCase['ste
     return [`${label}.value.literal must not be empty — use "${ELEMENT_OP.CLEAR}" to empty a field; "fill" replaces the existing content, so "clear X and enter Y" is one fill with Y`];
   }
   if (literal === ARBITRARY_SAMPLE) {
+    // A step may bind one value and still describe another it leaves unspecified ("{{validEmail}} and an invalid password")
     const bound = (step?.data || []).length > 0;
-    if (bound) return [`${label}.value.literal "${ARBITRARY_SAMPLE}" is for a step that binds no value; step ${step?.index} binds ${step?.data.map((b) => b.token).join(', ')}`];
-    if (CREDENTIAL_STEP.test(text)) return [`${label}.value.literal "${ARBITRARY_SAMPLE}" cannot stand in for a credential the step calls valid or registered; stop with NOT_ACHIEVABLE naming the step and the field`];
-    if (!ARBITRARY_STEP.test(text)) return [`${label}.value.literal "${ARBITRARY_SAMPLE}" is only for a step that says the user enters a value, any value or some text`];
+    const describesUnbound = ARBITRARY_STEP.test(text);
+    if (bound && !describesUnbound) return [`${label}.value.literal "${ARBITRARY_SAMPLE}" is for a value the step leaves unspecified; step ${step?.index} binds ${step?.data.map((b) => b.token).join(', ')} and describes no other value`];
+    if (!describesUnbound && CREDENTIAL_STEP.test(text)) return [`${label}.value.literal "${ARBITRARY_SAMPLE}" cannot stand in for a credential the step calls valid or registered; stop with NOT_ACHIEVABLE naming the step and the field`];
+    if (!describesUnbound) return [`${label}.value.literal "${ARBITRARY_SAMPLE}" is only for a step that says the user enters a value, any value, some text or an invalid credential`];
     return [];
   }
   if (step && !text.includes(literal)) return [`${label}.value.literal "${literal}" does not appear in step ${step.index}; attribute each action to the step that describes it`];

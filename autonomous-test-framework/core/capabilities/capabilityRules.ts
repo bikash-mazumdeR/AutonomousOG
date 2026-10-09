@@ -75,7 +75,7 @@ export const CAPABILITY_PATTERNS: readonly CapabilityPattern[] = Object.freeze([
   {
     capability: CAPABILITY.STORAGE_READ,
     scopes: ['expected'],
-    pattern: /\b(?:local ?storage|session ?storage|cookies?|indexeddb)\b|\b(?:nothing|token|value|record|session) (?:is|are|gets?) (?:stored|persisted|written)\b|\bnothing is stored\b/i,
+    pattern: /\b(?:local ?storage|session ?storage|browser storage|cookies?|indexeddb)\b|\b(?:nothing|token|value|record|session) (?:is|are|gets?) (?:stored|persisted|written)\b|\bnothing is stored\b|\bstorage (?:contains|holds|has|is empty|is cleared)\b|\bstored keys?\b/i,
   },
   {
     capability: CAPABILITY.STORAGE_SEED,

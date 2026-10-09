@@ -463,10 +463,15 @@ async function crawlOnce(
     // The precondition may take several states to establish (a menu, then a dialog, then a logout); those rounds
     // have their own depth budget so they never eat into the one the steps get.
     const rounds = { [PRECONDITION_STEP_INDEX]: 0, steps: 0 };
+    // The precondition's phase is judged once, at the moment step 1 is about to run; later steps may change it
+    let phaseChecked = false;
     while (rounds.steps <= discovery.maxDepth && rounds[PRECONDITION_STEP_INDEX] <= discovery.maxDepth) {
       const startedAt = fromStep;
       // Before step 1: the precondition's auth phase and alert must hold, whatever the planner established or skipped
-      if (fromStep !== PRECONDITION_STEP_INDEX && !phaseSatisfied(required, current)) return fail(phaseMismatchItem(tc, required, current, map));
+      if (!phaseChecked && fromStep !== PRECONDITION_STEP_INDEX) {
+        if (!phaseSatisfied(required, current)) return fail(phaseMismatchItem(tc, required, current, map));
+        phaseChecked = true;
+      }
       // eslint-disable-next-line no-await-in-loop -- each state depends on the previous one
       const { plan: requested, error, malformed } = await requestPlan(params, planned, map, current, fromStep, executed);
       if (!requested) {
@@ -475,8 +480,9 @@ async function crawlOnce(
       }
       // A plan that declares the precondition satisfied (no step-0 action) is judged against the phase before anything runs
       const plan = fromStep === PRECONDITION_STEP_INDEX ? stopAfterPrecondition(requested) : requested;
-      if (fromStep === PRECONDITION_STEP_INDEX && !plan.actions.some((action) => action.stepIndex === PRECONDITION_STEP_INDEX) && !phaseSatisfied(required, current)) {
-        return fail(phaseMismatchItem(tc, required, current, map));
+      if (fromStep === PRECONDITION_STEP_INDEX && !plan.actions.some((action) => action.stepIndex === PRECONDITION_STEP_INDEX)) {
+        if (!phaseSatisfied(required, current)) return fail(phaseMismatchItem(tc, required, current, map));
+        phaseChecked = true;
       }
       // eslint-disable-next-line no-await-in-loop
       const execution = await executePlan(session, plan, current, planned, params, map);

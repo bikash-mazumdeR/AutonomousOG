@@ -42,6 +42,8 @@ export interface ContractMember {
   matchesText?: string;
   /** Locator members only: the text the located element contains beside other content (a `textContains` locator). */
   containsText?: string;
+  /** Locator members only: the element's accessible name when the locator does not already state it (a label a step may quote). */
+  accessibleName?: string;
   /** Locator members only: the environment variable whose value the locator matches (the account identifier). */
   envVar?: string;
   /** Endpoint members only: the request's method, path pattern (`*` for a volatile segment) and what sent it. */
@@ -218,6 +220,19 @@ export function locatorExpression(element: Pick<PageElement, 'strategy' | 'args'
  * @param {PageElement} element
  * @returns {{ matchesText?: string, containsText?: string, envVar?: string }}
  */
+/**
+ * The element's accessible name for the contract when its locator does not already carry it (a placeholder- or
+ * id-located field still has a label a step may quote, in any case).
+ * @param {PageElement} element
+ * @returns {{ accessibleName?: string }}
+ */
+export function accessibleNameOf(element: PageElement): { accessibleName?: string } {
+  const name = String(element.accessibleName || '').trim();
+  if (!name) return {};
+  const { matchesText } = locatorText(element);
+  return matchesText === name ? {} : { accessibleName: name };
+}
+
 export function locatorText(element: PageElement): { matchesText?: string; containsText?: string; envVar?: string } {
   const [first, second] = element.args;
   if (element.strategy === 'env') return { envVar: first };
@@ -538,7 +553,7 @@ function buildContract(map: PageMap, className: string, parts: PomParts): PageCo
         actions: f.actions.map(({ member, op }) => ({ member, op })),
       })),
       ...parts.elements.map((a) => ({
-        name: a.memberName, kind: MEMBER_KIND.LOCATOR, state: a.state.name, ...sharedStates(a.element), description: describeElement(a.element, a.state), ...locatorText(a.element),
+        name: a.memberName, kind: MEMBER_KIND.LOCATOR, state: a.state.name, ...sharedStates(a.element), description: describeElement(a.element, a.state), ...locatorText(a.element), ...accessibleNameOf(a.element),
       })),
     ],
   };

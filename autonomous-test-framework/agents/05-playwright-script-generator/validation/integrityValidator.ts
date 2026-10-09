@@ -380,6 +380,7 @@ function textsProvenByPresence(mappedCode: string, ctx: ValidationContext): Set<
     const member = members.get(match[1]);
     if (member?.matchesText) proven.add(member.matchesText);
     if (member?.containsText) proven.add(member.containsText);
+    if (member?.accessibleName) proven.add(member.accessibleName);
     const value = member?.envVar ? secretValues.get(member.envVar) : undefined;
     if (value) proven.add(value);
   }
@@ -399,7 +400,7 @@ function quotedTextErrors(step: AutomationTestCase['steps'][number], mappedCode:
       continue;
     }
     errors.push(`Step ${step.index}: the expected result quotes "${snippet(text)}" but no assertion mapped to the step checks that text `
-      + '(toHaveText / toContainText / toHaveValue / toHaveAttribute, or toBeVisible / toBeDisabled / toBeEnabled / toBeChecked on a contract member whose matchesText, containsText or envVar is that text).');
+      + '(toHaveText / toContainText / toHaveValue / toHaveAttribute, or toBeVisible / toBeDisabled / toBeEnabled / toBeChecked on a contract member whose matchesText, containsText, accessibleName or envVar is that text).');
   }
   return errors;
 }
