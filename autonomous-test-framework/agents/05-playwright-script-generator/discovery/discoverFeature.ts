@@ -32,7 +32,7 @@ import {
 } from './navigationPlanner';
 import { agentSecrets, sanitizePageMap } from '../secrets/secretGuard';
 import { interruptedItem, isTransientFailure } from './transientFailure';
-import { boundAddresses } from './boundAddresses';
+import { boundAddresses, namedPaths } from './boundAddresses';
 import { boundTexts } from './boundTexts';
 import {
   applyAuthModel, captureAndMerge, captureEntry, goToSignInEntry, pause, signIn,
@@ -567,14 +567,18 @@ async function crawlTestCase(
 }
 
 /**
- * Opens each address the test data names and records the state the application shows for it, so a step that
+ * Opens each address the test data names or a test case writes out and records the state the application shows for it, so a step that
  * navigates to that address has a known state to request. Runs in the session discovery holds at that point —
  * signed in when the feature's test cases start signed in — because a page behind the login form answers a
  * signed-out request with the login page. An address that cannot be opened, or that lands elsewhere, is logged
  * and left out: the test cases that needed it then report the state they could not reach.
  */
 async function captureBoundAddresses(session: DiscoverySession, map: PageMap, params: DiscoverFeatureParams): Promise<void> {
-  const paths = new Set(boundAddresses(params.testCases, params.fixtureValues, params.profile.baseURL).map((address) => address.urlPath));
+  // Bound addresses first, then the paths the test cases write out in quotes
+  const paths = new Set([
+    ...boundAddresses(params.testCases, params.fixtureValues, params.profile.baseURL).map((address) => address.urlPath),
+    ...namedPaths(params.testCases),
+  ]);
   for (const urlPath of paths) {
     if (map.states.some((state) => !state.overlay && state.urlPath === urlPath)) continue;
     try {
