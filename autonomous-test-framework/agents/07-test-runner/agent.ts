@@ -21,10 +21,13 @@ import { Logger } from '../../core/logger/Logger';
 import { FRAMEWORK_CONFIG, PIPELINE_STAGES } from '../../config/framework.config';
 import { LATEST_PROJECT_SQL } from '../../core/state-manager/projectResolver';
 import { HEAL_LIMITS, HEAL_STATUS } from '../../core/auto-healer/constants';
-import { applyProposals, recordVerifiedHeals, revertHeals } from '../../core/auto-healer/applyHeals';
+import {
+  applyProposals, claimSharedEdits, hasChange, recordVerifiedHeals, revertHeals,
+} from '../../core/auto-healer/applyHeals';
+import { snapshotAttachment } from '../../core/auto-healer/pageSnapshot';
 import { buildHealDeps } from './healDeps';
 import {
-  buildVerifyArgs, failuresFromResults, healingEnabled, settleVerification, startLiveHealing, healsRecordedIn, settleControl, toHealingPatches, pendingHeals, withApprovedHeals, withHealing, withoutHeals,
+  buildVerifyArgs, failuresFromResults, healFurther, healingEnabled, mergeRound, settleVerification, startLiveHealing, healsRecordedIn, settleControl, toHealingPatches, pendingHeals, withApprovedHeals, withHealing, withoutHeals,
 } from './healing';
 import {
   ExpectedTest, missingTests, reportLevelErrors, RUN_STATUS, runVerdict, UNTRUSTED_RUN,
@@ -389,7 +392,7 @@ class TestRunnerAgent {
       const proposals = await healing.session.settle(HEAL_LIMITS.SETTLE_BUDGET_MS);
       await this._controlRun(proposals, env, input.playwrightConfig);
       applied = applyProposals(proposals);
-      if (applied.length > 0) await this._verifyHeals(applied, env, input.playwrightConfig);
+      if (applied.length > 0) await this._verifyHeals(applied, healing.deps, env, input.playwrightConfig);
       this._heals = proposals;
       this._logger.info('Healing finished', { looked: proposals.length, written: applied.length, verified: proposals.filter((p: any) => p.status === HEAL_STATUS.VERIFIED).length });
       return withHealing(results, proposals, FRAMEWORK_ROOT);
@@ -425,7 +428,7 @@ class TestRunnerAgent {
    * @private
    */
   async _controlRun(proposals: any, env: any, configFile: any) {
-    const proposed = proposals.filter((heal: any) => heal.status === HEAL_STATUS.PROPOSED && heal.diff);
+    const proposed = proposals.filter((heal: any) => heal.status === HEAL_STATUS.PROPOSED && hasChange(heal));
     if (proposed.length === 0) return;
     const args = buildVerifyArgs(proposed, {
       workers: FRAMEWORK_CONFIG.playwright.workers,
@@ -443,10 +446,36 @@ class TestRunnerAgent {
   }
 
   /**
-   * Re-runs the healed tests on their own and puts back every heal whose test did not pass.
+   * Re-runs the healed tests on their own and puts back every heal whose test did not pass. A test that gets past
+   * its healed locator and stops at the next stale one has that one healed too and is re-run again, for at most
+   * HEAL_LIMITS.MAX_ROUNDS re-runs. A page-object locator stays when a test that passed relies on it, whichever
+   * test's failure it was healed for.
    * @private
    */
-  async _verifyHeals(applied: any, env: any, configFile: any) {
+  async _verifyHeals(applied: any, deps: any, env: any, configFile: any) {
+    let verifyTests = await this._verifyRun(applied, env, configFile);
+    for (let round = 2; round <= HEAL_LIMITS.MAX_ROUNDS; round += 1) {
+      // eslint-disable-next-line no-await-in-loop -- each round starts from the re-run of the one before
+      const written = applyProposals(await healFurther(applied, verifyTests, deps));
+      if (written.length === 0) break;
+      mergeRound(applied, written);
+      this._logger.info('Healing goes another round', { round, tcKeys: written.map((heal: any) => heal.tcKey) });
+      // eslint-disable-next-line no-await-in-loop
+      verifyTests = await this._verifyRun(applied, env, configFile);
+    }
+    settleVerification(applied, verifyTests);
+    claimSharedEdits(applied);
+    const failed = applied.filter((heal: any) => heal.status === HEAL_STATUS.VERIFY_FAILED);
+    const kept = applied.filter((heal: any) => heal.status === HEAL_STATUS.VERIFIED).flatMap((heal: any) => heal.pageObjectEdits || []);
+    if (failed.length > 0) this._logger.warn('Heals put back after verification', { tcKeys: revertHeals(failed, undefined, kept) });
+  }
+
+  /**
+   * One re-run of the healed tests, on their own.
+   * @private
+   * @returns {Promise<any[]>} The parsed tests of the re-run; empty when it produced no report
+   */
+  async _verifyRun(applied: any, env: any, configFile: any) {
     const args = buildVerifyArgs(applied, {
       workers: FRAMEWORK_CONFIG.playwright.workers,
       timeout: FRAMEWORK_CONFIG.playwright.timeout,
@@ -456,11 +485,10 @@ class TestRunnerAgent {
     });
     // Its own report file and no progress stream, so the main run's reports and live grid stay as they are
     const verifyEnv = { ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: HEAL_VERIFY_REPORT, ARIA_PROGRESS_FILE: '' };
+    // A report left by the round before must not be read as the result of this one
+    fs.rmSync(HEAL_VERIFY_REPORT, { force: true });
     const run = await this._runPlaywright(args, verifyEnv, HEAL_VERIFY_REPORT);
-    const verifyTests = fs.existsSync(HEAL_VERIFY_REPORT) ? this._parsePlaywrightJSON(run).tests : [];
-    settleVerification(applied, verifyTests);
-    const failed = applied.filter((heal: any) => heal.status === HEAL_STATUS.VERIFY_FAILED);
-    if (failed.length > 0) this._logger.warn('Heals put back after verification', { tcKeys: revertHeals(failed) });
+    return fs.existsSync(HEAL_VERIFY_REPORT) ? this._parsePlaywrightJSON(run).tests : [];
   }
 
   /**
@@ -770,6 +798,8 @@ class TestRunnerAgent {
                 ? null
                 : this._extractError(attempts),
               attachments: this._extractAttachments(attempts),
+              // The page as the deciding attempt left it; what a locator heal is grounded in
+              errorContext: snapshotAttachment(attempts[attempts.length - 1]?.attachments),
               annotations: result.annotations || [],
               project: result.projectName || null,
               location: spec.file
@@ -1051,7 +1081,7 @@ class TestRunnerAgent {
       warnings.push(`❌ ${results.summary.failed} test(s) failed — Bug Reporter will file Jira issues`);
     }
     for (const healed of results.healedTests || []) {
-      warnings.push(`🩹 ${healed.tcKey} was healed (${healed.strategyUsed}) and passed on re-run. It still counts as failed: approving this run accepts the change to ${healed.specFile}`);
+      warnings.push(`🩹 ${healed.tcKey} was healed (${healed.strategyUsed}) and passed on re-run. It still counts as failed: approving this run accepts the change to ${(healed.changedFiles || []).join(', ') || healed.specFile}`);
     }
     for (const outcome of (results.healing?.outcomes || []).filter((o: any) => o.status !== HEAL_STATUS.VERIFIED)) {
       warnings.push(`🩹 ${outcome.tcKey || outcome.title} not healed (${outcome.status}): ${outcome.reason || 'no reason recorded'}`);

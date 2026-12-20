@@ -9,8 +9,12 @@
 import { ERROR_TO_STRATEGY, HEAL_STRATEGY, HealStrategy } from './constants';
 import { HealCandidate } from './types';
 
-/** A Playwright locator call as an error message prints it, with one level of nested parentheses. */
-const LOCATOR_CALL = /(?:getByTestId|getByRole|getByLabel|getByText|getByPlaceholder|getByTitle|getByAltText|locator)\((?:[^()]|\([^()]*\))*\)/;
+/**
+ * A Playwright locator as an error message prints it: one call, or a chain of them (a locator inside a container),
+ * each with one level of nested parentheses.
+ */
+const LOCATOR_STEP = '(?:getByTestId|getByRole|getByLabel|getByText|getByPlaceholder|getByTitle|getByAltText|locator)\\((?:[^()]|\\([^()]*\\))*\\)';
+const LOCATOR_CALL = new RegExp(`${LOCATOR_STEP}(?:\\.${LOCATOR_STEP})*`);
 const UNGUARDED_DATA = /(\btcData\[[^\]]+\])\.value\b/g;
 
 /**

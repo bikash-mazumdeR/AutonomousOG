@@ -35,11 +35,12 @@ function titleOf(node: any): string | null {
 }
 
 /** Offset of a line/column position. Positions are used because the parser's own offsets drift from the source. */
-function offsetOf(lineStarts: number[], position: { line: number; column: number }): number {
+export function offsetOf(lineStarts: number[], position: { line: number; column: number }): number {
   return lineStarts[position.line - 1] + position.column;
 }
 
-function lineStartsOf(source: string): number[] {
+/** Offset of the first character of each line. */
+export function lineStartsOf(source: string): number[] {
   const starts = [0];
   for (let i = 0; i < source.length; i += 1) if (source[i] === '\n') starts.push(i + 1);
   return starts;

@@ -16,6 +16,32 @@ export interface FinalFailure {
   /** Browser project the test failed in. */
   project?: string | null;
   error: { message: string; stack?: string };
+  /** File holding the page as it stood when the test failed (Playwright's error-context attachment), when there is one. */
+  snapshotFile?: string | null;
+}
+
+/** A named container a locator looks inside: `getByRole('dialog', { name: 'Assign lead', exact: true })`. */
+export interface LocatorScope {
+  role: string;
+  name: string;
+}
+
+/**
+ * A locator the healer can check against a page snapshot: by role and accessible name, or by text — on the whole page,
+ * or inside one named container when the page holds several elements that read alike.
+ */
+export type ParsedLocator =
+  | { kind: 'role'; role: string; name?: string; exact: boolean; within?: LocatorScope }
+  | { kind: 'text'; text: string; exact: boolean; within?: LocatorScope };
+
+/** One changed locator of a page object: the expression a getter returns, before and after. */
+export interface PageObjectEdit {
+  /** Absolute path of the page-object file. */
+  file: string;
+  /** Name of the getter. */
+  member: string;
+  before: string;
+  after: string;
 }
 
 /** One message of a model conversation. */
@@ -62,8 +88,10 @@ export interface HealProposal {
   /** Failure message of the test before the heal. */
   errorMessage: string;
   selectorFixed?: { broken: string; healed: string };
-  /** The test body before and after the heal. */
+  /** The test body before and after the heal, when the heal changes the body. */
   diff?: { before: string; after: string };
+  /** Page-object locators the heal changes. Tests that failed on the same locator share one edit. */
+  pageObjectEdits?: PageObjectEdit[];
 }
 
 /** What a strategy returns: the replacement body and how it was reached. */

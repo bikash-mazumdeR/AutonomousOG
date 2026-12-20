@@ -95,7 +95,7 @@ export class LogoutPage extends BasePage {
    * Matched by its role as the menu trigger rather than by that initial, which is account data.
    */
   get profileButton(): Locator {
-    return this.page.locator('button[data-slot="dropdown-menu-trigger"][aria-haspopup="menu"]');
+    return this.page.locator('button[data-slot="dropdown-menu-trigger"][aria-haspopup="menu"][title]');
   }
 
   // ── User menu ────────────────────────────────────────────────────────────
@@ -110,7 +110,7 @@ export class LogoutPage extends BasePage {
    * Scoped to the menu so this and the trigger stay distinct elements.
    */
   get userMenuInitial(): Locator {
-    return this.userMenu.locator('div[class*="rounded-full"]').first();
+    return this.userMenu.locator('span').first();
   }
 
   /**
@@ -128,7 +128,7 @@ export class LogoutPage extends BasePage {
 
   /** "Logout" entry of the open user menu. */
   get logoutMenuItem(): Locator {
-    return this.page.getByRole('menuitem', { name: 'Logout' });
+    return this.page.getByRole('menuitem', { name: 'Log out' });
   }
 
   // ── Logout confirmation ──────────────────────────────────────────────────
@@ -150,7 +150,7 @@ export class LogoutPage extends BasePage {
 
   /** Cancel control of the logout confirmation dialog. */
   get cancelLogoutButton(): Locator {
-    return this.logoutDialog.getByRole('button', { name: 'Cancel', exact: true });
+    return this.logoutDialog.getByRole('button', { name: 'Stay signed in', exact: true });
   }
 
   /** Confirm control of the logout confirmation dialog. */

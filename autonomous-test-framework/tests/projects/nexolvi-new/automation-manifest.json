@@ -1,0 +1,302 @@
+{
+  "version": 2,
+  "projectSlug": "nexolvi-new",
+  "scopes": {
+    "nexolvi-admin-panel-authentication-session-management": {
+      "sourceReviewId": "tc_review_1791529786735",
+      "files": [
+        "tests/projects/nexolvi-new/pages/NexolviAdminPanelPage.ts",
+        "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts"
+      ],
+      "testCases": [
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-001",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "504952c77016"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-002",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "fffc3ad45440"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-004",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "a3c3f15f0be2"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-014",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "d51004c8afe6"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-016",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "63e94c85899b"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-018",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "5f7d31f76ee6"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-022",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "0fff7b3907ce"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-025",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "4ca0a4474547"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-026",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-027",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "0f1e77ec0bfd"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-028",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "ed58189b0364"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-029",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-030",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-031",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-032",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-033",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-034",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-038",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "409319e5bb43"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-040",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "86ba6445ea03"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-044",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-047",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "d9d7cf5c3f04"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-056",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "a1e18ff06b56"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-069",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "7b2817959454"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-070",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-071",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-072",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "feae2a8124de"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-073",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "392ae3b302e8"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-074",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-075",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-076",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-077",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-080",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-081",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "d4f6baef9cf2"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-082",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "d28b64b16589"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-083",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-085",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "00a949c59c92"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-088",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "9e65f64cef14"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-089",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "90560e8acfd3"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-090",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "3bcca8210342"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-091",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "ba45d9f1e3d3"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-092",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "12bf63d5bc20"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-093",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "15671e353ed3"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-094",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "cd4ad8a7d3f0"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-095",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-097",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "a1fb51151aae"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-099",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "4e2e1150f899"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-100",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-101",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-102",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-103",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-104",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-105",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "33a44091f30a"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-106",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "8b287264cc21"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-107",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "e1aab723cdbd"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-108",
+          "status": "GENERATED",
+          "file": "tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts",
+          "fingerprint": "b03b7fa14eab"
+        },
+        {
+          "tcKey": "TC-NEXOLVIADMINPANEL-109",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "1394fb856239"
+        }
+      ],
+      "prompts": {
+        "UI": {
+          "skillVersion": "5.0.0",
+          "fingerprint": "7523ee9f93b8"
+        },
+        "DISCOVERY": {
+          "skillVersion": "2.0.0",
+          "fingerprint": "3473df708d3d"
+        }
+      }
+    }
+  }
+}

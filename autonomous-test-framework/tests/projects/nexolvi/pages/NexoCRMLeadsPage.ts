@@ -216,9 +216,9 @@ export class NexoCRMLeadsPage extends BasePage {
     return this.page.getByText("Verification System", { exact: true });
   }
 
-  /** combobox (state: start) */
+  /** vertical indicator in banner (state: start) */
   get combobox(): Locator {
-    return this.page.getByRole("combobox");
+    return this.page.getByRole("banner").locator('[aria-label="Vertical"], [title="Vertical"]');
   }
 
   /** button "B" (state: start) */
@@ -346,9 +346,9 @@ export class NexoCRMLeadsPage extends BasePage {
     return this.page.getByRole("button", { name: "Collapse", exact: true });
   }
 
-  /** heading "Dashboard" (state: start) */
+  /** heading "Events" (post-login landing state) */
   get dashboardHeading(): Locator {
-    return this.page.getByRole("heading", { name: "Dashboard", exact: true });
+    return this.page.getByRole("heading", { name: "Events", exact: true });
   }
 
   /** span — static text (state: start) */
@@ -438,7 +438,7 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** button "Reports" (state: nexocallLeads) */
   get reportsButton(): Locator {
-    return this.page.getByRole("button", { name: "Reports", exact: true });
+    return this.page.getByRole("complementary").getByRole("button", { name: "Reports", exact: true });
   }
 
   /** button "Tasks" (state: nexocallLeads) */
@@ -503,12 +503,17 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** button "Offline" (state: nexocallLeads) */
   get offlineButton(): Locator {
-    return this.page.getByRole("button", { name: "Offline", exact: true });
+    return this.page.getByText("Offline", { exact: true });
   }
 
-  /** button "Assign" (state: nexocallLeads) */
+  /** button "Transfer" (state: nexocallLeads) */
   get assignButton(): Locator {
-    return this.page.getByRole("button", { name: "Assign", exact: true });
+    return this.page.getByRole("button", { name: "Transfer", exact: true });
+  }
+
+  /** button "Transfer <N>" in bulk action bar (state: nexocallLeads) */
+  get transferSelectedButton(): Locator {
+    return this.page.getByRole("group", { name: "Bulk actions", exact: true }).getByRole("button", { name: /^Transfer \d+$/ });
   }
 
   /** button "Import" (state: nexocallLeads) */
@@ -518,17 +523,17 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** button "Add a lead" (state: nexocallLeads) */
   get addALeadButton(): Locator {
-    return this.page.getByRole("button", { name: "Add a lead", exact: true });
+    return this.page.getByRole("button", { name: "Add lead", exact: true });
   }
 
   /** button "Export the leads matching the current filters to CSV" (state: nexocallLeads) */
   get exportTheLeadsMatchingTheButton(): Locator {
-    return this.page.getByRole("button", { name: "Export the leads matching the current filters to CSV", exact: true });
+    return this.page.getByRole("button", { name: "Export leads to CSV", exact: true });
   }
 
   /** button "View past CSV import jobs" (state: nexocallLeads) */
   get viewPastCsvImportJobsButton(): Locator {
-    return this.page.getByRole("button", { name: "View past CSV import jobs", exact: true });
+    return this.page.getByRole("button", { name: "Import history", exact: true });
   }
 
   /** button "Remove filter My Leads" (state: nexocallLeads) */
@@ -538,7 +543,7 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** textbox "Search leads" (state: nexocallLeads) */
   get searchLeadsInput(): Locator {
-    return this.page.getByRole("textbox", { name: "Search leads", exact: true });
+    return this.page.getByRole("searchbox", { name: "Search leads", exact: true });
   }
 
   /** button "Clear all" (state: nexocallLeads) */
@@ -553,7 +558,7 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** button "Sort: Recently Updated" (state: nexocallLeads) */
   get sortRecentlyUpdatedButton(): Locator {
-    return this.page.getByText("Sort: Recently Updated", { exact: true });
+    return this.page.getByRole("group", { name: "Lead filters", exact: true }).getByRole("button", { name: "Sort: Recently updated", exact: true });
   }
 
   /** button "Scroll stages left" (state: nexocallLeads) */
@@ -628,12 +633,12 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** button "List view" (state: nexocallLeads) */
   get listViewButton(): Locator {
-    return this.page.getByRole("button", { name: "List view", exact: true });
+    return this.page.getByRole("radio", { name: "List view", exact: true });
   }
 
   /** button "Card view" (state: nexocallLeads) */
   get cardViewButton(): Locator {
-    return this.page.getByRole("button", { name: "Card view", exact: true });
+    return this.page.getByRole("radio", { name: "Card view", exact: true });
   }
 
   /** button "WhatsApp Chandresh Gupta" (state: nexocallLeads) */
@@ -803,7 +808,7 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** button "Qualified 0" (state: nexocallLeads) */
   get qualified0Button(): Locator {
-    return this.page.getByRole("button", { name: "Qualified 0", exact: true });
+    return this.page.getByRole("tab", { name: "Qualified 0", exact: true });
   }
 
   /** button "Site Visited 0" (state: nexocallLeads) */
@@ -833,7 +838,7 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** heading "No leads found" (state: nexocallLeads) */
   get noLeadsFoundHeading(): Locator {
-    return this.page.getByRole("heading", { name: "No leads found", exact: true });
+    return this.page.getByText("No leads found", { exact: true });
   }
 
   /** button "Call Chandresh Gupta" (state: nexocallLeads) */
@@ -1128,12 +1133,12 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** button "All 1" (state: nexocallLeads) */
   get all1Button(): Locator {
-    return this.page.getByRole("button", { name: "All 1", exact: true });
+    return this.page.getByRole("tab", { name: "All 1", exact: true });
   }
 
   /** button "New 1" (state: nexocallLeads) */
   get new1Button(): Locator {
-    return this.page.getByRole("button", { name: "New 1", exact: true });
+    return this.page.getByRole("tab", { name: "New 1", exact: true });
   }
 
   /** columnheader "Name" (state: nexocallLeads) */
@@ -1203,7 +1208,7 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** span — static text (state: nexocallLeads) */
   get showing11Of1Text(): Locator {
-    return this.page.getByText("Showing 1–1 of 1 leads", { exact: true });
+    return this.page.getByText("Showing 1–1 of 1", { exact: true });
   }
 
   /** button "Call" (state: nexocallLeads) */
@@ -1278,7 +1283,7 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** button "Clear" (state: nexocallLeads) */
   get clearButton(): Locator {
-    return this.page.getByRole("button", { name: "Clear", exact: true });
+    return this.page.getByRole("button", { name: "Clear selection", exact: true });
   }
 
   /** checkbox "Select ARIA QA Lead One" (state: nexocallLeads) */
@@ -1383,12 +1388,12 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** heading "Filters" (state: nexocallLeadsFiltersDialog) */
   get filtersHeading(): Locator {
-    return this.page.getByRole("heading", { name: "Filters", exact: true });
+    return this.page.getByRole("heading", { name: "Filters 1 applied", exact: true });
   }
 
   /** button "Close filters" (state: nexocallLeadsFiltersDialog) */
   get closeFiltersButton(): Locator {
-    return this.page.getByRole("button", { name: "Close filters", exact: true });
+    return this.page.getByRole("button", { name: "Close", exact: true });
   }
 
   /** checkbox "dlf new project" (state: nexocallLeadsFiltersDialog) */
@@ -1478,7 +1483,7 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** button "My Leads" (state: nexocallLeadsFiltersDialog) */
   get myLeadsButton(): Locator {
-    return this.page.getByRole("button", { name: "My Leads", exact: true });
+    return this.page.getByRole("button", { name: "My leads", exact: true });
   }
 
   /** button "All agents" (state: nexocallLeadsFiltersDialog) */
@@ -1993,12 +1998,12 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** textbox "Full name *" (state: nexocallLeadsAddLeadDialog) */
   get fullNameInput(): Locator {
-    return this.page.getByRole("textbox", { name: "Full name *", exact: true });
+    return this.page.getByRole("textbox", { name: "Full name", exact: true });
   }
 
   /** textbox "Phone *" (state: nexocallLeadsAddLeadDialog) */
   get phoneInput(): Locator {
-    return this.page.getByRole("textbox", { name: "Phone *", exact: true });
+    return this.page.getByRole("textbox", { name: "Phone", exact: true });
   }
 
   /** textbox "Email" (state: nexocallLeadsAddLeadDialog) */
@@ -2531,9 +2536,14 @@ export class NexoCRMLeadsPage extends BasePage {
     return this.page.getByRole("button", { name: "Next", exact: true });
   }
 
-  /** combobox (state: nexocallLeadsImports) */
+  /** combobox "Import type" (state: nexocallLeadsImports) */
   get statusSelect(): Locator {
-    return this.page.locator("label:text-is(\"Status\") + button");
+    return this.page.getByRole("combobox", { name: "Import type", exact: true });
+  }
+
+  /** link "View", the first import job row (state: nexocallLeadsImports) */
+  get importViewLink(): Locator {
+    return this.page.getByRole("link", { name: "View", exact: true }).first();
   }
 
   /** columnheader "File" (state: nexocallLeadsImports) */
@@ -2597,8 +2607,9 @@ export class NexoCRMLeadsPage extends BasePage {
   }
 
   /** textbox "Search agents" (state: nexocallLeadsDialog) */
+  /** combobox "Transfer to" inside Transfer 1 lead dialog (state: nexocallLeadsDialog) */
   get searchAgentsInput(): Locator {
-    return this.page.getByRole("textbox", { name: "Search agents", exact: true });
+    return this.page.getByRole("dialog", { name: "Transfer 1 lead", exact: true }).getByRole("combobox", { name: "Transfer to", exact: true });
   }
 
   /** button "A Abhishek" (state: nexocallLeadsDialog) */
@@ -2632,8 +2643,9 @@ export class NexoCRMLeadsPage extends BasePage {
   }
 
   /** b — static text (state: nexocallLeadsDialog) */
+  /** heading "Transfer 1 lead" (state: nexocallLeadsDialog) */
   get assign1LeadText(): Locator {
-    return this.page.getByText("Assign 1 lead", { exact: true });
+    return this.page.getByRole("heading", { name: "Transfer 1 lead", exact: true });
   }
 
   /** button "Recently Updated" (state: nexocallLeadsDialog) */
@@ -2643,27 +2655,27 @@ export class NexoCRMLeadsPage extends BasePage {
 
   /** button "Name A-Z" (state: nexocallLeadsDialog) */
   get nameAZButton(): Locator {
-    return this.page.getByRole("button", { name: "Name A-Z", exact: true });
+    return this.page.getByRole("menuitemradio", { name: "Name A-Z", exact: true });
   }
 
   /** button "Name Z-A" (state: nexocallLeadsDialog) */
   get nameZAButton(): Locator {
-    return this.page.getByRole("button", { name: "Name Z-A", exact: true });
+    return this.page.getByRole("menuitemradio", { name: "Name Z-A", exact: true });
   }
 
   /** button "Newest First" (state: nexocallLeadsDialog) */
   get newestFirstButton(): Locator {
-    return this.page.getByRole("button", { name: "Newest First", exact: true });
+    return this.page.getByRole("menuitemradio", { name: "Newest first", exact: true });
   }
 
   /** button "Oldest First" (state: nexocallLeadsDialog) */
   get oldestFirstButton(): Locator {
-    return this.page.getByRole("button", { name: "Oldest First", exact: true });
+    return this.page.getByRole("menuitemradio", { name: "Oldest first", exact: true });
   }
 
   /** button "Back to Leads" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7Dialog) */
   get backToLeadsButton(): Locator {
-    return this.page.getByRole("button", { name: "Back to Leads", exact: true });
+    return this.page.getByRole("button", { name: "Back to leads", exact: true });
   }
 
   /** button "Edit" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7Dialog) */
@@ -2736,9 +2748,9 @@ export class NexoCRMLeadsPage extends BasePage {
     return this.page.getByRole("tabpanel");
   }
 
-  /** button "Reassign" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7Dialog) */
+  /** button "Transfer" inside Lead detail dialog (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7Dialog) */
   get reassignButton(): Locator {
-    return this.page.getByRole("button", { name: "Reassign", exact: true });
+    return this.page.getByRole("dialog", { name: "Lead detail", exact: true }).getByRole("button", { name: "Transfer", exact: true });
   }
 
   /** span — static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7Dialog) */
@@ -2761,14 +2773,14 @@ export class NexoCRMLeadsPage extends BasePage {
     return this.page.getByText("Assigned to Bikash", { exact: true });
   }
 
-  /** button "Add new note" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7Dialog) */
+  /** button "Add note" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7Dialog) */
   get addNewNoteButton(): Locator {
-    return this.page.getByRole("button", { name: "Add new note", exact: true });
+    return this.page.getByRole("button", { name: "Add note", exact: true });
   }
 
   /** heading "No notes yet" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7Dialog) */
   get noNotesYetHeading(): Locator {
-    return this.page.getByRole("heading", { name: "No notes yet", exact: true });
+    return this.page.getByText("No notes yet", { exact: true });
   }
 
   /** menu "More actions" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7Menu) */
@@ -2796,9 +2808,9 @@ export class NexoCRMLeadsPage extends BasePage {
     return this.page.getByRole("menuitem", { name: "Delete lead", exact: true });
   }
 
-  /** heading "Assign Lead" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7AssignLeadDialog) */
+  /** heading "Transfer ARIA QA Lead One" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7AssignLeadDialog) */
   get assignLeadHeading(): Locator {
-    return this.page.getByRole("heading", { name: "Assign Lead", exact: true });
+    return this.page.getByRole("dialog", { name: "Transfer ARIA QA Lead One", exact: true }).getByRole("heading", { name: "Transfer ARIA QA Lead One", exact: true });
   }
 
   /** button "Abhishek" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7AssignLeadDialog) */
@@ -2806,9 +2818,9 @@ export class NexoCRMLeadsPage extends BasePage {
     return this.page.getByRole("button", { name: "Abhishek", exact: true });
   }
 
-  /** button "Bikash" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7AssignLeadDialog) */
+  /** button "Bikash Profile" inside Transfer dialog */
   get bikashButton(): Locator {
-    return this.page.getByRole("button", { name: "Bikash", exact: true });
+    return this.page.getByRole("dialog", { name: "Transfer ARIA QA Lead One", exact: true }).getByText("Bikash Profile", { exact: true });
   }
 
   /** button "Bikash Profile" (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7AssignLeadDialog) */
@@ -2831,8 +2843,13 @@ export class NexoCRMLeadsPage extends BasePage {
     return this.page.getByRole("button", { name: "Teji", exact: true });
   }
 
+  /** button "Transfer" inside Transfer ARIA QA Lead One dialog */
+  get confirmTransferLeadButton(): Locator {
+    return this.page.getByRole("dialog", { name: "Transfer ARIA QA Lead One", exact: true }).getByRole("button", { name: "Transfer", exact: true });
+  }
+
   /** p — static text (state: nexocallLeads79492b77C25f43d9Ac1e80da8e1d6cd7AssignLeadDialog) */
   get selectATeamMemberToText(): Locator {
-    return this.page.getByText("Select a team member to assign this lead.", { exact: true });
+    return this.page.getByText(/The new owner takes over the lead and its follow-ups\./);
   }
 }

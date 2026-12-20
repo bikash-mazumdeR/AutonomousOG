@@ -9,9 +9,12 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { HEAL_STATUS } from '../../core/auto-healer/constants';
+import { hasChange } from '../../core/auto-healer/applyHeals';
+import { HEAL_LIMITS, HEAL_SCOPE, HEAL_STATUS } from '../../core/auto-healer/constants';
 import { HealingSession } from '../../core/auto-healer/HealingSession';
-import { FinalFailure, HealDeps, HealProposal } from '../../core/auto-healer/types';
+import {
+  FinalFailure, HealDeps, HealProposal, PageObjectEdit,
+} from '../../core/auto-healer/types';
 import { createNdjsonTailer } from '../../core/reporters/progressTail';
 
 /** Environment variable that switches in-stage healing off ("false"). */
@@ -40,6 +43,8 @@ export interface VerifyConfig {
 /** A live healing session and the tail that feeds it. */
 export interface LiveHealing {
   session: HealingSession;
+  /** What the session works with; the later rounds of the same run use it again. */
+  deps: HealDeps;
   /** Stops reading the progress stream; analysis already started keeps running. */
   stop(): void;
 }
@@ -67,6 +72,7 @@ export function toFinalFailure(event: any): FinalFailure | null {
     specFile: path.resolve(String(event.filePath)),
     project: event.project || null,
     error: { message: String(event.error?.message || 'Unknown error'), stack: event.error?.stack },
+    snapshotFile: event.snapshot || null,
   };
 }
 
@@ -84,6 +90,7 @@ export function failuresFromResults(failedTests: any[], specsDir: string): Final
     specFile: path.resolve(specsDir, String(test.location.file)),
     project: test.project || null,
     error: { message: String(test.error?.message || 'Unknown error'), stack: test.error?.stack },
+    snapshotFile: test.errorContext || null,
   }));
 }
 
@@ -103,7 +110,7 @@ export function startLiveHealing(progressFile: string, deps: HealDeps): LiveHeal
     if (failure) session.offer(failure);
   }, { onError: (message, detail) => deps.logger?.warn?.(message, detail) });
   tailer.start();
-  return { session, stop: () => tailer.stop() };
+  return { session, deps, stop: () => tailer.stop() };
 }
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -172,6 +179,45 @@ export function settleVerification(applied: HealProposal[], verifyTests: any[]):
   }
 }
 
+/**
+ * The next round of a run's healing. A test whose stale locator was healed can stop at the next stale one; each test
+ * that still fails its re-run is looked at again, with the page as that re-run left it, for a page-object locator to
+ * heal. Nothing else is tried here: the test body was looked at in the first round.
+ * @param {HealProposal[]} applied - Heals written so far
+ * @param {any[]} verifyTests - Parsed tests of the re-run
+ * @param {HealDeps} deps
+ * @returns {Promise<HealProposal[]>} Proposals not yet written, one per test that has a further locator to heal
+ */
+export async function healFurther(applied: HealProposal[], verifyTests: any[], deps: HealDeps): Promise<HealProposal[]> {
+  const session = new HealingSession(deps, HEAL_LIMITS, HEAL_SCOPE.PAGE_OBJECTS);
+  let offered = 0;
+  for (const heal of applied) {
+    const failing = (verifyTests || []).find((test) => sameTest(test, heal) && test.status !== PASSED && test.error?.message);
+    if (!failing) continue;
+    offered += 1;
+    session.offer({
+      tcKey: heal.tcKey, title: heal.title, specFile: heal.specFile, project: failing.project || null, error: { message: String(failing.error.message) }, snapshotFile: failing.errorContext || null,
+    });
+  }
+  if (offered === 0) return [];
+  return (await session.settle(HEAL_LIMITS.SETTLE_BUDGET_MS)).filter((proposal) => proposal.status === HEAL_STATUS.PROPOSED);
+}
+
+/**
+ * Folds the heals a later round wrote into the heal of the same test, so each test has one record of everything that
+ * was changed for it.
+ * @param {HealProposal[]} applied - Heals of the earlier rounds; updated in place
+ * @param {HealProposal[]} written - Heals the later round wrote
+ */
+export function mergeRound(applied: HealProposal[], written: HealProposal[]): void {
+  for (const later of written) {
+    const first = applied.find((heal) => heal.tcKey === later.tcKey && heal.specFile === later.specFile);
+    if (!first) continue;
+    first.pageObjectEdits = [...(first.pageObjectEdits || []), ...(later.pageObjectEdits || [])];
+    first.description = [first.description, later.description].filter(Boolean).join(' · ');
+  }
+}
+
 const passRate = (passed: number, total: number) => (total > 0 ? Math.round((passed / total) * 100) : 0);
 
 const RUN_PASSED = 'PASSED';
@@ -188,16 +234,24 @@ function verdictFor(results: any, failed: number): Record<string, unknown> {
     : { runStatus: RUN_PASSED, runStatusReasons: [] };
 }
 
+/** A path as the results store it: relative to the framework, with forward slashes. */
+const stored = (file: string, frameworkRoot: string) => path.relative(frameworkRoot, file).replace(/\\/g, '/');
+
 function healedTestEntry(heal: HealProposal, frameworkRoot: string): Record<string, unknown> {
+  const specFile = stored(heal.specFile, frameworkRoot);
+  const pageObjectEdits = (heal.pageObjectEdits || []).map((edit) => ({ ...edit, file: stored(edit.file, frameworkRoot) }));
   return {
     tcKey: heal.tcKey,
     title: heal.title,
     projects: heal.projects,
-    specFile: path.relative(frameworkRoot, heal.specFile).replace(/\\/g, '/'),
+    specFile,
+    // Every file the heal changed: what approving the run accepts
+    changedFiles: [...new Set([...(heal.diff ? [specFile] : []), ...pageObjectEdits.map((edit) => edit.file)])],
     originalError: heal.errorMessage,
     strategyUsed: heal.strategyUsed,
     description: heal.description,
     diff: heal.diff,
+    pageObjectEdits,
   };
 }
 
@@ -238,18 +292,21 @@ export function withHealing(results: any, proposals: HealProposal[], frameworkRo
 
 /**
  * The heals a stored run kept, in the form the engine reverts them. Read from the results, so it works when the
- * process that made the heals is gone. A spec path outside the framework is never touched.
+ * process that made the heals is gone. A spec or page-object path outside the framework is never touched.
  * @param {any} results - Execution results
  * @param {string} frameworkRoot
  * @returns {HealProposal[]}
  */
 export function healsRecordedIn(results: any, frameworkRoot: string): HealProposal[] {
+  const inside = (file: string) => file.startsWith(frameworkRoot + path.sep);
+  const editsOf = (healed: any): PageObjectEdit[] => (healed.pageObjectEdits || [])
+    .map((edit: any) => ({ ...edit, file: path.resolve(frameworkRoot, String(edit.file || '')) }))
+    .filter((edit: PageObjectEdit) => inside(edit.file));
   return (results?.healedTests || [])
-    .map((healed: any) => ({ healed, specFile: path.resolve(frameworkRoot, String(healed.specFile || '')) }))
-    .filter(({ healed, specFile }: any) => healed.diff && specFile.startsWith(frameworkRoot + path.sep))
-    .map(({ healed, specFile }: any) => ({
-      tcKey: healed.tcKey, title: healed.title, specFile, projects: healed.projects || [], status: HEAL_STATUS.VERIFIED, errorMessage: String(healed.originalError || ''), diff: healed.diff,
-    }));
+    .map((healed: any): HealProposal => ({
+      tcKey: healed.tcKey, title: healed.title, specFile: path.resolve(frameworkRoot, String(healed.specFile || '')), projects: healed.projects || [], status: HEAL_STATUS.VERIFIED, errorMessage: String(healed.originalError || ''), diff: healed.diff, pageObjectEdits: editsOf(healed),
+    }))
+    .filter((heal: HealProposal) => inside(heal.specFile) && hasChange(heal));
 }
 
 /**
@@ -350,10 +407,11 @@ export function toHealingPatches(proposals: HealProposal[]): any {
       tcKey: heal.tcKey,
       strategyUsed: heal.strategyUsed,
       description: heal.description,
-      actionTaken: `Patched ${path.basename(heal.specFile)}`,
+      actionTaken: `Patched ${[...new Set([...(heal.diff ? [heal.specFile] : []), ...(heal.pageObjectEdits || []).map((edit) => edit.file)])].map((file) => path.basename(file)).join(', ')}`,
       context: heal.specFile,
       selectorFixed: heal.selectorFixed,
       diff: heal.diff,
+      pageObjectEdits: heal.pageObjectEdits,
       errorMessage: heal.errorMessage,
     })),
     unhealedTests: proposals.filter((heal) => heal.status !== HEAL_STATUS.VERIFIED).map((heal) => ({ tcKey: heal.tcKey, status: heal.status, reason: heal.reason })),

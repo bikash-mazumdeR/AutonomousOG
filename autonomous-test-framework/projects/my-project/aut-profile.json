@@ -1,0 +1,27 @@
+{
+  "projectId": "my-project",
+  "displayName": "my-project",
+  "baseUrlEnv": "AUT_BASE_URL",
+  "browsers": [
+    "chromium"
+  ],
+  "discovery": {
+    "entryPaths": [
+      "/"
+    ],
+    "maxDepth": 6,
+    "executeTestSteps": true,
+    "survey": {
+      "enabled": true
+    }
+  },
+  "auth": {
+    "strategy": "none"
+  },
+  "secretsEnvVars": [],
+  "couplingGuardTokens": [
+    "my-project",
+    "www.saucedemo.com"
+  ],
+  "_generatedBy": "preflight 2026-12-19 — review before relying on it"
+}

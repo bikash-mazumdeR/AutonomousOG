@@ -34,6 +34,16 @@ export function historicalFixes(matches: HealingMatch[]): string {
 }
 
 /**
+ * The page-object files a spec imports.
+ * @param {string} specFile - Absolute path of the spec
+ * @param {string} specSource
+ * @returns {string[]} Absolute paths, in import order
+ */
+export function pageObjectFiles(specFile: string, specSource: string): string[] {
+  return [...specSource.matchAll(PAGE_OBJECT_IMPORT)].map((match) => `${path.resolve(path.dirname(specFile), match[1])}.ts`);
+}
+
+/**
  * Source of the page objects a spec imports, as read-only context: the locators a test body may use live there.
  * @param {string} specFile - Absolute path of the spec
  * @param {string} specSource
@@ -42,8 +52,7 @@ export function historicalFixes(matches: HealingMatch[]): string {
  */
 export function pageObjectContext(specFile: string, specSource: string, readFile: (file: string) => string): string {
   const sections: string[] = [];
-  for (const match of specSource.matchAll(PAGE_OBJECT_IMPORT)) {
-    const file = `${path.resolve(path.dirname(specFile), match[1])}.ts`;
+  for (const file of pageObjectFiles(specFile, specSource)) {
     try {
       sections.push(`// ${path.basename(file)}\n${readFile(file)}`);
     } catch {

@@ -18,6 +18,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { snapshotAttachment } from '../auto-healer/pageSnapshot';
 import type {
   FullConfig, FullResult, Reporter, Suite, TestCase, TestResult,
 } from '@playwright/test/reporter';
@@ -120,7 +121,8 @@ export default class AriaProgressReporter implements Reporter {
   /**
    * Emits the outcome of one attempt. The UI keys on `testId` and takes the latest attempt,
    * so retries naturally overwrite earlier rows. The attempt that settles a test as failed is marked `final` and
-   * carries the spec's path and the error, which is what in-run healing starts from.
+   * carries the spec's path, the error and the path of the page snapshot Playwright attached, which is what in-run
+   * healing starts from.
    * @param {TestCase} test
    * @param {TestResult} result
    */
@@ -137,7 +139,9 @@ export default class AriaProgressReporter implements Reporter {
       duration: result.duration,
       retry: result.retry,
       project: test.parent?.project()?.name,
-      ...(final ? { final: true, filePath: test.location?.file, line: test.location?.line, error: streamedError(result) } : {}),
+      ...(final ? {
+        final: true, filePath: test.location?.file, line: test.location?.line, error: streamedError(result), snapshot: snapshotAttachment(result.attachments),
+      } : {}),
     });
   }
 

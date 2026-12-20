@@ -1,0 +1,2297 @@
+{
+  "version": 3,
+  "featureId": "F-01",
+  "states": [
+    {
+      "name": "login",
+      "urlPath": "/login",
+      "entryPath": "/login",
+      "authPhase": "signedOut",
+      "elements": [
+        {
+          "name": "nexolviImage",
+          "strategy": "role",
+          "args": [
+            "img",
+            "Nexolvi"
+          ],
+          "tag": "img",
+          "role": "img",
+          "accessibleName": "Nexolvi",
+          "observed": {
+            "attributes": {
+              "alt": "Nexolvi"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "onePlatformEveryBusinessConnectionHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "One platform. Every business connection."
+          ],
+          "tag": "h1",
+          "role": "heading",
+          "accessibleName": "One platform. Every business connection.",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "welcomeToNexolviHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "Welcome to Nexolvi"
+          ],
+          "tag": "h2",
+          "role": "heading",
+          "accessibleName": "Welcome to Nexolvi",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "workEmailInput",
+          "strategy": "role",
+          "args": [
+            "textbox",
+            "Work email"
+          ],
+          "tag": "input",
+          "role": "textbox",
+          "accessibleName": "Work email",
+          "inputType": "text",
+          "observed": {
+            "attributes": {
+              "type": "text",
+              "autocomplete": "username",
+              "inputmode": "email",
+              "placeholder": "you@company.com"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "passwordInput",
+          "strategy": "placeholder",
+          "args": [
+            "Enter your password"
+          ],
+          "tag": "input",
+          "accessibleName": "PASSWORD",
+          "inputType": "password",
+          "observed": {
+            "attributes": {
+              "type": "password",
+              "autocomplete": "current-password",
+              "placeholder": "Enter your password"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "showPasswordButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Show password"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Show password",
+          "observed": {
+            "attributes": {
+              "type": "button",
+              "tabindex": "-1",
+              "aria-label": "Show password"
+            }
+          },
+          "lastSeen": "run_1791527550157",
+          "via": "direct"
+        },
+        {
+          "name": "rememberMeFor30DaysCheckbox",
+          "strategy": "role",
+          "args": [
+            "checkbox",
+            "Remember me for 30 days"
+          ],
+          "tag": "input",
+          "role": "checkbox",
+          "accessibleName": "Remember me for 30 days",
+          "inputType": "checkbox",
+          "observed": {
+            "attributes": {
+              "type": "checkbox",
+              "checked": ""
+            }
+          },
+          "lastSeen": "run_1791527550157",
+          "via": "keyboard"
+        },
+        {
+          "name": "signInButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Sign in"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Sign in",
+          "observed": {
+            "attributes": {
+              "type": "submit",
+              "disabled": ""
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "forMacosLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "For macOS"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "For macOS",
+          "observed": {
+            "attributes": {
+              "href": "http://cdn.nexolvi.ai/dmg/Nexolvi%20Admin%20Panel-1.0.0-universal.dmg"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "forWindowsLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "For Windows"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "For Windows",
+          "observed": {
+            "attributes": {
+              "href": "http://cdn.nexolvi.ai/dmg/Nexolvi%20Admin%20Panel-1.0.0-universal.exe"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "contactYourAdministratorLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "Contact your administrator"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "Contact your administrator",
+          "observed": {
+            "attributes": {
+              "href": "mailto:info@nexolvi.ai"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "growAndRetainRevenueText",
+          "strategy": "text",
+          "args": [
+            "Grow and retain revenue"
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "nexocrmAndEngageFlowRunText",
+          "strategy": "text",
+          "args": [
+            "NexoCRM and Engage Flow run pipeline and campaigns off one customer record."
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "publishAndServeEveryCustomerText",
+          "strategy": "text",
+          "args": [
+            "Publish and serve every customer"
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "cmsChatbotsAndNexoDeskText",
+          "strategy": "text",
+          "args": [
+            "CMS, Chatbots and Nexo Desk share the same content, context and conversation."
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "measureAndGovernItAllText",
+          "strategy": "text",
+          "args": [
+            "Measure and govern it all"
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "performancePlusAndPlatformAdminText",
+          "strategy": "text",
+          "args": [
+            "Performance Plus and Platform Admin give one view of results, access and audit."
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "signInToAccessYourText",
+          "strategy": "text",
+          "args": [
+            "Sign in to access your Nexolvi workspace."
+          ],
+          "tag": "p",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "rememberMeFor30DaysText",
+          "strategy": "text",
+          "args": [
+            "Remember me for 30 days"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "oneLoginYourEntireNexolviText",
+          "strategy": "text",
+          "args": [
+            "One login. Your entire Nexolvi workspace."
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "donTHaveAccessText",
+          "strategy": "textContains",
+          "args": [
+            "Don't have access?"
+          ],
+          "tag": "span",
+          "description": "static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "passwordVisibilityToggle",
+          "strategy": "css",
+          "args": [
+            "button[aria-label=\"Show password\"], button[aria-label=\"Hide password\"]"
+          ],
+          "tag": "button",
+          "description": "eye icon that toggles password visibility; its accessible name states the next action, so this matches it in both the masked and revealed states",
+          "observed": {
+            "attributes": {
+              "type": "button",
+              "tabindex": "-1",
+              "aria-label": "Show password"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "passwordInput2",
+          "strategy": "role",
+          "args": [
+            "textbox",
+            "Password"
+          ],
+          "tag": "input",
+          "role": "textbox",
+          "accessibleName": "Password",
+          "inputType": "text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "hidePasswordButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Hide password"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Hide password",
+          "lastSeen": "run_1791527550157"
+        }
+      ],
+      "lastSeen": "run_1791527550157"
+    },
+    {
+      "name": "start",
+      "urlPath": "/",
+      "authPhase": "signedIn",
+      "elements": [
+        {
+          "name": "nexolviLogoImage",
+          "strategy": "role",
+          "args": [
+            "img",
+            "Nexolvi Logo"
+          ],
+          "tag": "img",
+          "role": "img",
+          "accessibleName": "Nexolvi Logo",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "engageFlowButton",
+          "strategy": "text",
+          "args": [
+            "Engage Flow"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Engage Flow",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "gptButton",
+          "strategy": "text",
+          "args": [
+            "GPT"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "GPT",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "nexogptButton",
+          "strategy": "text",
+          "args": [
+            "NexoGPT"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "NexoGPT",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "landingPagesButton",
+          "strategy": "text",
+          "args": [
+            "Landing Pages"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Landing Pages",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "affiliatesButton",
+          "strategy": "text",
+          "args": [
+            "Affiliates"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Affiliates",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "nexocrmButton",
+          "strategy": "text",
+          "args": [
+            "NexoCRM"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "NexoCRM",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "chatbotsButton",
+          "strategy": "text",
+          "args": [
+            "Chatbots"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Chatbots",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "workOsButton",
+          "strategy": "text",
+          "args": [
+            "Work OS"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Work OS",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "verificationSystemButton",
+          "strategy": "text",
+          "args": [
+            "Verification System"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Verification System",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "combobox",
+          "strategy": "role",
+          "args": [
+            "combobox"
+          ],
+          "tag": "button",
+          "role": "combobox",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "bButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "B"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "B",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "dashboardButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Dashboard"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Dashboard",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "blogsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Blogs"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Blogs",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "authorsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Authors"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Authors",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "pagesButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Pages"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Pages",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "mediaButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Media"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Media",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "menusButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Menus"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Menus",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "contactRequestsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Contact Requests"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Contact Requests",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "testimonialsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Testimonials"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Testimonials",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "releasesButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Releases"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Releases",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "mediaCoverageButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Media Coverage"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Media Coverage",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "eventsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Events"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Events",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "teamButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Team"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Team",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "subscribersButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Subscribers"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Subscribers",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "faqsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "FAQs"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "FAQs",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "servicesButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Services"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Services",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "serviceCategoriesButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Service Categories"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Service Categories",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "docsLibraryButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Docs Library"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Docs Library",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "analyticsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Analytics"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Analytics",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "siteAuditButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Site Audit"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Site Audit",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "searchConsoleButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Search Console"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Search Console",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "seoButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "SEO"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "SEO",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "backlinksButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Backlinks"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Backlinks",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "keywordsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Keywords"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Keywords",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "collapseButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Collapse"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Collapse",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "dashboardHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "Dashboard"
+          ],
+          "tag": "h1",
+          "role": "heading",
+          "accessibleName": "Dashboard",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "sitesHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "Sites"
+          ],
+          "tag": "h2",
+          "role": "heading",
+          "accessibleName": "Sites",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "topEventsTodayHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "Top events today"
+          ],
+          "tag": "h2",
+          "role": "heading",
+          "accessibleName": "Top events today",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "spanText",
+          "strategy": "text",
+          "args": [
+            "/"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "spanText2",
+          "strategy": "text",
+          "args": [
+            "›"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "websiteOverviewText",
+          "strategy": "text",
+          "args": [
+            "Website overview"
+          ],
+          "tag": "p",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        }
+      ],
+      "lastSeen": "run_1791527550157"
+    },
+    {
+      "name": "loginWithAlert",
+      "urlPath": "/login",
+      "authPhase": "signedOut",
+      "variant": {
+        "alert": true
+      },
+      "elements": [
+        {
+          "name": "nexolviImage",
+          "strategy": "role",
+          "args": [
+            "img",
+            "Nexolvi"
+          ],
+          "tag": "img",
+          "role": "img",
+          "accessibleName": "Nexolvi",
+          "observed": {
+            "attributes": {
+              "alt": "Nexolvi"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "onePlatformEveryBusinessConnectionHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "One platform. Every business connection."
+          ],
+          "tag": "h1",
+          "role": "heading",
+          "accessibleName": "One platform. Every business connection.",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "welcomeToNexolviHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "Welcome to Nexolvi"
+          ],
+          "tag": "h2",
+          "role": "heading",
+          "accessibleName": "Welcome to Nexolvi",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "alert",
+          "strategy": "role",
+          "args": [
+            "alert"
+          ],
+          "tag": "div",
+          "role": "alert",
+          "observed": {
+            "attributes": {
+              "role": "alert",
+              "dismissedBy": "keystroke"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "workEmailInput",
+          "strategy": "role",
+          "args": [
+            "textbox",
+            "Work email"
+          ],
+          "tag": "input",
+          "role": "textbox",
+          "accessibleName": "Work email",
+          "inputType": "text",
+          "observed": {
+            "attributes": {
+              "type": "text",
+              "autocomplete": "username",
+              "inputmode": "email",
+              "placeholder": "you@company.com"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "passwordInput",
+          "strategy": "placeholder",
+          "args": [
+            "Enter your password"
+          ],
+          "tag": "input",
+          "accessibleName": "PASSWORD",
+          "inputType": "password",
+          "observed": {
+            "attributes": {
+              "type": "password",
+              "autocomplete": "current-password",
+              "placeholder": "Enter your password"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "showPasswordButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Show password"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Show password",
+          "observed": {
+            "attributes": {
+              "type": "button",
+              "tabindex": "-1",
+              "aria-label": "Show password"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "rememberMeFor30DaysCheckbox",
+          "strategy": "role",
+          "args": [
+            "checkbox",
+            "Remember me for 30 days"
+          ],
+          "tag": "input",
+          "role": "checkbox",
+          "accessibleName": "Remember me for 30 days",
+          "inputType": "checkbox",
+          "observed": {
+            "attributes": {
+              "type": "checkbox",
+              "checked": ""
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "signInButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Sign in"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Sign in",
+          "observed": {
+            "attributes": {
+              "type": "submit"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "forMacosLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "For macOS"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "For macOS",
+          "observed": {
+            "attributes": {
+              "href": "http://cdn.nexolvi.ai/dmg/Nexolvi%20Admin%20Panel-1.0.0-universal.dmg"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "forWindowsLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "For Windows"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "For Windows",
+          "observed": {
+            "attributes": {
+              "href": "http://cdn.nexolvi.ai/dmg/Nexolvi%20Admin%20Panel-1.0.0-universal.exe"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "contactYourAdministratorLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "Contact your administrator"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "Contact your administrator",
+          "observed": {
+            "attributes": {
+              "href": "mailto:info@nexolvi.ai"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "growAndRetainRevenueText",
+          "strategy": "text",
+          "args": [
+            "Grow and retain revenue"
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "nexocrmAndEngageFlowRunText",
+          "strategy": "text",
+          "args": [
+            "NexoCRM and Engage Flow run pipeline and campaigns off one customer record."
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "publishAndServeEveryCustomerText",
+          "strategy": "text",
+          "args": [
+            "Publish and serve every customer"
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "cmsChatbotsAndNexoDeskText",
+          "strategy": "text",
+          "args": [
+            "CMS, Chatbots and Nexo Desk share the same content, context and conversation."
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "measureAndGovernItAllText",
+          "strategy": "text",
+          "args": [
+            "Measure and govern it all"
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "performancePlusAndPlatformAdminText",
+          "strategy": "text",
+          "args": [
+            "Performance Plus and Platform Admin give one view of results, access and audit."
+          ],
+          "tag": "div",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "signInToAccessYourText",
+          "strategy": "text",
+          "args": [
+            "Sign in to access your Nexolvi workspace."
+          ],
+          "tag": "p",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "rememberMeFor30DaysText",
+          "strategy": "text",
+          "args": [
+            "Remember me for 30 days"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "oneLoginYourEntireNexolviText",
+          "strategy": "text",
+          "args": [
+            "One login. Your entire Nexolvi workspace."
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "donTHaveAccessText",
+          "strategy": "textContains",
+          "args": [
+            "Don't have access?"
+          ],
+          "tag": "span",
+          "description": "static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "loginFailedText",
+          "strategy": "text",
+          "args": [
+            "Login failed"
+          ],
+          "tag": "span",
+          "description": "status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action",
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "passwordVisibilityToggle",
+          "strategy": "css",
+          "args": [
+            "button[aria-label=\"Show password\"], button[aria-label=\"Hide password\"]"
+          ],
+          "tag": "button",
+          "description": "eye icon that toggles password visibility; its accessible name states the next action, so this matches it in both the masked and revealed states",
+          "observed": {
+            "attributes": {
+              "type": "button",
+              "tabindex": "-1",
+              "aria-label": "Show password"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        },
+        {
+          "name": "loginErrorAlert",
+          "strategy": "css",
+          "args": [
+            "div[role=\"alert\"]"
+          ],
+          "tag": "div",
+          "description": "banner shown on the login form after a failed sign-in; its text is the failure message",
+          "observed": {
+            "attributes": {
+              "role": "alert",
+              "dismissedBy": "keystroke"
+            }
+          },
+          "lastSeen": "run_1791527550157"
+        }
+      ],
+      "lastSeen": "run_1791527550157"
+    },
+    {
+      "name": "blank",
+      "urlPath": "blank",
+      "elements": [],
+      "lastSeen": "run_1791527550157"
+    }
+  ],
+  "traces": [
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-001",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "op": "goto",
+              "target": "login"
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-002",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validEmail}}"
+              }
+            },
+            {
+              "stepIndex": 3,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validPassword}}"
+              }
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login",
+        "3": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-014",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{whitespaceOnlyValue}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{whitespaceOnlyValue}}"
+              }
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-016",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validPassword}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "showPasswordButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "login"
+        },
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 3,
+              "state": "login",
+              "element": "hidePasswordButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login",
+        "3": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-018",
+      "runs": [],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-022",
+      "runs": [],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-025",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "contactYourAdministratorLink",
+              "op": "hover"
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-027",
+      "runs": [],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-028",
+      "runs": [],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-038",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "op": "goto",
+              "target": "login"
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login",
+        "3": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-040",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validEmail}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{invalidPassword}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "signInButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "loginWithAlert"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "loginWithAlert"
+      },
+      "verifiedTexts": {
+        "2": [
+          "Login failed"
+        ]
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-047",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "rememberMeFor30DaysCheckbox",
+              "op": "click",
+              "via": "keyboard"
+            },
+            {
+              "stepIndex": 3,
+              "state": "login",
+              "element": "rememberMeFor30DaysText",
+              "op": "click"
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login",
+        "3": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-056",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 1,
+              "state": "login",
+              "element": "rememberMeFor30DaysCheckbox",
+              "op": "check"
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validEmail}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validPassword}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "signInButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "start"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "start"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-069",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validEmail}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validPassword}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "signInButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "start"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "start"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-072",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validEmail}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validPassword}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "signInButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "start"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "start"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-073",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validEmail}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validPassword}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "signInButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "start"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "start"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-081",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{whitespaceOnlyValue}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{whitespaceOnlyValue}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "signInButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "loginWithAlert"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "loginWithAlert"
+      },
+      "verifiedTexts": {
+        "2": [
+          "Login failed"
+        ]
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-088",
+      "runs": [],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-089",
+      "runs": [],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-090",
+      "runs": [],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-091",
+      "runs": [],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-092",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validPassword}}"
+              }
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-093",
+      "runs": [],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-097",
+      "runs": [],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-099",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validEmail}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "press",
+              "value": {
+                "literal": "Enter"
+              },
+              "key": "Enter"
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-105",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "op": "setViewport",
+              "viewport": {
+                "width": 1150,
+                "height": 800
+              }
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-106",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "op": "setViewport",
+              "viewport": {
+                "width": 1149,
+                "height": 800
+              }
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-107",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 1,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "focus"
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "op": "pressKey",
+              "key": "Tab",
+              "focused": "passwordInput"
+            },
+            {
+              "stepIndex": 3,
+              "state": "login",
+              "op": "pressKey",
+              "key": "Tab",
+              "focused": "rememberMeFor30DaysCheckbox"
+            },
+            {
+              "stepIndex": 4,
+              "state": "login",
+              "op": "pressKey",
+              "key": "Tab",
+              "focused": "forMacosLink"
+            },
+            {
+              "stepIndex": 5,
+              "state": "login",
+              "op": "pressKey",
+              "key": "Tab",
+              "focused": "forWindowsLink"
+            },
+            {
+              "stepIndex": 6,
+              "state": "login",
+              "op": "pressKey",
+              "key": "Tab",
+              "focused": "contactYourAdministratorLink"
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login",
+        "3": "login",
+        "4": "login",
+        "5": "login",
+        "6": "login"
+      },
+      "verifiedFocusOrder": {
+        "2": [
+          "passwordInput"
+        ],
+        "3": [
+          "rememberMeFor30DaysCheckbox"
+        ],
+        "4": [
+          "forMacosLink"
+        ],
+        "5": [
+          "forWindowsLink"
+        ],
+        "6": [
+          "contactYourAdministratorLink"
+        ]
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-108",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validEmail}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validPassword}}"
+              }
+            },
+            {
+              "stepIndex": 3,
+              "state": "login",
+              "element": "rememberMeFor30DaysCheckbox",
+              "op": "focus"
+            },
+            {
+              "stepIndex": 3,
+              "state": "login",
+              "op": "pressKey",
+              "key": "Tab",
+              "focused": "signInButton"
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login",
+        "3": "login"
+      },
+      "verifiedFocusOrder": {
+        "3": [
+          "signInButton"
+        ]
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-109",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "workEmailInput",
+              "op": "fill",
+              "value": {
+                "binding": "{{validEmail}}"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "passwordInput",
+              "op": "fill",
+              "value": {
+                "literal": "aria sample"
+              }
+            },
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "element": "signInButton",
+              "op": "click"
+            }
+          ],
+          "reachedState": "loginWithAlert"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "loginWithAlert"
+      },
+      "verifiedTexts": {
+        "2": [
+          "Login failed"
+        ]
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-082",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "op": "goBack"
+            }
+          ],
+          "reachedState": "blank"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "blank"
+      }
+    },
+    {
+      "tcKey": "TC-NEXOLVIADMINPANEL-085",
+      "runs": [
+        {
+          "state": "login",
+          "actions": [
+            {
+              "stepIndex": 2,
+              "state": "login",
+              "op": "goto",
+              "target": "login"
+            }
+          ],
+          "reachedState": "login"
+        }
+      ],
+      "stateAfterStep": {
+        "0": "login",
+        "1": "login",
+        "2": "login"
+      }
+    }
+  ],
+  "flows": [
+    {
+      "id": "57d023bc7337",
+      "name": "loginClickSignInButtonFlow",
+      "state": "login",
+      "actions": [
+        {
+          "element": "workEmailInput",
+          "op": "fill",
+          "param": "workEmailInput"
+        },
+        {
+          "element": "passwordInput",
+          "op": "fill",
+          "param": "passwordInput"
+        },
+        {
+          "element": "signInButton",
+          "op": "click"
+        }
+      ],
+      "usedBy": [
+        "TC-NEXOLVIADMINPANEL-040",
+        "TC-NEXOLVIADMINPANEL-069",
+        "TC-NEXOLVIADMINPANEL-072",
+        "TC-NEXOLVIADMINPANEL-073",
+        "TC-NEXOLVIADMINPANEL-081",
+        "TC-NEXOLVIADMINPANEL-109"
+      ]
+    }
+  ],
+  "lastRunId": "run_1791527550157",
+  "auth": {
+    "loginState": "login",
+    "signedInState": "start",
+    "identifier": "workEmailInput",
+    "password": "passwordInput",
+    "submit": "signInButton",
+    "identifierEnv": "NEXOLVI_EMAIL",
+    "passwordEnv": "NEXOLVI_PASSWORD",
+    "probe": {
+      "capturedAt": "2026-10-09T07:10:19.771Z",
+      "failedSignIn": {
+        "state": "login",
+        "actions": [
+          {
+            "element": "workEmailInput",
+            "op": "fill",
+            "param": "ariaProbeInvalidEmail",
+            "state": "login"
+          },
+          {
+            "element": "passwordInput",
+            "op": "fill",
+            "param": "ariaProbeInvalidPassword",
+            "state": "login"
+          },
+          {
+            "element": "signInButton",
+            "op": "click",
+            "state": "login"
+          }
+        ],
+        "identifierFixtureKey": "ariaProbeInvalidEmail",
+        "passwordFixtureKey": "ariaProbeInvalidPassword",
+        "reachedState": "loginWithAlert"
+      }
+    }
+  },
+  "network": [
+    {
+      "id": "POST https://api.nexolvi.ai/auth/login",
+      "name": "postAuthLoginRequest",
+      "method": "POST",
+      "origin": "https://api.nexolvi.ai",
+      "pathPattern": "/auth/login",
+      "pathSample": "/auth/login",
+      "bodyKeys": [
+        "login_id",
+        "password"
+      ],
+      "authHeader": "none",
+      "triggeredBy": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      },
+      "count": 22
+    },
+    {
+      "id": "GET https://api.nexolvi.ai/users/me/access/compact",
+      "name": "getUsersMeAccessCompactRequest",
+      "method": "GET",
+      "origin": "https://api.nexolvi.ai",
+      "pathPattern": "/users/me/access/compact",
+      "pathSample": "/users/me/access/compact",
+      "authHeader": "bearer",
+      "triggeredBy": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      },
+      "count": 34
+    },
+    {
+      "id": "GET https://api.nexolvi.ai/users/tenants/*/levels",
+      "name": "getUsersTenantsLevelsRequest",
+      "method": "GET",
+      "origin": "https://api.nexolvi.ai",
+      "pathPattern": "/users/tenants/*/levels",
+      "pathSample": "/users/tenants/2b2f95a7-a06e-4366-a70d-032b3bceddde/levels",
+      "authHeader": "bearer",
+      "triggeredBy": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      },
+      "count": 18
+    },
+    {
+      "id": "GET https://api.nexolvi.ai/crm/profile/me",
+      "name": "getCrmProfileMeRequest",
+      "method": "GET",
+      "origin": "https://api.nexolvi.ai",
+      "pathPattern": "/crm/profile/me",
+      "pathSample": "/crm/profile/me",
+      "authHeader": "bearer",
+      "triggeredBy": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      },
+      "count": 18
+    }
+  ],
+  "storage": [
+    {
+      "key": "token",
+      "area": "local",
+      "valueKind": "jwt",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "currentUser",
+      "area": "local",
+      "valueKind": "json",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "access_context",
+      "area": "local",
+      "valueKind": "json",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "auth_expires_at",
+      "area": "local",
+      "valueKind": "epochMs",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "perm_levels_cache",
+      "area": "local",
+      "valueKind": "json",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "selectedWebsite",
+      "area": "local",
+      "valueKind": "json",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "access_token",
+      "area": "local",
+      "valueKind": "jwt",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    }
+  ]
+}

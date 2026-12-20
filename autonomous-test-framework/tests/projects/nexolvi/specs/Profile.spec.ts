@@ -124,7 +124,7 @@ sessionTest.describe("F-01 signed-in session", () => {
     await featurePage.bButton.click();
     await featurePage.profileMenuItem.click();
     await expect(featurePage.myProfileDialog).toBeVisible();
-    await expect(featurePage.myProfileHeading).toHaveText('My Profile');
+    await expect(featurePage.myProfileHeading).toHaveText('My profile');
     await expect(featurePage.viewAndEditYourAccountText).toHaveText('View and edit your account information.');
     await expect(featurePage.closeButton).toBeVisible();
     await expect(featurePage.nameInput).toBeVisible();

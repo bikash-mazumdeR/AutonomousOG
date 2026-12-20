@@ -8,6 +8,8 @@
 export const HEAL_STRATEGY = Object.freeze({
   SELECTOR_HEAL: 'SELECTOR_HEAL',
   DATA_FIX: 'DATA_FIX',
+  /** A page-object locator that finds nothing is replaced by the one the page showed when the test failed. */
+  PAGE_OBJECT_LOCATOR: 'PAGE_OBJECT_LOCATOR',
   AGENTIC_RAG_LLM: 'AGENTIC_RAG_LLM',
 } as const);
 
@@ -59,7 +61,10 @@ export const ENVIRONMENT_ERROR = /\bnet::ERR_[A-Z_]+|\bNS_ERROR_[A-Z_]+|\b(?:ECO
 
 /** Limits of one healing session. */
 export const HEAL_LIMITS = Object.freeze({
-  /** Tests one run tries to heal; a run with more failures than this has a cause no test-body change fixes. */
+  /**
+   * Distinct failures one run tries to heal. Tests that fail on the same locator are one failure, healed once; a run
+   * with more distinct failures than this has a cause no heal fixes.
+   */
   MAX_TESTS: 10,
   /** Model calls in flight at once. */
   LLM_CONCURRENCY: 2,
@@ -72,4 +77,26 @@ export const HEAL_LIMITS = Object.freeze({
   MAX_CONTEXT_CHARS: 24000,
   /** Remembered heals of similar failures shown to the model. */
   MAX_HISTORICAL_FIXES: 3,
+  /** Characters of the failed page's element list given to the model. */
+  MAX_SNAPSHOT_CHARS: 12000,
+  /** Characters of one element's name or text in that list; a longer one is cut and cannot be chosen. */
+  MAX_ELEMENT_LABEL_CHARS: 120,
+  /**
+   * Re-runs of the healed tests. A test whose first stale locator is healed can stop at the next one; each further
+   * re-run heals that one too.
+   */
+  MAX_ROUNDS: 3,
 });
+
+/** @enum {string} What a healing session may change. */
+export const HEAL_SCOPE = Object.freeze({
+  /** A test body or a page-object locator. */
+  ALL: 'ALL',
+  /** Page-object locators only: the later rounds, where the test body has already been looked at. */
+  PAGE_OBJECTS: 'PAGE_OBJECTS',
+} as const);
+
+export type HealScope = typeof HEAL_SCOPE[keyof typeof HEAL_SCOPE];
+
+/** Name of the attachment Playwright adds to a failed test: the page as it stood, as an accessibility snapshot. */
+export const ERROR_CONTEXT_ATTACHMENT = 'error-context';

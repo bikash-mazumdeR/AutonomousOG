@@ -48,6 +48,188 @@
         }
       ]
     },
+    "nexocrm-dashboard": {
+      "sourceReviewId": "tc_review_1797780181488",
+      "files": [],
+      "testCases": [
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-001",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "37e8707cb774"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-002",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-003",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-004",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "f1c6e5de97a7"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-005",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "e53ebc40fd3a"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-006",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-007",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "3bce25f00679"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-008",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "f702e3ed1639"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-009",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-010",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "c0a2ba8bb4f4"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-011",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-012",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "21f0605fe4a5"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-013",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "425afa0b78b4"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-014",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "f677a008eae2"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-015",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "96657eec657e"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-016",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-017",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-018",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "0e7f9e526d06"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-019",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-020",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-021",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-022",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "8222fe10bcef"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-023",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-024",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "0d9ab2933d1f"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-025",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "9012e08772e2"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-026",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "f257c74b4f55"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-027",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "27757f88bafb"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-028",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "84732e0d4fa2"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-029",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "c66d3f7e02e5"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-030",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-031",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-032",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "1e4352e2f132"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-033",
+          "status": "EXCLUDED"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-034",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "3936082b90c8"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-035",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "e93ac8e04df2"
+        },
+        {
+          "tcKey": "TC-NEXOCRMDASHBOARD-036",
+          "status": "NEEDS_CONTEXT",
+          "fingerprint": "414fe873b272"
+        }
+      ],
+      "prompts": {
+        "UI": {
+          "skillVersion": "5.0.0",
+          "fingerprint": "01fac414558a"
+        },
+        "DISCOVERY": {
+          "skillVersion": "2.0.0",
+          "fingerprint": "dc87766657d6"
+        }
+      }
+    },
     "nexocrm-leads-module": {
       "sourceReviewId": "tc_review_1791295499828",
       "files": [

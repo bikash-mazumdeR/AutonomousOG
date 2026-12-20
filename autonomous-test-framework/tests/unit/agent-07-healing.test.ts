@@ -86,7 +86,7 @@ describe('Test Runner healing — what is healed', () => {
       t: 'test', final: true, tcKey: 'TC-004', title: '[TC-004] t', filePath: SPEC, project: 'chromium', error: { message: 'boom', stack: 's' },
     };
     expect(toFinalFailure(event)).toEqual({
-      tcKey: 'TC-004', title: '[TC-004] t', specFile: SPEC, project: 'chromium', error: { message: 'boom', stack: 's' },
+      tcKey: 'TC-004', title: '[TC-004] t', specFile: SPEC, project: 'chromium', error: { message: 'boom', stack: 's' }, snapshotFile: null,
     });
     expect(toFinalFailure({ ...event, final: undefined })).toBeNull();
     expect(toFinalFailure({ ...event, t: 'start' })).toBeNull();
@@ -96,7 +96,7 @@ describe('Test Runner healing — what is healed', () => {
   it('takes the failures of the finished report too, with the spec path made absolute', () => {
     expect(failuresFromResults([test('TC-004', 'failed'), { tcKey: 'TC-009', title: 'no file', error: null }], path.dirname(SPEC))).toEqual([
       {
-        tcKey: 'TC-004', title: '[TC-004] t', specFile: SPEC, project: 'chromium', error: { message: 'boom', stack: '' },
+        tcKey: 'TC-004', title: '[TC-004] t', specFile: SPEC, project: 'chromium', error: { message: 'boom', stack: '' }, snapshotFile: null,
       },
     ]);
   });

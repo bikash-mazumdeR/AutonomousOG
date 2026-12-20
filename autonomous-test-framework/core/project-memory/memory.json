@@ -2,8 +2,101 @@
   "version": "1.0.0",
   "projectId": "ARIA Project",
   "createdAt": "2026-09-16T12:21:03.645Z",
-  "updatedAt": "2026-10-07T12:07:21.397Z",
+  "updatedAt": "2026-12-20T15:32:21.246Z",
   "cycles": [
+    {
+      "id": "cycle_1791393213272",
+      "timestamp": "2026-10-07T17:13:33.272Z",
+      "runId": "run_1791393018983",
+      "passRate": 77,
+      "totalTests": 22,
+      "bugsFound": 5,
+      "autoHeals": 0,
+      "stages": {
+        "07-test-runner": "COMPLETED"
+      },
+      "keyLearnings": [
+        "Flaky: TC-001",
+        "Flaky: TC-002",
+        "Flaky: TC-003",
+        "Flaky: TC-008",
+        "Flaky: TC-023"
+      ]
+    },
+    {
+      "id": "cycle_1791392373452",
+      "timestamp": "2026-10-07T16:59:33.452Z",
+      "runId": "run_1791392066153",
+      "passRate": 77,
+      "totalTests": 22,
+      "bugsFound": 5,
+      "autoHeals": 0,
+      "stages": {
+        "07-test-runner": "COMPLETED"
+      },
+      "keyLearnings": [
+        "Flaky: TC-001",
+        "Flaky: TC-002",
+        "Flaky: TC-003",
+        "Flaky: TC-008",
+        "Flaky: TC-023"
+      ]
+    },
+    {
+      "id": "cycle_1791391614107",
+      "timestamp": "2026-10-07T16:46:54.107Z",
+      "runId": "run_1791391297196",
+      "passRate": 64,
+      "totalTests": 22,
+      "bugsFound": 8,
+      "autoHeals": 0,
+      "stages": {
+        "07-test-runner": "COMPLETED"
+      },
+      "keyLearnings": [
+        "Flaky: TC-001",
+        "Flaky: TC-002",
+        "Flaky: TC-003",
+        "Flaky: TC-005",
+        "Flaky: TC-008",
+        "Flaky: TC-021",
+        "Flaky: TC-022",
+        "Flaky: TC-023"
+      ]
+    },
+    {
+      "id": "cycle_1791389459733",
+      "timestamp": "2026-10-07T16:10:59.733Z",
+      "runId": "run_1791388445156",
+      "passRate": 14,
+      "totalTests": 22,
+      "bugsFound": 19,
+      "autoHeals": 0,
+      "stages": {
+        "07-test-runner": "COMPLETED"
+      },
+      "keyLearnings": [
+        "Flaky: TC-001",
+        "Flaky: TC-002",
+        "Flaky: TC-003",
+        "Flaky: TC-005",
+        "Flaky: TC-006",
+        "Flaky: TC-007",
+        "Flaky: TC-008",
+        "Flaky: TC-010",
+        "Flaky: TC-011",
+        "Flaky: TC-012",
+        "Flaky: TC-013",
+        "Flaky: TC-014",
+        "Flaky: TC-015",
+        "Flaky: TC-016",
+        "Flaky: TC-020",
+        "Flaky: TC-021",
+        "Flaky: TC-022",
+        "Flaky: TC-023",
+        "Flaky: TC-024"
+      ]
+    },
     {
       "id": "cycle_1791374837462",
       "timestamp": "2026-10-07T12:07:17.462Z",
@@ -35,9 +128,93 @@
     }
   ],
   "globalLearnings": {
-    "selectorPatterns": {},
+    "selectorPatterns": {
+      "NexoCRMLeads.spec.ts::getByRole('heading', { name: 'Filters', exact: true })": {
+        "brokenSelector": "getByRole('heading', { name: 'Filters', exact: true })",
+        "workingSelector": "getByRole('heading', { name: 'Filters 1 applied', exact: true })",
+        "context": "NexoCRMLeads.spec.ts",
+        "successCount": 1,
+        "firstHealed": "2026-10-07T16:20:55.988Z",
+        "lastUsed": "2026-10-07T16:20:55.988Z"
+      },
+      "NexoCRMLeads.spec.ts::getByRole('textbox', { name: 'Search leads', exact: true })": {
+        "brokenSelector": "getByRole('textbox', { name: 'Search leads', exact: true })",
+        "workingSelector": "getByRole('searchbox', { name: 'Search leads', exact: true })",
+        "context": "NexoCRMLeads.spec.ts",
+        "successCount": 4,
+        "firstHealed": "2026-10-07T16:20:57.755Z",
+        "lastUsed": "2026-10-07T16:21:02.812Z"
+      },
+      "NexoCRMLeads.spec.ts::getByRole('button', { name: 'Add a lead', exact: true })": {
+        "brokenSelector": "getByRole('button', { name: 'Add a lead', exact: true })",
+        "workingSelector": "getByRole('button', { name: 'Add lead', exact: true })",
+        "context": "NexoCRMLeads.spec.ts",
+        "successCount": 5,
+        "firstHealed": "2026-10-07T16:20:59.860Z",
+        "lastUsed": "2026-10-07T16:21:02.264Z"
+      },
+      "NexoCRMLeads.spec.ts::getByRole('button', { name: 'View past CSV import jobs', exact: true })": {
+        "brokenSelector": "getByRole('button', { name: 'View past CSV import jobs', exact: true })",
+        "workingSelector": "getByRole('button', { name: 'Import history', exact: true })",
+        "context": "NexoCRMLeads.spec.ts",
+        "successCount": 1,
+        "firstHealed": "2026-10-07T16:21:03.338Z",
+        "lastUsed": "2026-10-07T16:21:03.338Z"
+      },
+      "NexoCRMLeads.spec.ts::getByRole('button', { name: 'Qualified 0', exact: true })": {
+        "brokenSelector": "getByRole('button', { name: 'Qualified 0', exact: true })",
+        "workingSelector": "getByRole('tab', { name: 'Qualified 0', exact: true })",
+        "context": "NexoCRMLeads.spec.ts",
+        "successCount": 1,
+        "firstHealed": "2026-10-07T16:48:30.763Z",
+        "lastUsed": "2026-10-07T16:48:30.763Z"
+      },
+      "NexoCRMLeads.spec.ts::getByRole('heading', { name: 'Assign Lead', exact: true })": {
+        "brokenSelector": "getByRole('heading', { name: 'Assign Lead', exact: true })",
+        "workingSelector": "getByRole('dialog', { name: 'Assign lead', exact: true }).getByRole('heading', { name: 'Assign lead', exact: true })",
+        "context": "NexoCRMLeads.spec.ts",
+        "successCount": 1,
+        "firstHealed": "2026-10-07T16:48:32.470Z",
+        "lastUsed": "2026-10-07T16:48:32.470Z"
+      },
+      "NexoCRMLeads.spec.ts::getByRole('button', { name: 'Export the leads matching the current filters to CSV', exact: true })": {
+        "brokenSelector": "getByRole('button', { name: 'Export the leads matching the current filters to CSV', exact: true })",
+        "workingSelector": "getByRole('button', { name: 'Export leads to CSV', exact: true })",
+        "context": "NexoCRMLeads.spec.ts",
+        "successCount": 1,
+        "firstHealed": "2026-10-07T16:48:33.066Z",
+        "lastUsed": "2026-10-07T16:48:33.066Z"
+      },
+      "NexoCRMLeads.spec.ts::getByRole('button', { name: 'List view', exact: true })": {
+        "brokenSelector": "getByRole('button', { name: 'List view', exact: true })",
+        "workingSelector": "getByRole('radio', { name: 'List view', exact: true })",
+        "context": "NexoCRMLeads.spec.ts",
+        "successCount": 1,
+        "firstHealed": "2026-10-07T17:01:43.630Z",
+        "lastUsed": "2026-10-07T17:01:43.630Z"
+      },
+      "NexoCRMLeads.spec.ts::getByRole('button', { name: 'All 1', exact: true })": {
+        "brokenSelector": "getByRole('button', { name: 'All 1', exact: true })",
+        "workingSelector": "getByRole('tab', { name: 'All 1', exact: true })",
+        "context": "NexoCRMLeads.spec.ts",
+        "successCount": 1,
+        "firstHealed": "2026-10-07T17:17:43.445Z",
+        "lastUsed": "2026-10-07T17:17:43.445Z"
+      }
+    },
     "knownBugs": [],
-    "healingStrategies": [],
+    "healingStrategies": [
+      {
+        "name": "PAGE_OBJECT_LOCATOR",
+        "description": "NexoCRMLeadsPage.ts: filtersHeading now uses getByRole('heading', { name: 'Filters 1 applied', exact: true }) instead of getByRole('heading', { name: 'Filters', exact: true }) — chosen by the model from the elements of the failed page; the failed page showed exactly one such element · NexoCRMLeadsPage.ts: myLeadsButton now uses getByRole('button', { name: 'My leads', exact: true }) instead of getByRole('button', { name: 'My Leads', exact: true }) — chosen by the model from the elements of the failed page; the failed page showed exactly one such element · NexoCRMLeadsPage.ts: closeFiltersButton now uses getByRole('button', { name: 'Close', exact: true }) instead of getByRole('button', { name: 'Close filters', exact: true }) — chosen by the model from the elements of the failed page; the failed page showed exactly one such element",
+        "condition": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Filters', exact: true })\nExpected: v",
+        "action": "Patched NexoCRMLeadsPage.ts",
+        "successRate": 1,
+        "successCount": 16,
+        "addedAt": "2026-10-07T16:20:55.980Z",
+        "lastUsed": "2026-10-07T17:17:43.434Z"
+      }
+    ],
     "testDataPatterns": {},
     "failurePatterns": [],
     "approvalFeedback": [
@@ -944,6 +1121,334 @@
         "comment": "AUTO-APPROVED",
         "content": "Pass: 9, Fail: 0",
         "timestamp": "2026-10-07T12:07:21.397Z"
+      },
+      {
+        "id": "fb_1791387328669",
+        "stageId": "06-automation-reviewer",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat; relayed by Claude Code",
+        "content": "",
+        "timestamp": "2026-10-07T15:35:28.669Z"
+      },
+      {
+        "id": "fb_1791387328677",
+        "stageId": "06-automation-reviewer",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat; relayed by Claude Code",
+        "content": "Grade: A, Blockers: 0",
+        "timestamp": "2026-10-07T15:35:28.677Z"
+      },
+      {
+        "id": "fb_1791390055885",
+        "stageId": "07-test-runner",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat; relayed by Claude Code",
+        "content": "",
+        "timestamp": "2026-10-07T16:20:55.885Z"
+      },
+      {
+        "id": "fb_1791390064551",
+        "stageId": "07-test-runner",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat; relayed by Claude Code",
+        "content": "Pass: 14, Fail: 8",
+        "timestamp": "2026-10-07T16:21:04.551Z"
+      },
+      {
+        "id": "fb_1791391710660",
+        "stageId": "07-test-runner",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat; relayed by Claude Code",
+        "content": "",
+        "timestamp": "2026-10-07T16:48:30.660Z"
+      },
+      {
+        "id": "fb_1791391714354",
+        "stageId": "07-test-runner",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat; relayed by Claude Code",
+        "content": "Pass: 17, Fail: 5",
+        "timestamp": "2026-10-07T16:48:34.354Z"
+      },
+      {
+        "id": "fb_1791392503524",
+        "stageId": "07-test-runner",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat; relayed by Claude Code",
+        "content": "",
+        "timestamp": "2026-10-07T17:01:43.524Z"
+      },
+      {
+        "id": "fb_1791392506983",
+        "stageId": "07-test-runner",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat; relayed by Claude Code",
+        "content": "Pass: 18, Fail: 4",
+        "timestamp": "2026-10-07T17:01:46.983Z"
+      },
+      {
+        "id": "fb_1791393463333",
+        "stageId": "07-test-runner",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat; relayed by Claude Code",
+        "content": "",
+        "timestamp": "2026-10-07T17:17:43.333Z"
+      },
+      {
+        "id": "fb_1791393466012",
+        "stageId": "07-test-runner",
+        "status": "APPROVED",
+        "comment": "Approved by the user in chat; relayed by Claude Code",
+        "content": "Pass: 18, Fail: 4",
+        "timestamp": "2026-10-07T17:17:46.012Z"
+      },
+      {
+        "id": "fb_1791473018402",
+        "stageId": "01-requirement-analyzer",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "",
+        "timestamp": "2026-10-08T15:23:38.402Z"
+      },
+      {
+        "id": "fb_1791473018414",
+        "stageId": "01-requirement-analyzer",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "Features: 1, Stories: 1",
+        "timestamp": "2026-10-08T15:23:38.414Z"
+      },
+      {
+        "id": "fb_1791473093030",
+        "stageId": "02-test-case-generator",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "",
+        "timestamp": "2026-10-08T15:24:53.030Z"
+      },
+      {
+        "id": "fb_1791473093049",
+        "stageId": "02-test-case-generator",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "TCs: 36",
+        "timestamp": "2026-10-08T15:24:53.049Z"
+      },
+      {
+        "id": "fb_1791473946259",
+        "stageId": "03-test-case-reviewer",
+        "status": "APPROVED",
+        "comment": "Approved Agent 03 review",
+        "content": "",
+        "timestamp": "2026-10-08T15:39:06.259Z"
+      },
+      {
+        "id": "fb_1791473946293",
+        "stageId": "03-test-case-reviewer",
+        "status": "APPROVED",
+        "comment": "Approved Agent 03 review",
+        "content": "Grade: A, Score: 98",
+        "timestamp": "2026-10-08T15:39:06.293Z"
+      },
+      {
+        "id": "fb_1791527740972",
+        "stageId": "01-requirement-analyzer",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "Features: 1, Stories: 1",
+        "timestamp": "2026-10-09T06:35:40.972Z"
+      },
+      {
+        "id": "fb_1791527855910",
+        "stageId": "02-test-case-generator",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 3 acceptance criteria or business rule(s) have no test case: US-01:BR-10, US-01:BR-13, US-01:BR-14",
+        "content": "",
+        "timestamp": "2026-10-09T06:37:35.910Z"
+      },
+      {
+        "id": "fb_1791527858499",
+        "stageId": "02-test-case-generator",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 3 acceptance criteria or business rule(s) have no test case: US-01:BR-10, US-01:BR-13, US-01:BR-14",
+        "content": "TCs: 36",
+        "timestamp": "2026-10-09T06:37:38.499Z"
+      },
+      {
+        "id": "fb_1791528438654",
+        "stageId": "01-requirement-analyzer",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "Features: 1, Stories: 1",
+        "timestamp": "2026-10-09T06:47:18.654Z"
+      },
+      {
+        "id": "fb_1791528579803",
+        "stageId": "02-test-case-generator",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 1 acceptance criteria or business rule(s) have no test case: US-01:BR-14",
+        "content": "",
+        "timestamp": "2026-10-09T06:49:39.803Z"
+      },
+      {
+        "id": "fb_1791528580597",
+        "stageId": "02-test-case-generator",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 1 acceptance criteria or business rule(s) have no test case: US-01:BR-14",
+        "content": "TCs: 50",
+        "timestamp": "2026-10-09T06:49:40.597Z"
+      },
+      {
+        "id": "fb_1791528839186",
+        "stageId": "02-test-case-generator",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 4 acceptance criteria or business rule(s) have no test case: US-01:AC-6, US-01:AC-18, US-01:AC-26, US-01:BR-9; 6 validation error(s) were still open after the last correction attempt.",
+        "content": "",
+        "timestamp": "2026-10-09T06:53:59.186Z"
+      },
+      {
+        "id": "fb_1791528840332",
+        "stageId": "02-test-case-generator",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 4 acceptance criteria or business rule(s) have no test case: US-01:AC-6, US-01:AC-18, US-01:AC-26, US-01:BR-9; 6 validation error(s) were still open after the last correction attempt.",
+        "content": "TCs: 50",
+        "timestamp": "2026-10-09T06:54:00.332Z"
+      },
+      {
+        "id": "fb_1791529181881",
+        "stageId": "02-test-case-generator",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "TCs: 55",
+        "timestamp": "2026-10-09T06:59:41.881Z"
+      },
+      {
+        "id": "fb_1791529197217",
+        "stageId": "03-test-case-reviewer",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 5 acceptance criteria or business rule(s) are left without a test case: US-01:AC-54, US-01:BR-5, US-01:BR-10, US-01:BR-12, US-01:BR-14",
+        "content": "",
+        "timestamp": "2026-10-09T06:59:57.217Z"
+      },
+      {
+        "id": "fb_1791529202904",
+        "stageId": "03-test-case-reviewer",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 5 acceptance criteria or business rule(s) are left without a test case: US-01:AC-54, US-01:BR-5, US-01:BR-10, US-01:BR-12, US-01:BR-14",
+        "content": "Grade: A, Score: 98",
+        "timestamp": "2026-10-09T07:00:02.904Z"
+      },
+      {
+        "id": "fb_1791529384830",
+        "stageId": "03-test-case-reviewer",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 5 acceptance criteria or business rule(s) are left without a test case: US-01:AC-54, US-01:BR-5, US-01:BR-10, US-01:BR-12, US-01:BR-14",
+        "content": "",
+        "timestamp": "2026-10-09T07:03:04.830Z"
+      },
+      {
+        "id": "fb_1791529390740",
+        "stageId": "03-test-case-reviewer",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — 5 acceptance criteria or business rule(s) are left without a test case: US-01:AC-54, US-01:BR-5, US-01:BR-10, US-01:BR-12, US-01:BR-14",
+        "content": "Grade: A, Score: 98",
+        "timestamp": "2026-10-09T07:03:10.740Z"
+      },
+      {
+        "id": "fb_1791529774473",
+        "stageId": "02-test-case-generator",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "TCs: 56",
+        "timestamp": "2026-10-09T07:09:34.473Z"
+      },
+      {
+        "id": "fb_1791529786865",
+        "stageId": "03-test-case-reviewer",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "Grade: A, Score: 98",
+        "timestamp": "2026-10-09T07:09:46.865Z"
+      },
+      {
+        "id": "fb_1791530377913",
+        "stageId": "05-playwright-script-generator",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "Generated: 15, Needs context: 19, Blocked: 0, Routed manual: 0",
+        "timestamp": "2026-10-09T07:19:37.913Z"
+      },
+      {
+        "id": "fb_1791531936767",
+        "stageId": "05-playwright-script-generator",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — TC-NEXOLVIADMINPANEL-097 was generated by the previous run (tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts) but is NEEDS_CONTEXT now, so its test would be removed.",
+        "content": "",
+        "timestamp": "2026-10-09T07:45:36.767Z"
+      },
+      {
+        "id": "fb_1791531937827",
+        "stageId": "05-playwright-script-generator",
+        "status": "REJECTED",
+        "comment": "AUTO-REJECTED (CI mode): the stage's own review decided it must not proceed — TC-NEXOLVIADMINPANEL-097 was generated by the previous run (tests/projects/nexolvi-new/specs/NexolviAdminPanel.spec.ts) but is NEEDS_CONTEXT now, so its test would be removed.",
+        "content": "Generated: 19, Needs context: 15, Blocked: 0, Routed manual: 0",
+        "timestamp": "2026-10-09T07:45:37.827Z"
+      },
+      {
+        "id": "fb_1791533471363",
+        "stageId": "05-playwright-script-generator",
+        "status": "APPROVED",
+        "comment": "AUTO-APPROVED",
+        "content": "Generated: 19, Needs context: 15, Blocked: 0, Routed manual: 0",
+        "timestamp": "2026-10-09T08:11:11.363Z"
+      },
+      {
+        "id": "fb_1797779845564",
+        "stageId": "01-requirement-analyzer",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "",
+        "timestamp": "2026-12-20T15:17:25.565Z"
+      },
+      {
+        "id": "fb_1797779845595",
+        "stageId": "01-requirement-analyzer",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "Features: 1, Stories: 8",
+        "timestamp": "2026-12-20T15:17:25.595Z"
+      },
+      {
+        "id": "fb_1797780121853",
+        "stageId": "02-test-case-generator",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "",
+        "timestamp": "2026-12-20T15:22:01.853Z"
+      },
+      {
+        "id": "fb_1797780121896",
+        "stageId": "02-test-case-generator",
+        "status": "APPROVED",
+        "comment": "Approved via ARIA UI",
+        "content": "TCs: 36",
+        "timestamp": "2026-12-20T15:22:01.896Z"
+      },
+      {
+        "id": "fb_1797780741228",
+        "stageId": "03-test-case-reviewer",
+        "status": "APPROVED",
+        "comment": "Approved Agent 03 review",
+        "content": "",
+        "timestamp": "2026-12-20T15:32:21.228Z"
+      },
+      {
+        "id": "fb_1797780741246",
+        "stageId": "03-test-case-reviewer",
+        "status": "APPROVED",
+        "comment": "Approved Agent 03 review",
+        "content": "Grade: A, Score: 98",
+        "timestamp": "2026-12-20T15:32:21.246Z"
       }
     ],
     "performanceBaselines": {},
@@ -1521,6 +2026,150 @@
         "answer": "dlf new project",
         "stageId": "01-requirement-analyzer",
         "resolvedAt": "2026-10-06T13:57:35.316Z"
+      },
+      {
+        "id": "clq_1791473012892",
+        "question": "Please provide at least one URL of a page that requires authentication (e.g. https://admin.nexolvi.ai/nexocall/leads or https://admin.nexolvi.ai/dashboard) so the post-logout redirect test can navigate to a protected resource and assert the redirect to the sign-in screen.",
+        "answer": "https://admin.nexolvi.ai/login",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi-New",
+        "resolvedAt": "2026-10-08T15:23:32.892Z"
+      },
+      {
+        "id": "clq_1791473012919",
+        "question": "To verify 'Remember me checked' storage behaviour through the UI: after signing in with Remember me checked and then opening a new tab to https://admin.nexolvi.ai/login, should the user see the Dashboard (confirming local storage persistence) rather than the sign-in screen? And for 'Remember me unchecked', after signing in and opening a new tab, should the sign-in screen appear (confirming session storage only)?",
+        "answer": "with Remember me checked - user see the Dashboard\n with Remember me unchecked - opening a new tab to https://admin.nexolvi.ai/login",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi-New",
+        "resolvedAt": "2026-10-08T15:23:32.919Z"
+      },
+      {
+        "id": "clq_1791473012927",
+        "question": "Is it acceptable for the automated test to directly set the auth_expires_at value in local storage to a past timestamp (e.g. via browser script execution) to simulate an expired session, and then reload the page to assert the sign-in screen is shown?",
+        "answer": "Yes",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi-New",
+        "resolvedAt": "2026-10-08T15:23:32.927Z"
+      },
+      {
+        "id": "clq_1791473012934",
+        "question": "Is the observable confirmation of local storage being cleared simply that a subsequent page reload of https://admin.nexolvi.ai/ shows the sign-in screen (rather than the Dashboard), with no additional UI indicator?",
+        "answer": "Yes",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi-New",
+        "resolvedAt": "2026-10-08T15:23:32.934Z"
+      },
+      {
+        "id": "clq_1791473012940",
+        "question": "For the network failure error banner test, should the assertion check that the banner contains 'Failed to fetch' (Chrome-specific), or should it use a partial/pattern match that works across browsers?",
+        "answer": "Yes",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi-New",
+        "resolvedAt": "2026-10-08T15:23:32.940Z"
+      },
+      {
+        "id": "clq_1791473012946",
+        "question": "After a signed-in user navigates to https://admin.nexolvi.ai/login, is the expected observable result that the browser URL changes to https://admin.nexolvi.ai/ and the Dashboard page is displayed?",
+        "answer": "changes to https://admin.nexolvi.ai/ and the Dashboard page is displayed",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi-New",
+        "resolvedAt": "2026-10-08T15:23:32.946Z"
+      },
+      {
+        "id": "clq_1797779774356",
+        "question": "How is the previous-period comparison displayed on each KPI card — for example, as a numeric delta, a percentage change, an arrow indicator, or a secondary text label? What is the exact visible format?",
+        "answer": "Each KPI card shows the previous-period comparison as a pill at the top-right of the card, with an arrow and a signed number.\n\nExact format: ▲ +6.5%, ▼ −2.1 pts, or +14.\n\n\nArrow: a chevron pointing up when the value rose and down when it fell. No arrow appears when the change is zero.\nSign: + for an increase and a true minus sign − for a decrease.\nDecimals: one decimal for percentages and points, none for counts.\nUnit: % for the percentage change,  pts for rates, and no unit for counts.\nColour: an increase is green, a decrease is red, and no change is neutral.\n\n\nPer card:\n\n\nCalls (manager): +6.5%, the percentage change in calls made.\nConnect rate (manager and agent): −2.1 pts, the difference in percentage points.\nSite visits booked (manager): +12.0%, the percentage change.\nYour calls (agent): +14, the difference in call count.\nTasks due, Your callbacks and Your open leads: no comparison shown.\n\n\nThere is no label such as “vs previous period” on the card. The pill is hidden when there is nothing to compare, for example when the previous value is 0.",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.356Z"
+      },
+      {
+        "id": "clq_1797779774409",
+        "question": "What is the exact visual treatment used to highlight a connect rate that is at or above the team average — for example, a specific background colour, text colour, bold font, or icon?",
+        "answer": "Teal text colour only (text-teal-700) on the agent’s connect rate in the manager dashboard’s Agent performance table. No background, bold or icon.",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.409Z"
+      },
+      {
+        "id": "clq_1797779774420",
+        "question": "What are the target URL paths for each 'Needs attention' item link — specifically for: agents offline, unassigned leads older than 24 h, leads not called in 48 h, invalid numbers, and possible duplicates?",
+        "answer": "Agents offline: /nexocall/agents\nUnassigned leads >24h: /nexocall/routing\nNot called in 48h: /nexocall/leads?stage=<entry-stage-key>\nInvalid numbers: no link\nPossible duplicates: /nexocall/duplicates-review",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.420Z"
+      },
+      {
+        "id": "clq_1797779774436",
+        "question": "When the activity feed card is hidden due to a 403 response, is the card area replaced by an empty state message, a placeholder element, or is it removed entirely from the layout?",
+        "answer": "Removed entirely from the layout. The card is only rendered when !p.activityForbidden, so on a 403 there is no card, empty state or placeholder",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.436Z"
+      },
+      {
+        "id": "clq_1797779774450",
+        "question": "What test account credentials (email and password) should be used to log in as a manager (tenant admin, team admin, or team lead) for dashboard manager-view tests? Is the same {{validEmail}} / {{validPassword}} account a manager, or is a separate account needed?",
+        "answer": "The repo doesn’t say. It contains no test credentials and no {{validEmail}} / {{validPassword}} variables, so I can’t tell you which account those are or whether it’s a manager.\n\nWhat the code does tell you is that the dashboard view depends on the user’s role:\n\n\nManager view: shown to tenant_admin, team_admin and team_lead.\nAgent view: shown to agent.\nRole source: it comes from the account’s /profile/me response for that vertical, not from the login form.\n\n\nSo the same account is a manager only if its role is tenant_admin, team_admin or team_lead. For manager-view tests, use an account with one of those roles. For agent-view tests, use a separate agent account. Your QA team or your tenant admin has to supply the actual email and password.",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.450Z"
+      },
+      {
+        "id": "clq_1797779774461",
+        "question": "What is the exact visible label text of the toggle/switch that allows a manager to switch between the team view and personal calls view — for example 'Team' and 'My calls', or different strings?",
+        "answer": "The labels are “Team” and “My calls”.\n\n\nIt is a two-option segmented control. “Team” has a users icon and “My calls” has a headset icon.\nIts accessible name is “Whose numbers”.\nIt is shown only to team managers.",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.461Z"
+      },
+      {
+        "id": "clq_1797779774474",
+        "question": "What is the exact visible label text of each period selector option (e.g. 'Today', 'Yesterday', 'This week', 'Last 7 days', 'This month')? Also, what is the empty state message shown on the manager view when no team reports to the user in the current vertical — is it exactly 'Nobody reports to you in this vertical yet'?",
+        "answer": "Period options (in order): Today, Yesterday, This week, Last 7 days, This month.\n\nEmpty state: Almost. The text is “Nobody reports to you in this vertical yet.” with a trailing full stop. It is shown in the Agent performance card",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.474Z"
+      },
+      {
+        "id": "clq_1797779774486",
+        "question": "What is the exact date format used in the exported CSV filename — for example agent-performance-2026-12-18.csv (YYYY-MM-DD) or another format?",
+        "answer": "Yes, the date is YYYY-MM-DD, in the user’s local time.\n\n\nSingle-day range (Today, Yesterday)\nMulti-day range (This week, Last 7 days, This month)",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.486Z"
+      },
+      {
+        "id": "clq_1797779774503",
+        "question": "What test account credentials should be used to represent a user without 'view all agents' permission (i.e. a caller/agent account) for the test that verifies the unassigned count is hidden?",
+        "answer": "Email - test@nexolvi.com\nPassword - Admin@123",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.503Z"
+      },
+      {
+        "id": "clq_1797779774519",
+        "question": "How can a tester observe the 'Do-not-call flags' item being hidden vs. shown — for example, is there a specific test account or data state where the server omits this value? What does the UI look like when the value is present (e.g. a count badge, a label)?",
+        "answer": "How it’s controlled: the server’s worklist response (hygiene.doNotCall). If that value is null, the row is left out. If it is a number, the row shows. It does not depend on the account or its role. It depends on whether the backend returns a count. The code comment says it stays null “until leads carry a do-not-call flag”, so a tester can’t switch it from the UI. To see both states, they need a backend or mock that returns null for one and a number for the other.\n\nWhat it looks like when present: a row in the agent (caller) dashboard’s attention list, in the same list as “Not called in 48h”.\n\n\nCount: the number\nLabel: “Do-not-call flags”\nSubtext: “Remove from your dialer”\nColour: teal\nLink: none\n\n\nIt only appears on the agent view, not the manager view. I found this by reading the code, not by running the app.",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.519Z"
+      },
+      {
+        "id": "clq_1797779774541",
+        "question": "Which vertical in the test environment has targets configured (so 'Your targets' card is shown) and which vertical does not (so the card is hidden)?",
+        "answer": "Target configured - CA\nHidden - DSA, Real Estate",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.541Z"
+      },
+      {
+        "id": "clq_1797779774552",
+        "question": "Has the open question 'Should the timezone follow the tenant instead of fixed Asia/Kolkata?' been resolved? If so, which behaviour should be tested — fixed Asia/Kolkata or tenant-specific timezone?",
+        "answer": "Skip this question,",
+        "stageId": "01-requirement-analyzer",
+        "projectId": "Nexolvi",
+        "resolvedAt": "2026-12-20T15:16:14.552Z"
       }
     ],
     "stableTestIds": [],
@@ -1533,9 +2182,9 @@
       "appliesTo": "04-test-data-generator",
       "action": "REUSE_DATA_PATTERNS",
       "data": {},
-      "addedAt": "2026-10-07T11:41:32.125Z",
+      "addedAt": "2026-12-20T15:30:53.592Z",
       "activeCount": 0,
-      "updatedAt": "2026-10-07T11:41:32.126Z"
+      "updatedAt": "2026-12-20T15:30:53.594Z"
     },
     {
       "id": "RULE-06-LOGIC-AI",
@@ -1558,21 +2207,242 @@
     },
     {
       "id": "RULE-07-FAIL-TC-014",
-      "description": "Test failure pattern: Error: expect(locator).not.toBeVisible() failed\n\nLocator:  getByRole('dialog')\nExpected: not visible",
+      "description": "Test failure pattern: TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button',",
       "appliesTo": "07-test-runner",
       "action": "ANALYSE_FAILURE",
       "tcKey": "TC-014",
-      "errorMessage": "Error: expect(locator).not.toBeVisible() failed\n\nLocator:  getByRole('dialog')\nExpected: not visible\nReceived: visible\nTimeout:  10000ms\n\nCall log:\n  - Expect \"not toBeVisible\" with timeout 10000ms\n  - waiting for getByRole('dialog')\n    13 × locator resolved to <div role=\"dialog\" tabindex=\"-1\" id=\"radix-_r_9_\" data-state=\"open\" data-slot=\"dialog-content\" aria-labelledby=\"radix-_r_a_\" aria-describedby=\"radix-_r_b_\" class=\"bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 sm:max-w-lg …>…</div>\n       - unexpected value \"visible\"\n",
-      "addedAt": "2026-10-05T10:18:49.408Z",
+      "errorMessage": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Add a lead', exact: true })\n",
+      "addedAt": "2026-10-07T16:10:55.376Z",
+      "activeCount": 0,
+      "updatedAt": "2026-10-07T16:10:55.378Z"
+    },
+    {
+      "id": "RULE-07-FAIL-TC-001",
+      "description": "Test failure pattern: Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('button', { name: 'Offline', exact: ",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-001",
+      "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('button', { name: 'Offline', exact: true })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" with timeout 10000ms\n  - waiting for getByRole('button', { name: 'Offline', exact: true })\n",
+      "addedAt": "2026-10-07T17:13:33.243Z",
+      "activeCount": 0,
+      "updatedAt": "2026-10-07T17:13:33.245Z"
+    },
+    {
+      "id": "RULE-07-FAIL-TC-002",
+      "description": "Test failure pattern: Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('button', { name: 'All 1', exact: tr",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-002",
+      "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('button', { name: 'All 1', exact: true })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" with timeout 10000ms\n  - waiting for getByRole('button', { name: 'All 1', exact: true })\n",
+      "addedAt": "2026-10-07T17:13:33.249Z",
+      "activeCount": 0,
+      "updatedAt": "2026-10-07T17:13:33.251Z"
+    },
+    {
+      "id": "RULE-07-FAIL-TC-003",
+      "description": "Test failure pattern: Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('button', { name: 'Call', exact: tru",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-003",
+      "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('button', { name: 'Call', exact: true })\nExpected: visible\nError: strict mode violation: getByRole('button', { name: 'Call', exact: true }) resolved to 24 elements:\n    1) <button data-slot=\"button\" class=\"inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-medium leading-none transition-[color,background-color,border-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 active:scale-98 disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 data-[loading=true]:[&>svg]:hidden [&_svg]:pointer-eve…>…</button> aka getByRole('button', { name: 'Call' }).first()\n    2) <button data-slot=\"button\" class=\"inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-medium leading-none transition-[color,background-color,border-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 active:scale-98 disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 data-[loading=true]:[&>svg]:hidden [&_svg]:pointer-eve…>…</button> aka getByRole('button', { name: 'Call' }).nth(1)\n    3) <button data-slot=\"button\" class=\"inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-medium leading-none transition-[color,background-color,border-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 active:scale-98 disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 data-[loading=true]:[&>svg]:hidden [&_svg]:pointer-eve…>…</button> aka getByRole('button', { name: 'Call' }).nth(2)\n    4) <button data-slot=\"button\" class=\"inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-medium leading-none transition-[color,background-color,border-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 active:scale-98 disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 data-[loading=true]:[&>svg]:hidden [&_svg]:pointer-eve…>…</button> aka getByRole('button', { name: 'Call' }).nth(3)\n    5) <button data-slot=\"button\" class=\"inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-medium leading-none transition-[color,background-color,border-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 active:scale-98 disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 data-[loading=true]:[&>svg]:hidden [&_svg]:pointer-eve…>…</button> aka getByRole('button', { name: 'Call' }).nth(4)\n    6) <button data-slot=\"button\" class=\"inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-medium leading-none transition-[color,background-color,border-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 active:scale-98 disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 data-[loading=true]:[&>svg]:hidden [&_svg]:pointer-eve…>…</button> aka getByRole('button', { name: 'Call' }).nth(5)\n    7) <button data-slot=\"button\" class=\"inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-medium leading-none transition-[color,background-color,border-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 active:scale-98 disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 data-[loading=true]:[&>svg]:hidden [&_svg]:pointer-eve…>…</button> aka locator('div:nth-child(7) > .min-w-0.p-4 > div:nth-child(5) > .inline-flex.cursor-pointer.items-center.justify-center.gap-2.whitespace-nowrap.rounded-control.border.text-body.font-medium.leading-none.transition-\\\\[color\\\\,background-color\\\\,border-color\\\\,scale\\\\].duration-150.focus-visible\\\\:outline-2.focus-visible\\\\:outline-offset-2.focus-visible\\\\:outline-primary-400.active\\\\:scale-98.disabled\\\\:pointer-events-none.disabled\\\\:opacity-45.aria-disabled\\\\:pointer-events-none.aria-disabled\\\\:opacity-45.data-\\\\[loading\\\\=true\\\\]\\\\:\\\\[\\\\&\\\\>svg\\\\]\\\\:hidden.\\\\[\\\\&_svg\\\\]\\\\:pointer-events-none.\\\\[\\\\&_svg\\\\]\\\\:shrink-0.\\\\[\\\\&_svg\\\\:not\\\\(\\\\[class\\\\*\\\\=\\\\\\'size-\\\\\\'\\\\]\\\\)\\\\]\\\\:size-4.border-neutral-300.bg-transparent.text-neutral-800.hover\\\\:bg-neutral-100.h-control')\n    8) <button data-slot=\"button\" class=\"inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-medium leading-none transition-[color,background-color,border-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 active:scale-98 disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 data-[loading=true]:[&>svg]:hidden [&_svg]:pointer-eve…>…</button> aka locator('div:nth-child(8) > .min-w-0.p-4 > div:nth-child(5) > .inline-flex.cursor-pointer.items-center.justify-center.gap-2.whitespace-nowrap.rounded-control.border.text-body.font-medium.leading-none.transition-\\\\[color\\\\,background-color\\\\,border-color\\\\,scale\\\\].duration-150.focus-visible\\\\:outline-2.focus-visible\\\\:outline-offset-2.focus-visible\\\\:outline-primary-400.active\\\\:scale-98.disabled\\\\:pointer-events-none.disabled\\\\:opacity-45.aria-disabled\\\\:pointer-events-none.aria-disabled\\\\:opacity-45.data-\\\\[loading\\\\=true\\\\]\\\\:\\\\[\\\\&\\\\>svg\\\\]\\\\:hidden.\\\\[\\\\&_svg\\\\]\\\\:pointer-events-none.\\\\[\\\\&_svg\\\\]\\\\:shrink-0.\\\\[\\\\&_svg\\\\:not\\\\(\\\\[class\\\\*\\\\=\\\\\\'size-\\\\\\'\\\\]\\\\)\\\\]\\\\:size-4.border-neutral-300.bg-transparent.text-neutral-800.hover\\\\:bg-neutral-100.h-control')\n    9) <button data-slot=\"button\" class=\"inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-medium leading-none transition-[color,background-color,border-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 active:scale-98 disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 data-[loading=true]:[&>svg]:hidden [&_svg]:pointer-eve…>…</button> aka locator('div:nth-child(9) > .min-w-0.p-4 > div:nth-child(5) > .inline-flex.cursor-pointer.items-center.justify-center.gap-2.whitespace-nowrap.rounded-control.border.text-body.font-medium.leading-none.transition-\\\\[color\\\\,background-color\\\\,border-color\\\\,scale\\\\].duration-150.focus-visible\\\\:outline-2.focus-visible\\\\:outline-offset-2.focus-visible\\\\:outline-primary-400.active\\\\:scale-98.disabled\\\\:pointer-events-none.disabled\\\\:opacity-45.aria-disabled\\\\:pointer-events-none.aria-disabled\\\\:opacity-45.data-\\\\[loading\\\\=true\\\\]\\\\:\\\\[\\\\&\\\\>svg\\\\]\\\\:hidden.\\\\[\\\\&_svg\\\\]\\\\:pointer-events-none.\\\\[\\\\&_svg\\\\]\\\\:shrink-0.\\\\[\\\\&_svg\\\\:not\\\\(\\\\[class\\\\*\\\\=\\\\\\'size-\\\\\\'\\\\]\\\\)\\\\]\\\\:size-4.border-neutral-300.bg-transparent.text-neutral-800.hover\\\\:bg-neutral-100.h-control')\n    10) <button data-slot=\"button\" class=\"inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-medium leading-none transition-[color,background-color,border-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 active:scale-98 disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 data-[loading=true]:[&>svg]:hidden [&_svg]:pointer-eve…>…</button> aka locator('div:nth-child(10) > .min-w-0.p-4 > div:nth-child(5) > .inline-flex.cursor-pointer.items-center.justify-center.gap-2.whitespace-nowrap.rounded-control.border.text-body.font-medium.leading-none.transition-\\\\[color\\\\,background-color\\\\,border-color\\\\,scale\\\\].duration-150.focus-visible\\\\:outline-2.focus-visible\\\\:outline-offset-2.focus-visible\\\\:outline-primary-400.active\\\\:scale-98.disabled\\\\:pointer-events-none.disabled\\\\:opacity-45.aria-disabled\\\\:pointer-events-none.aria-disabled\\\\:opacity-45.data-\\\\[loading\\\\=true\\\\]\\\\:\\\\[\\\\&\\\\>svg\\\\]\\\\:hidden.\\\\[\\\\&_svg\\\\]\\\\:pointer-events-none.\\\\[\\\\&_svg\\\\]\\\\:shrink-0.\\\\[\\\\&_svg\\\\:not\\\\(\\\\[class\\\\*\\\\=\\\\\\'size-\\\\\\'\\\\]\\\\)\\\\]\\\\:size-4.border-neutral-300.bg-transparent.text-neutral-800.hover\\\\:bg-neutral-100.h-control')\n    ...\n\nCall log:\n  - Expect \"toBeVisible\" with timeout 10000ms\n  - waiting for getByRole('button', { name: 'Call', exact: true })\n",
+      "addedAt": "2026-10-07T17:13:33.255Z",
+      "activeCount": 0,
+      "updatedAt": "2026-10-07T17:13:33.256Z"
+    },
+    {
+      "id": "RULE-07-FAIL-TC-005",
+      "description": "Test failure pattern: Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('button', { name: 'Qualified 0', exa",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-005",
+      "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('button', { name: 'Qualified 0', exact: true })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" with timeout 10000ms\n  - waiting for getByRole('button', { name: 'Qualified 0', exact: true })\n",
+      "addedAt": "2026-10-07T16:46:54.080Z",
+      "activeCount": 0,
+      "updatedAt": "2026-10-07T16:46:54.082Z"
+    },
+    {
+      "id": "RULE-07-FAIL-TC-006",
+      "description": "Test failure pattern: Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Filters', exact:",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-006",
+      "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Filters', exact: true })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" with timeout 10000ms\n  - waiting for getByRole('heading', { name: 'Filters', exact: true })\n",
+      "addedAt": "2026-10-07T16:10:51.220Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-FAIL-TC-007",
+      "description": "Test failure pattern: TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('textbox',",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-007",
+      "errorMessage": "TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('textbox', { name: 'Search leads', exact: true })\n",
+      "addedAt": "2026-10-07T16:10:51.844Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-FAIL-TC-008",
+      "description": "Test failure pattern: Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('textbox', { name: 'Search agents', ",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-008",
+      "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('textbox', { name: 'Search agents', exact: true })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" with timeout 10000ms\n  - waiting for getByRole('textbox', { name: 'Search agents', exact: true })\n",
+      "addedAt": "2026-10-07T17:13:33.259Z",
+      "activeCount": 0,
+      "updatedAt": "2026-10-07T17:13:33.261Z"
+    },
+    {
+      "id": "RULE-07-FAIL-TC-010",
+      "description": "Test failure pattern: TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('textbox',",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-010",
+      "errorMessage": "TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('textbox', { name: 'Search leads', exact: true })\n",
+      "addedAt": "2026-10-07T16:10:53.189Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-FAIL-TC-011",
+      "description": "Test failure pattern: TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('textbox',",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-011",
+      "errorMessage": "TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('textbox', { name: 'Search leads', exact: true })\n",
+      "addedAt": "2026-10-07T16:10:53.560Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-FAIL-TC-012",
+      "description": "Test failure pattern: TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button',",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-012",
+      "errorMessage": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Add a lead', exact: true })\n",
+      "addedAt": "2026-10-07T16:10:54.170Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-FAIL-TC-013",
+      "description": "Test failure pattern: TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button',",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-013",
+      "errorMessage": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Add a lead', exact: true })\n",
+      "addedAt": "2026-10-07T16:10:54.782Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-FAIL-TC-015",
+      "description": "Test failure pattern: TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button',",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-015",
+      "errorMessage": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Add a lead', exact: true })\n",
+      "addedAt": "2026-10-07T16:10:55.384Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-FAIL-TC-016",
+      "description": "Test failure pattern: TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button',",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-016",
+      "errorMessage": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Add a lead', exact: true })\n",
+      "addedAt": "2026-10-07T16:10:56.042Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-FAIL-TC-020",
+      "description": "Test failure pattern: TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('textbox',",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-020",
+      "errorMessage": "TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('textbox', { name: 'Search leads', exact: true })\n",
+      "addedAt": "2026-10-07T16:10:56.643Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-FAIL-TC-021",
+      "description": "Test failure pattern: Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Assign Lead', ex",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-021",
+      "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Assign Lead', exact: true })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" with timeout 10000ms\n  - waiting for getByRole('heading', { name: 'Assign Lead', exact: true })\n",
+      "addedAt": "2026-10-07T16:46:54.090Z",
+      "activeCount": 0,
+      "updatedAt": "2026-10-07T16:46:54.091Z"
+    },
+    {
+      "id": "RULE-07-FAIL-TC-022",
+      "description": "Test failure pattern: TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button',",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-022",
+      "errorMessage": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Export the leads matching the current filters to CSV', exact: true })\n",
+      "addedAt": "2026-10-07T16:46:54.094Z",
+      "activeCount": 0,
+      "updatedAt": "2026-10-07T16:46:54.096Z"
+    },
+    {
+      "id": "RULE-07-FAIL-TC-023",
+      "description": "Test failure pattern: Error: expect(locator).toBeVisible() failed\n\nLocator: locator('label:text-is(\"Status\") + button')\nEx",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-023",
+      "errorMessage": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('label:text-is(\"Status\") + button')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" with timeout 10000ms\n  - waiting for locator('label:text-is(\"Status\") + button')\n",
+      "addedAt": "2026-10-07T17:13:33.264Z",
+      "activeCount": 0,
+      "updatedAt": "2026-10-07T17:13:33.266Z"
+    },
+    {
+      "id": "RULE-07-FAIL-TC-024",
+      "description": "Test failure pattern: TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button',",
+      "appliesTo": "07-test-runner",
+      "action": "ANALYSE_FAILURE",
+      "tcKey": "TC-024",
+      "errorMessage": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'View past CSV import jobs', exact: true })\n",
+      "addedAt": "2026-10-07T16:10:59.137Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-HEAL-1791390063928",
+      "description": "In-run healing fixed 11 test(s): TC-006, TC-007, TC-010, TC-011, TC-012, TC-013, TC-014, TC-015, TC-016, TC-020, TC-024",
+      "appliesTo": "05-playwright-script-generator",
+      "action": "APPLY_HEALING_PATTERNS",
+      "addedAt": "2026-10-07T16:21:03.929Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-HEAL-1791391713688",
+      "description": "In-run healing fixed 3 test(s): TC-005, TC-021, TC-022",
+      "appliesTo": "05-playwright-script-generator",
+      "action": "APPLY_HEALING_PATTERNS",
+      "addedAt": "2026-10-07T16:48:33.689Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-HEAL-1791392506029",
+      "description": "In-run healing fixed 1 test(s): TC-003",
+      "appliesTo": "05-playwright-script-generator",
+      "action": "APPLY_HEALING_PATTERNS",
+      "addedAt": "2026-10-07T17:01:46.352Z",
+      "activeCount": 0
+    },
+    {
+      "id": "RULE-07-HEAL-1791393465346",
+      "description": "In-run healing fixed 1 test(s): TC-002",
+      "appliesTo": "05-playwright-script-generator",
+      "action": "APPLY_HEALING_PATTERNS",
+      "addedAt": "2026-10-07T17:17:45.348Z",
       "activeCount": 0
     }
   ],
   "metrics": {
-    "totalRuns": 2,
-    "totalTestsRun": 45,
-    "totalBugsFound": 2,
+    "totalRuns": 6,
+    "totalTestsRun": 133,
+    "totalBugsFound": 39,
     "totalAutoHeals": 0,
-    "avgPassRate": 97,
+    "avgPassRate": 71,
     "avgHealingRate": 0
   }
 }

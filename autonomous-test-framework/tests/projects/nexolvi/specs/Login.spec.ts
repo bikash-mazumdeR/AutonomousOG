@@ -22,7 +22,7 @@ test.describe("Login", () => {
     await expect(featurePage.welcomeToNexolviHeading).toBeVisible();
   });
 
-  test("[TC-001] Successful login with valid credentials redirects to the Nexo Desk Dashboard", {
+  test("[TC-001] Successful login with valid credentials redirects to the Engage Flow Events page", {
     tag: ["@positive", "@smoke", "@functional"],
     annotation: [
       { type: "TC Key", description: "TC-001" },
@@ -35,7 +35,7 @@ test.describe("Login", () => {
     await expect(featurePage.rememberMeFor30DaysCheckbox).toBeVisible();
     await expect(featurePage.signInButton).toBeVisible();
     await featurePage.startClickSignInButtonFlow({ workEmailInput: env('NEXOLVI_EMAIL'), passwordInput: env('NEXOLVI_PASSWORD') });
-    await expect(featurePage.dashboardHeading).toBeVisible();
+    await expect(featurePage.eventsHeading).toBeVisible();
   });
 
   test("[TC-002] Sign In button becomes enabled when both Email and Password fields contain at least one character", {
@@ -90,7 +90,7 @@ test.describe("Login", () => {
     await featurePage.passwordInput.fill(env('NEXOLVI_PASSWORD'));
     await featurePage.rememberMeFor30DaysCheckbox.check();
     await featurePage.signInButton.click();
-    await expect(featurePage.dashboardHeading).toBeVisible();
+    await expect(featurePage.eventsHeading).toBeVisible();
     await expect.poll(() => storedDaysFromNow(page, 'auth_expires_at')).toBe(30);
   });
 
@@ -102,9 +102,9 @@ test.describe("Login", () => {
       { type: "Requirements", description: "AC-5, AC-15, BR-2" },
     ],
   }, async ({ page, featurePage, data, browser }) => {
-    await featurePage.startClickSignInButtonFlow({ workEmailInput: data.invalidEmail, passwordInput: "admin" });
+    await featurePage.startClickSignInButtonFlow({ workEmailInput: data.invalidEmail, passwordInput: env('NEXOLVI_PASSWORD') });
     await expect(featurePage.loginErrorAlert).toBeVisible();
-    await expect(featurePage.loginErrorAlert).toContainText('Login failed');
+    await expect(featurePage.loginErrorAlert).toContainText('Invalid credentials');
   });
 
   test("[TC-007] Submitting a valid email with an invalid password displays the Login failed error in the DOM", {
@@ -116,7 +116,7 @@ test.describe("Login", () => {
     ],
   }, async ({ page, featurePage, data, browser }) => {
     await featurePage.startClickSignInButtonFlow({ workEmailInput: env('NEXOLVI_EMAIL'), passwordInput: data.invalidPassword });
-    await expect(featurePage.loginErrorAlert).toContainText('Login failed');
+    await expect(featurePage.loginErrorAlert).toContainText('Invalid credentials');
   });
 
   test("[TC-008] Submitting an invalid email and an invalid password displays the Login failed error in the DOM", {
@@ -128,7 +128,7 @@ test.describe("Login", () => {
     ],
   }, async ({ page, featurePage, data, browser }) => {
     await featurePage.startClickSignInButtonFlow({ workEmailInput: data.invalidEmail, passwordInput: data.invalidPassword });
-    await expect(featurePage.loginErrorAlert).toContainText('Login failed');
+    await expect(featurePage.loginErrorAlert).toContainText('Invalid credentials');
   });
 
   test("[TC-009] User remains on the login page after submitting invalid credentials", {

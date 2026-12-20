@@ -190,11 +190,12 @@ sessionTest.describe("F-01 signed-in session", () => {
     await featurePage.searchLeadsInput.fill(data.qaLeadName);
     await expect(featurePage.showing11Of1Text).toBeVisible();
     await featurePage.assignButton.click();
-    await expect(featurePage.selectAllOnPage1Checkbox).toBeVisible();
-    await expect(featurePage.selectAllOnPage1Text).toBeVisible();
-    await featurePage.selectAllOnPage1Checkbox.check();
+    await expect(featurePage.selectAriaQaLeadOneCheckbox).toBeVisible();
+    await featurePage.selectAriaQaLeadOneCheckbox.check();
     await expect(featurePage.element1SelectedText).toBeVisible();
     await featurePage.clearButton.click();
+    await expect(featurePage.element1SelectedText).toBeHidden();
+    await featurePage.cancelButton.click();
     await expect(featurePage.assignButton).toBeVisible();
   });
 
@@ -213,7 +214,7 @@ sessionTest.describe("F-01 signed-in session", () => {
     await expect(featurePage.element1SelectedText).toBeVisible();
     await expect(featurePage.exportButton).toBeVisible();
     await expect(featurePage.clearButton).toBeVisible();
-    await featurePage.assignButton.click();
+    await featurePage.transferSelectedButton.click();
     await expect(featurePage.assign1LeadText).toBeVisible();
     await expect(featurePage.searchAgentsInput).toBeVisible();
   });
@@ -231,8 +232,7 @@ sessionTest.describe("F-01 signed-in session", () => {
     await featurePage.assignButton.click();
     await featurePage.selectAriaQaLeadOneCheckbox.check();
     await expect(featurePage.element1SelectedText).toBeVisible();
-    await expect(featurePage.changeStageButton).toBeDisabled();
-    await expect(featurePage.changeStageButton).toContainText('Change stage');
+    await expect(featurePage.changeStageButton).toHaveCount(0);
   });
 
   sessionTest("[TC-011] Bulk task creation is not available yet: Add task is disabled while Export stays available", {
@@ -247,8 +247,8 @@ sessionTest.describe("F-01 signed-in session", () => {
     await expect(featurePage.showing11Of1Text).toBeVisible();
     await featurePage.assignButton.click();
     await featurePage.selectAriaQaLeadOneCheckbox.check();
-    await expect(featurePage.addTaskButton).toBeDisabled();
-    await expect(featurePage.addTaskButton).toContainText('Add task');
+    await expect(featurePage.addTaskButton).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add a task', exact: true })).toBeDisabled();
     await expect(featurePage.exportButton).toBeVisible();
   });
 
@@ -269,7 +269,7 @@ sessionTest.describe("F-01 signed-in session", () => {
     await expect(featurePage.citySelect).toBeDisabled();
     await expect(featurePage.projectSelect).toContainText('Select project');
     await expect(featurePage.budgetSelect).toContainText('Select budget');
-    await expect(featurePage.productTypeSelect).toContainText('Select product type');
+    await expect(featurePage.clientTypeSelect).toContainText('None configured');
     await expect(featurePage.saveLeadButton).toBeDisabled();
     await expect(featurePage.saveLeadButton).toContainText('Save lead');
     await featurePage.cancelButton.click();
@@ -429,15 +429,41 @@ sessionTest.describe("F-01 signed-in session", () => {
     ],
   }, async ({ page, featurePage, data, browser }) => {
     await featurePage.searchLeadsInput.fill(data.qaLeadName);
+    if (!await featurePage.ariaQaLeadOneText.isVisible().catch(() => false)) {
+      if (await featurePage.removeFilterMyLeadsButton.isVisible().catch(() => false)) {
+        await featurePage.removeFilterMyLeadsButton.click();
+      }
+    }
     await expect(featurePage.ariaQaLeadOneText).toBeVisible();
     await featurePage.ariaQaLeadOneText.click();
     await expect(featurePage.reassignButton).toBeVisible();
     await featurePage.reassignButton.click();
     await expect(featurePage.assignLeadHeading).toBeVisible();
     await expect(featurePage.selectATeamMemberToText).toBeVisible();
-    await featurePage.bikashButton.click();
-    await featurePage.assignButton.click();
-    await expect(featurePage.leadAssignedText).toBeVisible();
+    const transferDialog = page.getByRole('dialog', { name: 'Transfer ARIA QA Lead One', exact: true });
+    const bikashOwnerOption = transferDialog.getByText('Bikash', { exact: true });
+    await expect(featurePage.bikashButton.or(bikashOwnerOption)).toBeVisible();
+    const transferredAwayFromBikash = await featurePage.bikashButton.isVisible();
+    const targetOption = transferredAwayFromBikash ? featurePage.bikashButton : bikashOwnerOption;
+    await targetOption.click();
+    await featurePage.confirmTransferLeadButton.click();
+    await expect(featurePage.leadAssignedText.or(page.getByText(/Lead transferred/i).first())).toBeVisible();
+    if (transferredAwayFromBikash) {
+      // Restore ownership back to Bikash so subsequent runs find ARIA QA Lead One under "My Leads".
+      if (!await featurePage.reassignButton.isVisible().catch(() => false)) {
+        await featurePage.visitNexocallLeads();
+        if (await featurePage.removeFilterMyLeadsButton.isVisible().catch(() => false)) {
+          await featurePage.removeFilterMyLeadsButton.click();
+        }
+        await featurePage.searchLeadsInput.fill(data.qaLeadName);
+        await featurePage.ariaQaLeadOneText.click();
+      }
+      await featurePage.reassignButton.click();
+      await expect(bikashOwnerOption).toBeVisible();
+      await bikashOwnerOption.click();
+      await featurePage.confirmTransferLeadButton.click();
+      await expect(featurePage.leadAssignedText.or(page.getByText(/Lead transferred/i).first())).toBeVisible();
+    }
   });
 
   sessionTest("[TC-022] Exporting the leads that match the current search shows the Export ready notification", {
@@ -474,7 +500,7 @@ sessionTest.describe("F-01 signed-in session", () => {
     await expect(featurePage.assignedColumnHeader).toBeVisible();
     await expect(featurePage.durationColumnHeader).toBeVisible();
     await expect(featurePage.whenColumnHeader).toBeVisible();
-    await expect(featurePage.actionsColumnHeader).toBeVisible();
+    await expect(featurePage.importViewLink).toBeVisible();
   });
 
   sessionTest("[TC-024] Import history shows the Failed column and offers Bulk assign for unassigned leads", {

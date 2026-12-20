@@ -201,9 +201,9 @@ export class ProfilePage extends BasePage {
     return this.page.getByRole("combobox");
   }
 
-  /** button "B" (state: start) */
+  /** button "Account: ..." avatar trigger in sidebar rail (state: start) */
   get bButton(): Locator {
-    return this.page.getByRole("button", { name: "B", exact: true });
+    return this.page.locator('button[data-slot="dropdown-menu-trigger"][aria-haspopup="menu"][title]');
   }
 
   /** button "Dashboard" (state: start) */
@@ -326,9 +326,9 @@ export class ProfilePage extends BasePage {
     return this.page.getByRole("button", { name: "Collapse", exact: true });
   }
 
-  /** heading "Dashboard" (state: start) */
+  /** heading "Events" (post-login landing state) */
   get dashboardHeading(): Locator {
-    return this.page.getByRole("heading", { name: "Dashboard", exact: true });
+    return this.page.getByRole("heading", { name: "Events", exact: true });
   }
 
   /** status (state: start) */
@@ -451,9 +451,9 @@ export class ProfilePage extends BasePage {
     return this.page.getByRole("dialog");
   }
 
-  /** heading "My Profile" (state: startMyProfileDialog) */
+  /** heading "My profile" (state: startMyProfileDialog) */
   get myProfileHeading(): Locator {
-    return this.page.getByRole("heading", { name: "My Profile", exact: true });
+    return this.page.getByRole("heading", { name: "My profile", exact: true });
   }
 
   /** textbox "Name" (state: startMyProfileDialog) */
@@ -486,9 +486,9 @@ export class ProfilePage extends BasePage {
     return this.page.getByRole("button", { name: "Cancel", exact: true });
   }
 
-  /** button "Save Changes" (state: startMyProfileDialog) */
+  /** button "Save changes" (state: startMyProfileDialog) */
   get saveChangesButton(): Locator {
-    return this.page.getByRole("button", { name: "Save Changes", exact: true });
+    return this.page.getByRole("button", { name: "Save changes", exact: true });
   }
 
   /** button "Close" (state: startMyProfileDialog) */

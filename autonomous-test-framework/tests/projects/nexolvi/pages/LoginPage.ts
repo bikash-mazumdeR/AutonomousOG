@@ -126,9 +126,9 @@ export class LoginPage extends BasePage {
     return this.page.getByRole("button", { name: "B", exact: true });
   }
 
-  /** heading "Dashboard" (state: start) */
-  get dashboardHeading(): Locator {
-    return this.page.getByRole("heading", { name: "Dashboard", exact: true });
+  /** heading "Events" (post-login destination) */
+  get eventsHeading(): Locator {
+    return this.page.getByRole("heading", { name: "Events", exact: true });
   }
 
   /** button — eye icon that toggles password visibility; its accessible name states the next action, so this matches it in both the masked and revealed states (state: start) */

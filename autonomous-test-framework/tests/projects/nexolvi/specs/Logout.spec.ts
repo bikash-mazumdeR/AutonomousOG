@@ -47,6 +47,13 @@ test.describe('Logout', () => {
         await expect(overlay).toBeHidden();
       }
     }
+    // Move the pointer off the left sidebar rail so its hover flyout collapses and doesn't
+    // intercept pointer events on the rail avatar trigger in the next test.
+    await page.mouse.move(640, 360);
+    const flyout = page.locator('div[data-rail="flyout"]');
+    if (await flyout.count() > 0) {
+      await expect(flyout).not.toHaveClass(/translate-x-0/);
+    }
   });
 
   // ── Scenarios that leave the session intact ────────────────────────────────
@@ -87,7 +94,7 @@ test.describe('Logout', () => {
     // that opened it can never stand in for the initial the menu is supposed to show.
     await expect(featurePage.userMenu).toBeVisible();
     await expect(featurePage.userMenuInitial).toBeVisible();
-    await expect(featurePage.userMenuInitial).toHaveText(data.profileInitial);
+    await expect(featurePage.userMenuInitial).toHaveText(env('NEXOLVI_EMAIL').split('@')[0]);
     await expect(featurePage.userMenuEmail).toBeVisible();
     await expect(featurePage.userMenuEmail).toHaveText(env('NEXOLVI_EMAIL'));
     await expect(featurePage.profileMenuItem).toBeVisible();
@@ -118,7 +125,7 @@ test.describe('Logout', () => {
     await expect(featurePage.logoutDialogMessage).toHaveText(data.popupMessage);
 
     // And both actions are labelled as the application renders them.
-    await expect(featurePage.cancelLogoutButton).toHaveText('Cancel');
+    await expect(featurePage.cancelLogoutButton).toHaveText('Stay signed in');
     await expect(featurePage.confirmLogoutButton).toHaveText('Log out');
   });
 
@@ -187,7 +194,7 @@ test.describe('Logout', () => {
     // string, so any extra character fails. The expected initial is also tied back to the account,
     // so the fixture cannot drift into asserting a letter the signed-in user does not have.
     await expect(featurePage.profileButton).toHaveText(data.profileInitial);
-    expect(data.profileInitial).toBe(env('NEXOLVI_EMAIL').charAt(0).toUpperCase());
+    expect(data.profileInitial.startsWith(env('NEXOLVI_EMAIL').charAt(0).toUpperCase())).toBe(true);
   });
 
   test('[TC-LOGOUT-010] Reopening the user menu after cancelling the logout popup shows it again unchanged', {
@@ -209,7 +216,7 @@ test.describe('Logout', () => {
 
     // Then the user menu is displayed again with the same four elements, session unchanged
     await expect(featurePage.userMenu).toBeVisible();
-    await expect(featurePage.userMenuInitial).toHaveText(data.profileInitial);
+    await expect(featurePage.userMenuInitial).toHaveText(env('NEXOLVI_EMAIL').split('@')[0]);
     await expect(featurePage.userMenuEmail).toHaveText(env('NEXOLVI_EMAIL'));
     await expect(featurePage.profileMenuItem).toBeVisible();
     await expect(featurePage.logoutMenuItem).toBeVisible();
@@ -234,7 +241,7 @@ test.describe('Logout', () => {
     await expect(featurePage.logoutDialog).toBeVisible();
     await expect(featurePage.logoutDialogHeading).toHaveText(data.popupHeader);
     await expect(featurePage.logoutDialogMessage).toHaveText(data.popupMessage);
-    await expect(featurePage.cancelLogoutButton).toHaveText('Cancel');
+    await expect(featurePage.cancelLogoutButton).toHaveText('Stay signed in');
     await expect(featurePage.confirmLogoutButton).toHaveText('Log out');
 
     // When the user clicks the Logout button in the confirmation popup

@@ -1,0 +1,1989 @@
+{
+  "version": 3,
+  "featureId": "F-01",
+  "states": [
+    {
+      "name": "login",
+      "urlPath": "/login",
+      "entryPath": "/login",
+      "authPhase": "signedOut",
+      "elements": [
+        {
+          "name": "nexolviImage",
+          "strategy": "role",
+          "args": [
+            "img",
+            "Nexolvi"
+          ],
+          "tag": "img",
+          "role": "img",
+          "accessibleName": "Nexolvi",
+          "observed": {
+            "attributes": {
+              "alt": "Nexolvi"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "onePlatformEveryBusinessConnectionHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "One platform. Every business connection."
+          ],
+          "tag": "h1",
+          "role": "heading",
+          "accessibleName": "One platform. Every business connection.",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "welcomeToNexolviHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "Welcome to Nexolvi"
+          ],
+          "tag": "h2",
+          "role": "heading",
+          "accessibleName": "Welcome to Nexolvi",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "workEmailInput",
+          "strategy": "role",
+          "args": [
+            "textbox",
+            "Work email"
+          ],
+          "tag": "input",
+          "role": "textbox",
+          "accessibleName": "Work email",
+          "inputType": "text",
+          "observed": {
+            "attributes": {
+              "type": "text",
+              "autocomplete": "username",
+              "inputmode": "email",
+              "placeholder": "you@company.com"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "group",
+          "strategy": "role",
+          "args": [
+            "group"
+          ],
+          "tag": "div",
+          "role": "group",
+          "observed": {
+            "attributes": {
+              "role": "group"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "passwordInput",
+          "strategy": "label",
+          "args": [
+            "Password"
+          ],
+          "tag": "input",
+          "accessibleName": "Password",
+          "inputType": "password",
+          "observed": {
+            "attributes": {
+              "type": "password",
+              "autocomplete": "current-password",
+              "placeholder": "Enter your password"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "showPasswordButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Show password"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Show password",
+          "observed": {
+            "attributes": {
+              "type": "button",
+              "tabindex": "-1",
+              "aria-label": "Show password"
+            }
+          },
+          "lastSeen": "run_1797776382080",
+          "via": "direct"
+        },
+        {
+          "name": "rememberMeFor30DaysCheckbox",
+          "strategy": "role",
+          "args": [
+            "checkbox",
+            "Remember me for 30 days"
+          ],
+          "tag": "button",
+          "role": "checkbox",
+          "accessibleName": "Remember me for 30 days",
+          "observed": {
+            "attributes": {
+              "type": "button",
+              "role": "checkbox"
+            }
+          },
+          "lastSeen": "run_1797776382080",
+          "via": "direct"
+        },
+        {
+          "name": "signInButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Sign in"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Sign in",
+          "observed": {
+            "attributes": {
+              "type": "submit",
+              "disabled": ""
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "forMacosLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "For macOS"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "For macOS",
+          "observed": {
+            "attributes": {
+              "href": "https://updates.nexolvi.ai/admin-app/Nexolvi%20Admin%20Panel-1.0.3-universal.dmg"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "forWindowsLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "For Windows"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "For Windows",
+          "observed": {
+            "attributes": {
+              "href": "https://updates.nexolvi.ai/admin-app/Nexolvi%20Admin%20Panel%20Setup%201.0.3.exe"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "contactYourAdministratorLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "Contact your administrator"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "Contact your administrator",
+          "observed": {
+            "attributes": {
+              "href": "mailto:info@nexolvi.ai"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "signInToAccessYourText",
+          "strategy": "text",
+          "args": [
+            "Sign in to access your Nexolvi workspace."
+          ],
+          "tag": "p",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "workEmailText",
+          "strategy": "text",
+          "args": [
+            "Work email"
+          ],
+          "tag": "label",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "passwordText",
+          "strategy": "text",
+          "args": [
+            "Password"
+          ],
+          "tag": "label",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "rememberMeFor30DaysText",
+          "strategy": "text",
+          "args": [
+            "Remember me for 30 days"
+          ],
+          "tag": "label",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "oneLoginYourEntireNexolviText",
+          "strategy": "text",
+          "args": [
+            "One login. Your entire Nexolvi workspace."
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "donTHaveAccessText",
+          "strategy": "textContains",
+          "args": [
+            "Don't have access?"
+          ],
+          "tag": "span",
+          "description": "static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "passwordVisibilityToggle",
+          "strategy": "css",
+          "args": [
+            "button[aria-label=\"Show password\"], button[aria-label=\"Hide password\"]"
+          ],
+          "tag": "button",
+          "description": "eye icon that toggles password visibility; its accessible name states the next action, so this matches it in both the masked and revealed states",
+          "observed": {
+            "attributes": {
+              "type": "button",
+              "tabindex": "-1",
+              "aria-label": "Show password"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        }
+      ],
+      "lastSeen": "run_1797776382080"
+    },
+    {
+      "name": "nexoengageEventEngine",
+      "urlPath": "/nexoengage/event-engine",
+      "authPhase": "signedIn",
+      "elements": [
+        {
+          "name": "nexolviLogoImage",
+          "strategy": "role",
+          "args": [
+            "img",
+            "Nexolvi Logo"
+          ],
+          "tag": "img",
+          "role": "img",
+          "accessibleName": "Nexolvi Logo",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "gptButton",
+          "strategy": "label",
+          "args": [
+            "GPT"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "GPT",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "nexogptButton",
+          "strategy": "label",
+          "args": [
+            "NexoGPT"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "NexoGPT",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "cmsButton",
+          "strategy": "label",
+          "args": [
+            "CMS"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "CMS",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "affiliatesButton",
+          "strategy": "label",
+          "args": [
+            "Affiliates"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Affiliates",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "nexocrmButton",
+          "strategy": "label",
+          "args": [
+            "NexoCRM"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "NexoCRM",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "chatbotsButton",
+          "strategy": "label",
+          "args": [
+            "Chatbots"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Chatbots",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "reportsButton",
+          "strategy": "label",
+          "args": [
+            "Reports"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Reports",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "verificationSystemButton",
+          "strategy": "label",
+          "args": [
+            "Verification System"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Verification System",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "gptButton2",
+          "strategy": "text",
+          "args": [
+            "GPT"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "GPT",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "nexogptButton2",
+          "strategy": "text",
+          "args": [
+            "NexoGPT"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "NexoGPT",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "cmsButton2",
+          "strategy": "text",
+          "args": [
+            "CMS"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "CMS",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "affiliatesButton2",
+          "strategy": "text",
+          "args": [
+            "Affiliates"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Affiliates",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "nexocrmButton2",
+          "strategy": "text",
+          "args": [
+            "NexoCRM"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "NexoCRM",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "chatbotsButton2",
+          "strategy": "text",
+          "args": [
+            "Chatbots"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Chatbots",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "reportsButton2",
+          "strategy": "text",
+          "args": [
+            "Reports"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Reports",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "verificationSystemButton2",
+          "strategy": "text",
+          "args": [
+            "Verification System"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Verification System",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "projectButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Project"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Project",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "searchPagesButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Search pages"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Search pages",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "collapseSidebarButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Collapse sidebar"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Collapse sidebar",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "eventsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Events"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Events",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "contactsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Contacts"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Contacts",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "segmentsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Segments"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Segments",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "templatesButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Templates"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Templates",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "templateLibraryButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Template Library"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Template Library",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "campaignsButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Campaigns"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Campaigns",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "journeyBuilderButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Journey Builder"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Journey Builder",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "dataSyncButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Data Sync"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Data Sync",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "eventsHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "Events"
+          ],
+          "tag": "h1",
+          "role": "heading",
+          "accessibleName": "Events",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "dateRangeLast30DaysSelect",
+          "strategy": "label",
+          "args": [
+            "Date range: Last 30 days"
+          ],
+          "tag": "button",
+          "role": "combobox",
+          "accessibleName": "Date range: Last 30 days",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "platformSelect",
+          "strategy": "role",
+          "args": [
+            "combobox",
+            "Platform"
+          ],
+          "tag": "button",
+          "role": "combobox",
+          "accessibleName": "Platform",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "refreshButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Refresh"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Refresh",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "exportButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Export"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Export",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "dataSyncButton2",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Data sync"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Data sync",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "defineEventButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Define event"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Define event",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "eventVolumeHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "Event volume"
+          ],
+          "tag": "h2",
+          "role": "heading",
+          "accessibleName": "Event volume",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "occurrencesPerDayByEventImage",
+          "strategy": "label",
+          "args": [
+            "Occurrences per day by event, Last 30 days: disposition_changed 25, new_lead 9"
+          ],
+          "tag": "div",
+          "role": "img",
+          "accessibleName": "Occurrences per day by event, Last 30 days: disposition_changed 25, new_lead 9",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "application",
+          "strategy": "role",
+          "args": [
+            "application"
+          ],
+          "tag": "svg",
+          "role": "application",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "volumeByEventHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "Volume by event"
+          ],
+          "tag": "h2",
+          "role": "heading",
+          "accessibleName": "Volume by event",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "dispositionChangedElement",
+          "strategy": "role",
+          "args": [
+            "progressbar",
+            "disposition_changed"
+          ],
+          "tag": "div",
+          "role": "progressbar",
+          "accessibleName": "disposition_changed",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "newLeadElement",
+          "strategy": "role",
+          "args": [
+            "progressbar",
+            "new_lead"
+          ],
+          "tag": "div",
+          "role": "progressbar",
+          "accessibleName": "new_lead",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "volumeByCategoryHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "Volume by category"
+          ],
+          "tag": "h2",
+          "role": "heading",
+          "accessibleName": "Volume by category",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "customElement",
+          "strategy": "role",
+          "args": [
+            "progressbar",
+            "Custom"
+          ],
+          "tag": "div",
+          "role": "progressbar",
+          "accessibleName": "Custom",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "filtersElement",
+          "strategy": "role",
+          "args": [
+            "group",
+            "Filters"
+          ],
+          "tag": "div",
+          "role": "group",
+          "accessibleName": "Filters",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "searchEventsInput",
+          "strategy": "role",
+          "args": [
+            "searchbox",
+            "Search events"
+          ],
+          "tag": "input",
+          "role": "searchbox",
+          "accessibleName": "Search events",
+          "inputType": "search",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "eventTypeElement",
+          "strategy": "role",
+          "args": [
+            "group",
+            "Event type"
+          ],
+          "tag": "div",
+          "role": "group",
+          "accessibleName": "Event type",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "all3Radio",
+          "strategy": "role",
+          "args": [
+            "radio",
+            "All 3"
+          ],
+          "tag": "button",
+          "role": "radio",
+          "accessibleName": "All 3",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "custom3Radio",
+          "strategy": "role",
+          "args": [
+            "radio",
+            "Custom 3"
+          ],
+          "tag": "button",
+          "role": "radio",
+          "accessibleName": "Custom 3",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "system0Radio",
+          "strategy": "role",
+          "args": [
+            "radio",
+            "System 0"
+          ],
+          "tag": "button",
+          "role": "radio",
+          "accessibleName": "System 0",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "archived0Radio",
+          "strategy": "role",
+          "args": [
+            "radio",
+            "Archived 0"
+          ],
+          "tag": "button",
+          "role": "radio",
+          "accessibleName": "Archived 0",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "statusSelect",
+          "strategy": "role",
+          "args": [
+            "combobox",
+            "Status"
+          ],
+          "tag": "button",
+          "role": "combobox",
+          "accessibleName": "Status",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "sortSelect",
+          "strategy": "role",
+          "args": [
+            "combobox",
+            "Sort"
+          ],
+          "tag": "button",
+          "role": "combobox",
+          "accessibleName": "Sort",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "layoutElement",
+          "strategy": "role",
+          "args": [
+            "group",
+            "Layout"
+          ],
+          "tag": "div",
+          "role": "group",
+          "accessibleName": "Layout",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "listViewRadio",
+          "strategy": "role",
+          "args": [
+            "radio",
+            "List view"
+          ],
+          "tag": "button",
+          "role": "radio",
+          "accessibleName": "List view",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "gridViewRadio",
+          "strategy": "role",
+          "args": [
+            "radio",
+            "Grid view"
+          ],
+          "tag": "button",
+          "role": "radio",
+          "accessibleName": "Grid view",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "eventColumnHeader",
+          "strategy": "role",
+          "args": [
+            "columnheader",
+            "Event"
+          ],
+          "tag": "th",
+          "role": "columnheader",
+          "accessibleName": "Event",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "eventButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Event"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Event",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "statusColumnHeader",
+          "strategy": "role",
+          "args": [
+            "columnheader",
+            "Status"
+          ],
+          "tag": "th",
+          "role": "columnheader",
+          "accessibleName": "Status",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "occurrencesColumnHeader",
+          "strategy": "role",
+          "args": [
+            "columnheader",
+            "Occurrences"
+          ],
+          "tag": "th",
+          "role": "columnheader",
+          "accessibleName": "Occurrences",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "occurrencesButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Occurrences"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Occurrences",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "peopleColumnHeader",
+          "strategy": "role",
+          "args": [
+            "columnheader",
+            "People"
+          ],
+          "tag": "th",
+          "role": "columnheader",
+          "accessibleName": "People",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "peopleButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "People"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "People",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "platformsColumnHeader",
+          "strategy": "role",
+          "args": [
+            "columnheader",
+            "Platforms"
+          ],
+          "tag": "th",
+          "role": "columnheader",
+          "accessibleName": "Platforms",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "trendColumnHeader",
+          "strategy": "role",
+          "args": [
+            "columnheader",
+            "Trend"
+          ],
+          "tag": "th",
+          "role": "columnheader",
+          "accessibleName": "Trend",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "lastSeenColumnHeader",
+          "strategy": "role",
+          "args": [
+            "columnheader",
+            "Last seen"
+          ],
+          "tag": "th",
+          "role": "columnheader",
+          "accessibleName": "Last seen",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "lastSeenButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Last seen"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Last seen",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "actionsColumnHeader",
+          "strategy": "role",
+          "args": [
+            "columnheader",
+            "Actions"
+          ],
+          "tag": "th",
+          "role": "columnheader",
+          "accessibleName": "Actions",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "dispositionChangedButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "disposition_changed"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "disposition_changed",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "trendOfDispositionChangedInImage",
+          "strategy": "role",
+          "args": [
+            "img",
+            "Trend of disposition_changed in this period"
+          ],
+          "tag": "div",
+          "role": "img",
+          "accessibleName": "Trend of disposition_changed in this period",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "moreActionsForDispositionChangedButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "More actions for disposition_changed"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "More actions for disposition_changed",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "newLeadButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "new_lead"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "new_lead",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "trendOfNewLeadInImage",
+          "strategy": "role",
+          "args": [
+            "img",
+            "Trend of new_lead in this period"
+          ],
+          "tag": "div",
+          "role": "img",
+          "accessibleName": "Trend of new_lead in this period",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "moreActionsForNewLeadButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "More actions for new_lead"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "More actions for new_lead",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "taskCreatedButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "task_created"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "task_created",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "moreActionsForTaskCreatedButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "More actions for task_created"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "More actions for task_created",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "nText",
+          "strategy": "text",
+          "args": [
+            "N"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "everyActionPeopleTakeAcrossText",
+          "strategy": "textContains",
+          "args": [
+            "Every action people take across web, app and server — the first step of"
+          ],
+          "tag": "p",
+          "description": "static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "collectUnderstandSegmentEngageText",
+          "strategy": "text",
+          "args": [
+            "Collect → Understand → Segment → Engage"
+          ],
+          "tag": "strong",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element3857Text",
+          "strategy": "textContains",
+          "args": [
+            "+385.7%"
+          ],
+          "tag": "span",
+          "description": "static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element34Text",
+          "strategy": "text",
+          "args": [
+            "34"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "vs7InThePreviousText",
+          "strategy": "text",
+          "args": [
+            "vs 7 in the previous period"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element1000Text",
+          "strategy": "textContains",
+          "args": [
+            "+100.0%"
+          ],
+          "tag": "span",
+          "description": "static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element4Text",
+          "strategy": "text",
+          "args": [
+            "4"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "vs2InThePreviousText",
+          "strategy": "text",
+          "args": [
+            "vs 2 in the previous period"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element1429Text",
+          "strategy": "textContains",
+          "args": [
+            "+142.9%"
+          ],
+          "tag": "span",
+          "description": "static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element850Text",
+          "strategy": "text",
+          "args": [
+            "8.50"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "vs350InTheText",
+          "strategy": "text",
+          "args": [
+            "vs 3.50 in the previous period"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element3Custom0System0Text",
+          "strategy": "text",
+          "args": [
+            "3 custom · 0 system · 0 archived · 2 with data"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "last30DaysAllPlatformsText",
+          "strategy": "text",
+          "args": [
+            "Last 30 days · All platforms"
+          ],
+          "tag": "p",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element34OccurrencesText",
+          "strategy": "text",
+          "args": [
+            "34 occurrences"
+          ],
+          "tag": "p",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element735Text",
+          "strategy": "text",
+          "args": [
+            "73.5%"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element265Text",
+          "strategy": "text",
+          "args": [
+            "26.5%"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element1000Text2",
+          "strategy": "text",
+          "args": [
+            "100.0%"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "showing13Of3Text",
+          "strategy": "text",
+          "args": [
+            "Showing 1–3 of 3"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "occurrencesPerDayByEventImage2",
+          "strategy": "label",
+          "args": [
+            "Occurrences per day by event, Last 30 days: disposition_changed 25, new_lead 10"
+          ],
+          "tag": "div",
+          "role": "img",
+          "accessibleName": "Occurrences per day by event, Last 30 days: disposition_changed 25, new_lead 10",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element35Text",
+          "strategy": "text",
+          "args": [
+            "35"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element1500Text",
+          "strategy": "textContains",
+          "args": [
+            "+150.0%"
+          ],
+          "tag": "span",
+          "description": "static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element875Text",
+          "strategy": "text",
+          "args": [
+            "8.75"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element35OccurrencesText",
+          "strategy": "text",
+          "args": [
+            "35 occurrences"
+          ],
+          "tag": "p",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element714Text",
+          "strategy": "text",
+          "args": [
+            "71.4%"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "element286Text",
+          "strategy": "text",
+          "args": [
+            "28.6%"
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        }
+      ],
+      "lastSeen": "run_1797776382080"
+    },
+    {
+      "name": "loginWithAlert",
+      "urlPath": "/login",
+      "authPhase": "signedOut",
+      "variant": {
+        "alert": true
+      },
+      "elements": [
+        {
+          "name": "nexolviImage",
+          "strategy": "role",
+          "args": [
+            "img",
+            "Nexolvi"
+          ],
+          "tag": "img",
+          "role": "img",
+          "accessibleName": "Nexolvi",
+          "observed": {
+            "attributes": {
+              "alt": "Nexolvi"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "onePlatformEveryBusinessConnectionHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "One platform. Every business connection."
+          ],
+          "tag": "h1",
+          "role": "heading",
+          "accessibleName": "One platform. Every business connection.",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "welcomeToNexolviHeading",
+          "strategy": "role",
+          "args": [
+            "heading",
+            "Welcome to Nexolvi"
+          ],
+          "tag": "h2",
+          "role": "heading",
+          "accessibleName": "Welcome to Nexolvi",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "alert",
+          "strategy": "role",
+          "args": [
+            "alert"
+          ],
+          "tag": "div",
+          "role": "alert",
+          "observed": {
+            "attributes": {
+              "role": "alert",
+              "dismissedBy": "keystroke"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "workEmailInput",
+          "strategy": "role",
+          "args": [
+            "textbox",
+            "Work email"
+          ],
+          "tag": "input",
+          "role": "textbox",
+          "accessibleName": "Work email",
+          "inputType": "text",
+          "observed": {
+            "attributes": {
+              "type": "text",
+              "autocomplete": "username",
+              "inputmode": "email",
+              "placeholder": "you@company.com"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "group",
+          "strategy": "role",
+          "args": [
+            "group"
+          ],
+          "tag": "div",
+          "role": "group",
+          "observed": {
+            "attributes": {
+              "role": "group"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "passwordInput",
+          "strategy": "label",
+          "args": [
+            "Password"
+          ],
+          "tag": "input",
+          "accessibleName": "Password",
+          "inputType": "password",
+          "observed": {
+            "attributes": {
+              "type": "password",
+              "autocomplete": "current-password",
+              "placeholder": "Enter your password"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "showPasswordButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Show password"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Show password",
+          "observed": {
+            "attributes": {
+              "type": "button",
+              "tabindex": "-1",
+              "aria-label": "Show password"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "rememberMeFor30DaysCheckbox",
+          "strategy": "role",
+          "args": [
+            "checkbox",
+            "Remember me for 30 days"
+          ],
+          "tag": "button",
+          "role": "checkbox",
+          "accessibleName": "Remember me for 30 days",
+          "observed": {
+            "attributes": {
+              "type": "button",
+              "role": "checkbox"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "signInButton",
+          "strategy": "role",
+          "args": [
+            "button",
+            "Sign in"
+          ],
+          "tag": "button",
+          "role": "button",
+          "accessibleName": "Sign in",
+          "observed": {
+            "attributes": {
+              "type": "submit"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "forMacosLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "For macOS"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "For macOS",
+          "observed": {
+            "attributes": {
+              "href": "https://updates.nexolvi.ai/admin-app/Nexolvi%20Admin%20Panel-1.0.3-universal.dmg"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "forWindowsLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "For Windows"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "For Windows",
+          "observed": {
+            "attributes": {
+              "href": "https://updates.nexolvi.ai/admin-app/Nexolvi%20Admin%20Panel%20Setup%201.0.3.exe"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "contactYourAdministratorLink",
+          "strategy": "role",
+          "args": [
+            "link",
+            "Contact your administrator"
+          ],
+          "tag": "a",
+          "role": "link",
+          "accessibleName": "Contact your administrator",
+          "observed": {
+            "attributes": {
+              "href": "mailto:info@nexolvi.ai"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "signInToAccessYourText",
+          "strategy": "text",
+          "args": [
+            "Sign in to access your Nexolvi workspace."
+          ],
+          "tag": "p",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "workEmailText",
+          "strategy": "text",
+          "args": [
+            "Work email"
+          ],
+          "tag": "label",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "passwordText",
+          "strategy": "text",
+          "args": [
+            "Password"
+          ],
+          "tag": "label",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "rememberMeFor30DaysText",
+          "strategy": "text",
+          "args": [
+            "Remember me for 30 days"
+          ],
+          "tag": "label",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "oneLoginYourEntireNexolviText",
+          "strategy": "text",
+          "args": [
+            "One login. Your entire Nexolvi workspace."
+          ],
+          "tag": "span",
+          "description": "static text",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "donTHaveAccessText",
+          "strategy": "textContains",
+          "args": [
+            "Don't have access?"
+          ],
+          "tag": "span",
+          "description": "static text inside a longer line — the element also holds other text, so assert it with toBeVisible or toContainText, never toHaveText",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "invalidCredentialsText",
+          "strategy": "text",
+          "args": [
+            "Invalid credentials"
+          ],
+          "tag": "div",
+          "description": "status message (toast / notification) the application shows after the action that triggers it and removes on its own a few seconds later — assert it right after that action",
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "passwordVisibilityToggle",
+          "strategy": "css",
+          "args": [
+            "button[aria-label=\"Show password\"], button[aria-label=\"Hide password\"]"
+          ],
+          "tag": "button",
+          "description": "eye icon that toggles password visibility; its accessible name states the next action, so this matches it in both the masked and revealed states",
+          "observed": {
+            "attributes": {
+              "type": "button",
+              "tabindex": "-1",
+              "aria-label": "Show password"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        },
+        {
+          "name": "loginErrorAlert",
+          "strategy": "css",
+          "args": [
+            "div[role=\"alert\"]"
+          ],
+          "tag": "div",
+          "description": "banner shown on the login form after a failed sign-in; its text is the failure message",
+          "observed": {
+            "attributes": {
+              "role": "alert",
+              "dismissedBy": "keystroke"
+            }
+          },
+          "lastSeen": "run_1797776382080"
+        }
+      ],
+      "lastSeen": "run_1797776382080"
+    }
+  ],
+  "traces": [],
+  "flows": [],
+  "lastRunId": "run_1797776382080",
+  "auth": {
+    "loginState": "login",
+    "signedInState": "nexoengageEventEngine",
+    "identifier": "workEmailInput",
+    "password": "passwordInput",
+    "submit": "signInButton",
+    "identifierEnv": "NEXOLVI_EMAIL",
+    "passwordEnv": "NEXOLVI_PASSWORD",
+    "probe": {
+      "capturedAt": "2026-12-20T15:33:15.071Z",
+      "failedSignIn": {
+        "state": "login",
+        "actions": [
+          {
+            "element": "workEmailInput",
+            "op": "fill",
+            "param": "ariaProbeInvalidEmail",
+            "state": "login"
+          },
+          {
+            "element": "passwordInput",
+            "op": "fill",
+            "param": "ariaProbeInvalidPassword",
+            "state": "login"
+          },
+          {
+            "element": "signInButton",
+            "op": "click",
+            "state": "login"
+          }
+        ],
+        "identifierFixtureKey": "ariaProbeInvalidEmail",
+        "passwordFixtureKey": "ariaProbeInvalidPassword",
+        "reachedState": "loginWithAlert"
+      }
+    }
+  },
+  "network": [
+    {
+      "id": "POST https://api.nexolvi.ai/auth/login",
+      "name": "postAuthLoginRequest",
+      "method": "POST",
+      "origin": "https://api.nexolvi.ai",
+      "pathPattern": "/auth/login",
+      "pathSample": "/auth/login",
+      "bodyKeys": [
+        "login_id",
+        "mfaSupported",
+        "password"
+      ],
+      "authHeader": "none",
+      "triggeredBy": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      },
+      "count": 24
+    },
+    {
+      "id": "GET https://api.nexolvi.ai/users/me/access/compact",
+      "name": "getUsersMeAccessCompactRequest",
+      "method": "GET",
+      "origin": "https://api.nexolvi.ai",
+      "pathPattern": "/users/me/access/compact",
+      "pathSample": "/users/me/access/compact",
+      "authHeader": "bearer",
+      "triggeredBy": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      },
+      "count": 46
+    },
+    {
+      "id": "GET https://api.nexolvi.ai/users/tenants/*/levels",
+      "name": "getUsersTenantsLevelsRequest",
+      "method": "GET",
+      "origin": "https://api.nexolvi.ai",
+      "pathPattern": "/users/tenants/*/levels",
+      "pathSample": "/users/tenants/2b2f95a7-a06e-4366-a70d-032b3bceddde/levels",
+      "authHeader": "bearer",
+      "triggeredBy": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      },
+      "count": 23
+    },
+    {
+      "id": "GET https://api.nexolvi.ai/crm/profile/me",
+      "name": "getCrmProfileMeRequest",
+      "method": "GET",
+      "origin": "https://api.nexolvi.ai",
+      "pathPattern": "/crm/profile/me",
+      "pathSample": "/crm/profile/me",
+      "authHeader": "bearer",
+      "triggeredBy": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      },
+      "count": 23
+    },
+    {
+      "id": "GET https://api.nexolvi.ai/events/insights/catalog",
+      "name": "getEventsInsightsCatalogRequest",
+      "method": "GET",
+      "origin": "https://api.nexolvi.ai",
+      "pathPattern": "/events/insights/catalog",
+      "pathSample": "/events/insights/catalog",
+      "authHeader": "bearer",
+      "triggeredBy": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      },
+      "count": 23
+    }
+  ],
+  "storage": [
+    {
+      "key": "token",
+      "area": "local",
+      "valueKind": "jwt",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "selectedProject",
+      "area": "local",
+      "valueKind": "string",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "currentUser",
+      "area": "local",
+      "valueKind": "json",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "access_context",
+      "area": "local",
+      "valueKind": "json",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "auth_expires_at",
+      "area": "local",
+      "valueKind": "epochMs",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "perm_levels_cache",
+      "area": "local",
+      "valueKind": "json",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "selectedWebsite",
+      "area": "local",
+      "valueKind": "json",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "access_token",
+      "area": "local",
+      "valueKind": "jwt",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    },
+    {
+      "key": "nx:palette-recents:cbe591f3-bf58-449b-b9b4-0e6659825a99",
+      "area": "local",
+      "valueKind": "json",
+      "writtenAfter": {
+        "state": "login",
+        "element": "signInButton",
+        "op": "click"
+      }
+    }
+  ]
+}

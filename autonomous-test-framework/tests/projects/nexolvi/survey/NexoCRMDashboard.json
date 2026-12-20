@@ -1,0 +1,293 @@
+{
+  "capturedAt": "2026-12-20T15:18:34.597Z",
+  "baseOrigin": "https://admin.nexolvi.ai",
+  "pages": [
+    {
+      "urlPath": "/login",
+      "headings": [
+        "One platform. Every business connection.",
+        "Welcome to Nexolvi"
+      ],
+      "controls": [
+        {
+          "role": "img",
+          "name": "Nexolvi"
+        },
+        {
+          "role": "button",
+          "name": "Show password"
+        },
+        {
+          "role": "button",
+          "name": "Sign in"
+        },
+        {
+          "role": "link",
+          "name": "For macOS"
+        },
+        {
+          "role": "link",
+          "name": "For Windows"
+        },
+        {
+          "role": "link",
+          "name": "Contact your administrator"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Work email",
+          "kind": "text"
+        },
+        {
+          "name": "Password",
+          "kind": "password"
+        },
+        {
+          "name": "Remember me for 30 days",
+          "kind": "checkbox"
+        }
+      ],
+      "texts": [
+        "Sign in to access your Nexolvi workspace.",
+        "Work email",
+        "Password",
+        "Remember me for 30 days",
+        "One login. Your entire Nexolvi workspace.",
+        "Don't have access?"
+      ]
+    },
+    {
+      "urlPath": "/nexoengage/event-engine",
+      "headings": [
+        "Events",
+        "Event volume",
+        "Volume by event",
+        "Volume by category"
+      ],
+      "controls": [
+        {
+          "role": "img",
+          "name": "Nexolvi Logo"
+        },
+        {
+          "role": "button",
+          "name": "GPT"
+        },
+        {
+          "role": "button",
+          "name": "NexoGPT"
+        },
+        {
+          "role": "button",
+          "name": "CMS"
+        },
+        {
+          "role": "button",
+          "name": "Affiliates"
+        },
+        {
+          "role": "button",
+          "name": "NexoCRM"
+        },
+        {
+          "role": "button",
+          "name": "Chatbots"
+        },
+        {
+          "role": "button",
+          "name": "Reports"
+        },
+        {
+          "role": "button",
+          "name": "Verification System"
+        },
+        {
+          "role": "button",
+          "name": "Project"
+        },
+        {
+          "role": "button",
+          "name": "Search pages"
+        },
+        {
+          "role": "button",
+          "name": "Collapse sidebar"
+        },
+        {
+          "role": "button",
+          "name": "Events"
+        },
+        {
+          "role": "button",
+          "name": "Contacts"
+        },
+        {
+          "role": "button",
+          "name": "Segments"
+        },
+        {
+          "role": "button",
+          "name": "Templates"
+        },
+        {
+          "role": "button",
+          "name": "Template Library"
+        },
+        {
+          "role": "button",
+          "name": "Campaigns"
+        },
+        {
+          "role": "button",
+          "name": "Journey Builder"
+        },
+        {
+          "role": "button",
+          "name": "Data Sync"
+        },
+        {
+          "role": "button",
+          "name": "Refresh"
+        },
+        {
+          "role": "button",
+          "name": "Export"
+        },
+        {
+          "role": "button",
+          "name": "Data sync"
+        },
+        {
+          "role": "button",
+          "name": "Define event"
+        },
+        {
+          "role": "img",
+          "name": "Occurrences per day by event, Last 30 days: disposition_changed 25, new_lead 9"
+        },
+        {
+          "role": "columnheader",
+          "name": "Event"
+        },
+        {
+          "role": "button",
+          "name": "Event"
+        },
+        {
+          "role": "columnheader",
+          "name": "Status"
+        },
+        {
+          "role": "columnheader",
+          "name": "Occurrences"
+        },
+        {
+          "role": "button",
+          "name": "Occurrences"
+        },
+        {
+          "role": "columnheader",
+          "name": "People"
+        },
+        {
+          "role": "button",
+          "name": "People"
+        },
+        {
+          "role": "columnheader",
+          "name": "Platforms"
+        },
+        {
+          "role": "columnheader",
+          "name": "Trend"
+        },
+        {
+          "role": "columnheader",
+          "name": "Last seen"
+        },
+        {
+          "role": "button",
+          "name": "Last seen"
+        },
+        {
+          "role": "columnheader",
+          "name": "Actions"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Date range: Last 30 days",
+          "kind": "combobox"
+        },
+        {
+          "name": "Platform",
+          "kind": "combobox"
+        },
+        {
+          "name": "Search events",
+          "kind": "search"
+        },
+        {
+          "name": "All 3",
+          "kind": "radio"
+        },
+        {
+          "name": "Custom 3",
+          "kind": "radio"
+        },
+        {
+          "name": "System 0",
+          "kind": "radio"
+        },
+        {
+          "name": "Archived 0",
+          "kind": "radio"
+        },
+        {
+          "name": "Status",
+          "kind": "combobox"
+        },
+        {
+          "name": "Sort",
+          "kind": "combobox"
+        },
+        {
+          "name": "List view",
+          "kind": "radio"
+        },
+        {
+          "name": "Grid view",
+          "kind": "radio"
+        }
+      ],
+      "texts": [
+        "N",
+        "Every action people take across web, app and server — the first step of",
+        "Collect → Understand → Segment → Engage",
+        "+385.7%",
+        "34",
+        "vs 7 in the previous period",
+        "+100.0%",
+        "4",
+        "vs 2 in the previous period",
+        "+142.9%",
+        "8.50",
+        "vs 3.50 in the previous period",
+        "3 custom · 0 system · 0 archived · 2 with data",
+        "Last 30 days · All platforms",
+        "34 occurrences",
+        "73.5%",
+        "26.5%",
+        "100.0%",
+        "Showing 1–3 of 3"
+      ]
+    }
+  ],
+  "notOpened": [
+    "Add a lead",
+    "Import",
+    "Filters"
+  ],
+  "fingerprint": "e81ea73e797a"
+}
